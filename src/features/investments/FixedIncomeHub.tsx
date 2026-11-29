@@ -1,7 +1,7 @@
 import type { FormEvent } from "react";
 import { Droplets, Landmark, Plus, ShieldCheck } from "lucide-react";
 import type { IncomeEventRow, InvestmentAssetRow } from "../../types/app";
-import { todayInBrazil } from "../../lib/date";
+import { addIsoDays, daysBetweenIsoDates, formatDateBR, isIsoDate, todayInBrazil } from "../../lib/date";
 import type { calculateInvestmentSummary } from "../../domain/investments";
 import { Badge, Button, EmptyState, ProgressBar } from "../../components/ui";
 
@@ -23,7 +23,9 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
   const totalInvested = fixedIncomeAssets.reduce((total, asset) => total + Number(investmentSummary(asset.id).costBasisCents) / 100, 0);
   const totalReceived = fixedIncomeAssets.reduce((total, asset) => total + incomeEvents.filter((event) => event.asset_id === asset.id && event.status === "received").reduce((sum, event) => sum + Number(event.received_amount), 0), 0);
   const maturityDates = fixedIncomeAssets.map((asset) => String((asset.metadata?.fixed_income as Record<string, unknown> | undefined)?.maturity_date ?? "")).filter(Boolean);
-  const upcoming = maturityDates.filter((date) => date >= todayInBrazil() && date <= new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)).length;
+  const today = todayInBrazil();
+  const thirtyDaysFromToday = addIsoDays(today, 30);
+  const upcoming = maturityDates.filter((date) => isIsoDate(date) && date >= today && date <= thirtyDaysFromToday).length;
   return <section className="fixed-income-hub" aria-labelledby="fixed-income-title">
     <div className="fixed-income-heading">
       <div><span className="fixed-income-eyebrow">RENDA FIXA · VISÃO INTELIGENTE</span><h3 id="fixed-income-title">Seu dinheiro em movimento</h3><p>Acompanhe prazos, taxas, capital aplicado e rendimentos sem confundir projeções com resultados reais.</p></div>
@@ -47,8 +49,12 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
         const rate = String(metadata.annual_rate_percent ?? "");
         const maturity = String(metadata.maturity_date ?? "");
         const start = String(metadata.start_date ?? "");
-        const daysLeft = maturity ? Math.ceil((new Date(maturity + "T12:00:00").getTime() - new Date(todayInBrazil() + "T12:00:00").getTime()) / 86400000) : null;
-        const elapsed = start && maturity ? Math.max(0, Math.min(100, ((new Date(todayInBrazil() + "T12:00:00").getTime() - new Date(start + "T12:00:00").getTime()) / Math.max(1, new Date(maturity + "T12:00:00").getTime() - new Date(start + "T12:00:00").getTime())) * 100)) : null;
+        const maturityValid = isIsoDate(maturity);
+        const startValid = isIsoDate(start);
+        const daysLeft = maturityValid ? daysBetweenIsoDates(today, maturity) : null;
+        const elapsed = startValid && maturityValid && maturity > start
+          ? Math.max(0, Math.min(100, daysBetweenIsoDates(start, today) / daysBetweenIsoDates(start, maturity) * 100))
+          : null;
         const progress = elapsed === null ? 0 : elapsed;
         const frequency = ({daily:"Diário (dias úteis)",monthly:"Mensal",semiannual:"Semestral",at_maturity:"No vencimento"} as Record<string,string>)[String(metadata.yield_frequency ?? "")] ?? "Não informado";
         const rateLabel = indexer === "CDI" ? rate + "% do CDI" : indexer === "SELIC" ? rate + "% da Selic" : indexer === "IPCA" ? "IPCA + " + rate + "% a.a." : indexer === "PREFIXADO" ? rate + "% a.a. prefixado" : "Taxa não informada";
@@ -58,13 +64,13 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
         const hasPosition = summary.quantity > 0;
         const progressValue = maturity && daysLeft !== null && daysLeft < 0 ? 100 : progress;
         return <article className="fixed-income-card" key={asset.id}>
-          <div className="fixed-income-card-top"><span className="fixed-income-product-icon" aria-hidden="true"><Landmark size={18} strokeWidth={1.75} /></span><div className="fixed-income-title-group"><strong>{asset.name}</strong><span>{product}{issuer ? " · " + issuer : ""}</span></div><Badge className="fixed-income-status" tone={daysLeft === null ? "neutral" : daysLeft < 0 ? "negative" : daysLeft <= 30 ? "warning" : "positive"}>{daysLeft === null ? "Prazo aberto" : daysLeft < 0 ? "Vencido" : daysLeft <= 30 ? "Próximo do vencimento" : "Em andamento"}</Badge></div>
+          <div className="fixed-income-card-top"><span className="fixed-income-product-icon" aria-hidden="true"><Landmark size={18} strokeWidth={1.75} /></span><div className="fixed-income-title-group"><strong>{asset.name}</strong><span>{product}{issuer ? " · " + issuer : ""}</span></div><Badge className="fixed-income-status" tone={!maturity && daysLeft === null ? "neutral" : !maturityValid ? "warning" : daysLeft !== null && daysLeft < 0 ? "negative" : daysLeft !== null && daysLeft <= 30 ? "warning" : "positive"}>{!maturity ? "Prazo aberto" : !maturityValid ? "Revisar vencimento" : daysLeft !== null && daysLeft < 0 ? "Vencido" : daysLeft !== null && daysLeft <= 30 ? "Próximo do vencimento" : "Em andamento"}</Badge></div>
           <div className="fixed-income-rate"><strong>{rateLabel}</strong><span>{indexer === "CDI" ? "Acompanha o CDI; o percentual contratado não é uma taxa anual fixa" : indexer === "SELIC" ? "Acompanha a taxa Selic conforme a regra do título" : indexer === "IPCA" ? "Combina inflação medida pelo IPCA com uma taxa adicional" : "Taxa definida na contratação, sujeita às condições de vencimento"}</span></div>
           <div className="fixed-income-metrics"><div><span>Capital investido</span><strong>{money(invested)}</strong></div><div><span>Rendimentos recebidos</span><strong>{money(received)}</strong></div><div><span>Quantidade</span><strong>{summary.quantity.toLocaleString("pt-BR",{maximumFractionDigits:8})}</strong></div></div>
           <div className="fixed-income-timeline">
-            <div className="fixed-income-timeline-label"><span>{maturity ? daysLeft !== null && daysLeft < 0 ? "Prazo encerrado" : "Prazo até o vencimento" : "Prazo de vencimento não cadastrado"}</span><strong>{maturity ? Math.round(progressValue) + "%" : "—"}</strong></div>
+            <div className="fixed-income-timeline-label"><span>{maturityValid ? daysLeft !== null && daysLeft < 0 ? "Prazo encerrado" : "Prazo até o vencimento" : maturity ? "Data de vencimento inválida" : "Prazo de vencimento não cadastrado"}</span><strong>{maturityValid ? Math.round(progressValue) + "%" : "—"}</strong></div>
             <ProgressBar className="fixed-income-progress" value={progressValue} label={"Prazo decorrido de " + asset.name} />
-            <div className="fixed-income-dates"><span>Início: {start ? new Date(start + "T12:00:00").toLocaleDateString("pt-BR") : "Não informado"}</span><strong>{maturity ? daysLeft !== null && daysLeft < 0 ? "Venceu em " + new Date(maturity + "T12:00:00").toLocaleDateString("pt-BR") : daysLeft + " dias restantes" : "Sem data definida"}</strong></div>
+            <div className="fixed-income-dates"><span>Início: {startValid ? formatDateBR(start) : "Não informado"}</span><strong>{maturityValid ? daysLeft !== null && daysLeft < 0 ? "Venceu em " + formatDateBR(maturity) : daysLeft + " dias restantes" : maturity ? "Revise a data cadastrada" : "Sem data definida"}</strong></div>
           </div>
           <div className="fixed-income-tags"><span><ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />{fgcEligible ? "Pode ter cobertura FGC*" : "Sem cobertura FGC"}</span><span><Droplets size={14} strokeWidth={1.75} aria-hidden="true" />{String(metadata.liquidity ?? "unknown") === "daily" ? "Liquidez diária" : String(metadata.liquidity ?? "unknown") === "at_maturity" ? "Resgate no vencimento" : String(metadata.liquidity ?? "unknown") === "grace_period" ? "Após carência" + (metadata.grace_period_days ? " de " + metadata.grace_period_days + " dias" : "") : "Liquidez não informada"}</span></div>
           <details className="fixed-income-details"><summary>Detalhes, impostos e atualização</summary><div className="fixed-income-detail-grid"><div><span>Indexador</span><strong>{indexer || "Não informado"}</strong></div><div><span>Periodicidade</span><strong>{frequency}</strong></div><div className="wide"><span>Tributação</span><strong>{taxLabel}</strong></div><div className="wide"><span>Garantia</span><strong>{fgcEligible ? "Verifique elegibilidade do emissor e limites do FGC (até R$ 250 mil por CPF e conglomerado)" : "Não é coberto pelo FGC"}</strong></div></div>

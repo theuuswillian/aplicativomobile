@@ -1,25 +1,29 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-const roots = ["src", "supabase", "public", ".github", "scripts"];
+const roots = ["src", "supabase", "public", ".github", "scripts", "tests", ".env.example", "vite.config.ts", "playwright.config.ts", "eslint.config.js", "index.html", "vercel.json"];
 const forbidden = [
   ["private key", /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],
   ["service-role secret", /SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*\S+/i],
   ["secret in VITE variable", /VITE_[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|SERVICE_ROLE|PRIVATE_KEY)\s*[:=]\s*\S+/i],
   ["provider secret", /\b(?:sk_live|sk_test|rk_live|whsec)_[A-Za-z0-9]{16,}\b/],
-  ["JWT literal", /eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/]
+  ["JWT literal", /eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/],
+  ["GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9_]{30,}|github_pat_[A-Za-z0-9_]{30,})\b/],
+  ["AWS access key", /\bAKIA[0-9A-Z]{16}\b/],
+  ["Google API key", /\bAIza[0-9A-Za-z_-]{35}\b/],
+  ["Slack token", /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/]
 ];
 
 async function walk(path) {
-  let entries;
-  try { entries = await readdir(path); } catch { return []; }
-  const result = [];
-  for (const entry of entries) {
-    const full = join(path, entry);
-    const info = await stat(full);
-    if (info.isDirectory()) result.push(...await walk(full));
-    else if (/\.(?:[cm]?[jt]sx?|sql|html|svg|css|ya?ml|json|webmanifest)$/.test(entry)) result.push(full);
+  let info;
+  try { info = await stat(path); } catch { return []; }
+  if (info.isFile()) {
+    return /\.(?:[cm]?[jt]sx?|sql|html|svg|css|ya?ml|json|webmanifest|example)$/.test(path) || path.endsWith(".env.example") ? [path] : [];
   }
+  if (!info.isDirectory()) return [];
+  const entries = await readdir(path);
+  const result = [];
+  for (const entry of entries) result.push(...await walk(join(path, entry)));
   return result;
 }
 

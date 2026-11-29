@@ -18,6 +18,12 @@ describe("investment ledger", () => {
     });
   });
 
+  it("rejects impossible calendar dates instead of accepting the ISO shape alone", () => {
+    expect(() => calculateInvestmentSummary([
+      { type: "opening", date: "2026-02-29", quantity: 1, costCents: 1000 },
+    ])).toThrow(/Data de operação inválida/);
+  });
+
   it("does not apply an impossible sale to the position", () => {
     const result = calculateInvestmentSummary([
       { type: "opening", date: "2026-01-01", quantity: 2, costCents: 20000 },

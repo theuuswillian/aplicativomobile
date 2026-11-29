@@ -103,6 +103,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [whatsappLinkCode, setWhatsappLinkCode] = useState("");
   const [whatsappSummaryEnabled, setWhatsappSummaryEnabled] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState("");
   const [incomeAssetId, setIncomeAssetId] = useState("");
   const [incomeEventType, setIncomeEventType] = useState<IncomeEventRow["event_type"]>("dividend");
   const [incomeAmount, setIncomeAmount] = useState("");
@@ -538,10 +539,19 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   }
 
   async function deletePersonalAccount() {
-    if (!supabase || !session || deleteConfirmText !== "EXCLUIR_CONTA") return;
+    if (!supabase || !session || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword) return;
     const userId = session.user.id;
     setBusy(true); setNotice("");
     try {
+      const emailAddress = session.user.email?.trim();
+      if (!emailAddress) throw new Error("Não foi possível confirmar o e-mail desta conta.");
+      const { data: reauthData, error: reauthError } = await supabase.auth.signInWithPassword({
+        email: emailAddress,
+        password: deleteAccountPassword,
+      });
+      if (reauthError || reauthData.user?.id !== userId || !reauthData.session) {
+        throw new Error("Senha incorreta. Confirme sua senha atual para excluir a conta.");
+      }
       const { error } = await supabase.functions.invoke("excluir-conta", {
         body: { confirmation: "EXCLUIR_CONTA" },
       });
@@ -551,6 +561,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       catch { localDataCleared = false; }
       await supabase.auth.signOut({ scope: "local" });
       setDeleteConfirmText("");
+      setDeleteAccountPassword("");
       setNotice(localDataCleared
         ? "Conta excluída permanentemente."
         : "Conta excluída no servidor, mas não foi possível limpar o cache financeiro deste dispositivo.");
@@ -1063,11 +1074,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       return;
     }
     const fixedRate = fixedIncomeRate.trim().replace(",", ".");
-    const isoDate = (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
-    const validMaturity = !fixedIncomeMaturity || (isoDate(fixedIncomeMaturity) && fixedIncomeMaturity > fixedIncomeStart);
-    const validNextYield = !fixedIncomeNextYieldDate || (isoDate(fixedIncomeNextYieldDate) &&
-      fixedIncomeNextYieldDate >= fixedIncomeStart && (!fixedIncomeMaturity || fixedIncomeNextYieldDate <= fixedIncomeMaturity));
-    if (investmentClass === "fixed_income" && (!fixedIncomeProduct.trim() || !isoDate(fixedIncomeStart) ||
+    const validMaturity = !fixedIncomeMaturity || (isIsoDate(fixedIncomeMaturity) &&
+      isIsoDate(fixedIncomeStart) && fixedIncomeMaturity > fixedIncomeStart);
+    const validNextYield = !fixedIncomeNextYieldDate || (isIsoDate(fixedIncomeNextYieldDate) &&
+      isIsoDate(fixedIncomeStart) && fixedIncomeNextYieldDate >= fixedIncomeStart &&
+      (!fixedIncomeMaturity || (isIsoDate(fixedIncomeMaturity) && fixedIncomeNextYieldDate <= fixedIncomeMaturity)));
+    if (investmentClass === "fixed_income" && (!fixedIncomeProduct.trim() || !isIsoDate(fixedIncomeStart) ||
         !validMaturity || !validNextYield ||
         !/^[0-9]{1,3}(?:[.][0-9]{1,4})?$/.test(fixedRate) || Number(fixedRate) <= 0 || Number(fixedRate) > 1000)) {
       setNotice("Confira o produto, indexador, taxa e datas da renda fixa.");
@@ -1135,7 +1147,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const fees = normalizeBrlAmount(investmentFees, true);
     const asset = investmentAssets.find((item) => item.id === investmentAssetId);
     if (!asset || quantityAtoms <= 0n || quantityAtoms > 1000000000n * 100_000_000n ||
-        !unitPrice || !fees || !investmentDate) {
+        !unitPrice || !fees || !isIsoDate(investmentDate)) {
       setNotice("Confira ativo, quantidade, preço, taxas e data da operação.");
       return;
     }
@@ -1778,7 +1790,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <label>Para excluir, digite EXCLUIR_CONTA
                   <input value={deleteConfirmText} onChange={(event) => setDeleteConfirmText(event.target.value)} autoComplete="off" spellCheck={false} placeholder="EXCLUIR_CONTA" />
                 </label>
-                <button className="quiet-button danger-button" type="button" onClick={() => void deletePersonalAccount()} disabled={busy || deleteConfirmText !== "EXCLUIR_CONTA"}>Excluir minha conta permanentemente</button>
+                <label>Confirme sua senha atual
+                  <input type="password" value={deleteAccountPassword} onChange={(event) => setDeleteAccountPassword(event.target.value)} autoComplete="current-password" placeholder="Senha da conta" />
+                </label>
+                <button className="quiet-button danger-button" type="button" onClick={() => void deletePersonalAccount()} disabled={busy || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword}>Excluir minha conta permanentemente</button>
               </div>
               <p className="helper-text">A exportação inclui metadados dos comprovantes; os arquivos podem ser abertos individualmente no histórico. A exclusão exige autenticação recente (últimos 15 minutos), remove comprovantes do Storage e apaga os dados vinculados à conta. Essa ação não pode ser desfeita.</p>
               </details>
