@@ -141,7 +141,7 @@ function ofxValue(block: string, tag: string): string {
 
 export function parseOfxStatement(content: string): ParsedStatementRow[] {
   if (content.length > 5_000_000) throw new TypeError("Arquivo OFX excede o limite de 5 MB.");
-  const blocks = [...content.matchAll(/<STMTTRN>\s*([\s\S]*?)<\/STMTTRN>/gi)];
+  const blocks = [...content.matchAll(/<STMTTRN>\s*([\s\S]*?)(?=<STMTTRN>|<\/STMTTRN>|<\/BANKTRANLIST>|<\/STMTRS>|<\/STMTTRNRS>|<\/OFX>|$)/gi)];
   if (!blocks.length) throw new TypeError("OFX sem lançamentos STMTTRN válidos.");
   if (blocks.length > 10000) throw new TypeError("O arquivo contém mais de 10.000 lançamentos.");
   return blocks.map((match, index) => {
