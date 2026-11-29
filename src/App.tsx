@@ -1074,10 +1074,11 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       return;
     }
     const fixedRate = fixedIncomeRate.trim().replace(",", ".");
-    const isoDate = (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
-    const validMaturity = !fixedIncomeMaturity || (isoDate(fixedIncomeMaturity) && fixedIncomeMaturity > fixedIncomeStart);
-    const validNextYield = !fixedIncomeNextYieldDate || (isoDate(fixedIncomeNextYieldDate) &&
-      fixedIncomeNextYieldDate >= fixedIncomeStart && (!fixedIncomeMaturity || fixedIncomeNextYieldDate <= fixedIncomeMaturity));
+    const validMaturity = !fixedIncomeMaturity || (isIsoDate(fixedIncomeMaturity) &&
+      isIsoDate(fixedIncomeStart) && fixedIncomeMaturity > fixedIncomeStart);
+    const validNextYield = !fixedIncomeNextYieldDate || (isIsoDate(fixedIncomeNextYieldDate) &&
+      isIsoDate(fixedIncomeStart) && fixedIncomeNextYieldDate >= fixedIncomeStart &&
+      (!fixedIncomeMaturity || (isIsoDate(fixedIncomeMaturity) && fixedIncomeNextYieldDate <= fixedIncomeMaturity)));
     if (investmentClass === "fixed_income" && (!fixedIncomeProduct.trim() || !isoDate(fixedIncomeStart) ||
         !validMaturity || !validNextYield ||
         !/^[0-9]{1,3}(?:[.][0-9]{1,4})?$/.test(fixedRate) || Number(fixedRate) <= 0 || Number(fixedRate) > 1000)) {
