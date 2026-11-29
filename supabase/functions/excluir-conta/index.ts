@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { authenticateRequest } from "../_shared/auth.ts";
+import { hasRecentAuthentication } from "../_shared/recent-auth.ts";
 import {
   handleOptions, internalError, isAllowedOrigin, isJsonRequest, jsonResponse,
   methodNotAllowed, originNotAllowedResponse, readJsonObject,
@@ -23,18 +24,17 @@ Deno.serve(async (request: Request) => {
   }
 
   const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-  let authTime = NaN;
+  let authTime: unknown = null;
   try {
     const payload = bearer?.split(".")[1];
     if (payload) {
       const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
       const decoded = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
       const claims = JSON.parse(decoded) as { auth_time?: unknown };
-      if (typeof claims.auth_time === "number" && Number.isSafeInteger(claims.auth_time)) authTime = claims.auth_time;
+      authTime = claims.auth_time;
     }
-  } catch { authTime = NaN; }
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  if (!Number.isFinite(authTime) || nowSeconds - authTime > 15 * 60 || authTime > nowSeconds + 120) {
+  } catch { authTime = null; }
+  if (!hasRecentAuthentication(authTime)) {
     return jsonResponse({ error: { code: "RECENT_AUTH_REQUIRED", message: "Confirme sua senha novamente antes de excluir a conta." } }, 403, origin);
   }
 
