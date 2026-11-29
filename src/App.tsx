@@ -1079,7 +1079,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const validNextYield = !fixedIncomeNextYieldDate || (isIsoDate(fixedIncomeNextYieldDate) &&
       isIsoDate(fixedIncomeStart) && fixedIncomeNextYieldDate >= fixedIncomeStart &&
       (!fixedIncomeMaturity || (isIsoDate(fixedIncomeMaturity) && fixedIncomeNextYieldDate <= fixedIncomeMaturity)));
-    if (investmentClass === "fixed_income" && (!fixedIncomeProduct.trim() || !isoDate(fixedIncomeStart) ||
+    if (investmentClass === "fixed_income" && (!fixedIncomeProduct.trim() || !isIsoDate(fixedIncomeStart) ||
         !validMaturity || !validNextYield ||
         !/^[0-9]{1,3}(?:[.][0-9]{1,4})?$/.test(fixedRate) || Number(fixedRate) <= 0 || Number(fixedRate) > 1000)) {
       setNotice("Confira o produto, indexador, taxa e datas da renda fixa.");
