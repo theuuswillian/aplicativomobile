@@ -87,12 +87,14 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
   await page.evaluate(() => window.scrollTo(0, 0));
   await openNav(page, "cartoes");
   await expect(page.getByRole("tab", { name: "Contas", exact: true })).toHaveAttribute("aria-selected", "true");
-  const invoiceDrawer = page.locator("#gastos-cartoes details.management-drawer", { hasText: "pagamento de fatura" });
-  await invoiceDrawer.locator("summary").click();
-  await invoiceDrawer.getByLabel("Data de fechamento da fatura").fill(monthStart);
-  await invoiceDrawer.getByLabel("Valor pago (R$)").fill("10000");
-  await invoiceDrawer.getByRole("button", { name: "Registrar pagamento" }).click();
+  const testCard = page.locator("#gastos-cartoes .finance-credit-card", { hasText: "Cartão teste" });
+  await expect(testCard).toBeVisible();
+  await testCard.getByRole("button", { name: "Pagar fatura" }).click();
+  await testCard.getByLabel("Fechamento da fatura").fill(monthStart);
+  await testCard.getByLabel("Valor a pagar (R$)").fill("10000");
+  await testCard.getByRole("button", { name: "Confirmar pagamento" }).click();
   await expect.poll(() => posts.find((post) => post.table === "card_invoice_payments")?.body.amount).toBe("100.00");
+  expect(posts.find((post) => post.table === "card_invoice_payments")?.body.card_id).toBe(CARD_ID);
 });
 
 test("telas autenticadas não têm rolagem horizontal do celular ao desktop largo", async ({ page }) => {
