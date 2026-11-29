@@ -76,8 +76,20 @@ export async function readFinancialSnapshot(
   if (!Number.isFinite(savedAt) || age < 0 || age > FINANCIAL_CACHE_MAX_AGE_MS) return null;
 
   return {
-    ...stored,
+    budgetPeriod: stored.budgetPeriod,
+    accounts: stored.accounts,
+    transactions: stored.transactions,
+    cards: stored.cards,
+    invoicePayments: stored.invoicePayments,
+    cardInstallments: stored.cardInstallments,
+    categories: stored.categories,
+    recurrences: stored.recurrences,
     budgets: stored.budgetPeriod === currentBudgetPeriod ? stored.budgets : [],
     budgetSpend: stored.budgetPeriod === currentBudgetPeriod ? stored.budgetSpend : [],
+    goals: stored.goals,
+    goalContributions: stored.goalContributions,
+    investmentAssets: stored.investmentAssets,
+    investmentOperations: stored.investmentOperations,
+    incomeEvents: stored.incomeEvents,
   };
 }
