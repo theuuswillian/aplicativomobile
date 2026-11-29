@@ -113,8 +113,17 @@ export function parseCsvStatement(content: string): ParsedStatementRow[] {
     const amount = parsedAmount ?? (credit && !debit ? credit : debit && !credit ? debit : null);
     if (!date || !description || !amount) throw new TypeError(`Linha CSV ${result.length + 2} inválida: confira data, descrição e valor.`);
     const explicitType = normalizeHeader(record[typeIndex] ?? "");
-    const kind = explicitType.includes("receita") || explicitType === "entrada" || explicitType === "income" || explicitType === "credit" || (credit !== null && debit === null) || (amountIndex >= 0 && !parsedAmount?.negative && /^\s*\+/.test(rawAmount))
-      ? "income" : explicitType.includes("despesa") || explicitType === "saida" || explicitType === "expense" || explicitType === "debit" || (parsedAmount?.negative ?? false) || debit !== null ? "expense" : "income";
+    const isIncomeType = ["receita", "entrada", "income", "credit", "credito"].includes(explicitType);
+    const isExpenseType = ["despesa", "saida", "expense", "debit", "debito"].includes(explicitType);
+    const signedPositive = /^\\s*\\+/.test(rawAmount);
+    const signedNegative = parsedAmount?.negative ?? false;
+    const debitOnly = debit !== null && credit === null;
+    const creditOnly = credit !== null && debit === null;
+    if (isIncomeType && isExpenseType) throw new TypeError(`Linha CSV ${result.length + 2} possui tipo conflitante.`);
+    if (!isIncomeType && !isExpenseType && !signedPositive && !signedNegative && !debitOnly && !creditOnly) {
+      throw new TypeError(`Linha CSV ${result.length + 2} ambígua: informe o tipo (receita/despesa) ou use sinal/débito/crédito.`);
+    }
+    const kind = isIncomeType || signedPositive || creditOnly ? "income" : "expense";
     result.push({ sourceId: (record[idIndex] ?? "").trim() || null, date, amountCents: amount.amountCents, kind, description });
   }
   return result;
