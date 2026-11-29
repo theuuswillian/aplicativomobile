@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-const roots = ["src", "supabase", "public", ".github", "scripts"];
+const roots = ["src", "supabase", "public", ".github", "scripts", "tests", ".env.example", "vite.config.ts", "playwright.config.ts", "eslint.config.js", "index.html", "vercel.json"];
 const forbidden = [
   ["private key", /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/],
   ["service-role secret", /SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*\S+/i],
