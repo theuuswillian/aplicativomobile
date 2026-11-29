@@ -108,6 +108,7 @@ Deno.serve(async (request: Request) => {
     }, 200, origin);
   } catch (error) {
     if (error instanceof RangeError) return jsonResponse({ error: { code: "EXPORT_TOO_LARGE", message: "A exportação excede o limite seguro. Solicite um arquivo por período." } }, 413, origin);
+    console.error("exportar-dados failed", error);
     return internalError(origin);
   }
 });
