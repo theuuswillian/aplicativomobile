@@ -34,9 +34,13 @@ Deno.serve(async (request: Request) => {
   try {
     const tableNames = [
       "accounts", "cards", "categories", "transactions", "recurrence_rules",
-      "budgets", "goals", "goal_contributions", "investment_assets",
-      "investment_operations", "income_events", "radar_alerts", "radar_fires",
-      "import_batches", "import_items", "receipt_files",
+      "budgets", "goals", "goal_contributions", "income_goals", "income_events",
+      "investment_assets", "investment_operations", "overtime_entries",
+      "overtime_conversion_batches", "receivables", "receivable_loans",
+      "receivable_repayments", "liabilities", "tangible_assets", "net_worth_snapshots",
+      "card_invoice_payments", "card_invoice_installments", "radar_alerts", "radar_fires",
+      "import_batches", "import_items", "receipt_files", "whatsapp_links",
+      "whatsapp_pending_transactions", "whatsapp_weekly_summary_jobs",
     ];
     const [profile, settings] = await Promise.all([
       db.from("profiles").select("*").eq("id", userId).maybeSingle(),
