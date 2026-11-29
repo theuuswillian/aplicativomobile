@@ -1108,4 +1108,76 @@ progress.budget-progress::-moz-progress-bar { background: var(--accent-primary);
 .finance-pay-invoice-button { width:100%; }
 .finance-inline-invoice-form { margin-top:4px; padding-top:12px; border-top:1px solid var(--border-subtle); }
 
-.finance-dm-logo { width:54px; height:36px; padding:5px; border-radius:8px; background:#063b67; object-fit:contain; }
+/* Correção do layout do cartão: a fatura ocupa a largura inteira do card,
+   em vez de cair na primeira coluna estreita do grid de três colunas. */
+.finance-credit-card { min-width: 0; }
+.finance-card-invoice {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  align-self: stretch;
+}
+.finance-card-invoice-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.finance-card-invoice-summary > span { min-width: 0; line-height: 1.45; }
+.finance-card-invoice-summary > strong {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  text-align: right;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.finance-card-invoice-summary > strong small { white-space: nowrap; }
+.finance-pay-invoice-button {
+  min-height: 48px;
+  color: #fff;
+  font-weight: 650;
+  letter-spacing: .01em;
+}
+.finance-inline-invoice-form { min-width: 0; }
+.finance-inline-invoice-form > label { min-width: 0; }
+.finance-dm-wordmark {
+  position: relative;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / .14);
+  border-radius: 13px;
+  background: linear-gradient(145deg, #07528b, #06345f);
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -2.5px;
+  line-height: 1;
+  text-transform: lowercase;
+  box-shadow: 0 4px 12px rgb(0 0 0 / .18);
+}
+.finance-dm-wordmark::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 10px;
+  bottom: 8px;
+  height: 7px;
+  border-bottom: 3px solid #fff;
+  border-radius: 0 0 50% 50%;
+  transform: rotate(-4deg);
+}
+@media (max-width: 420px) {
+  .finance-card-invoice-summary { grid-template-columns: minmax(0, 1fr); }
+  .finance-card-invoice-summary > strong { justify-content: flex-start; text-align: left; }
+}
