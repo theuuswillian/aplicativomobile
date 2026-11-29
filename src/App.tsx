@@ -1146,7 +1146,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const fees = normalizeBrlAmount(investmentFees, true);
     const asset = investmentAssets.find((item) => item.id === investmentAssetId);
     if (!asset || quantityAtoms <= 0n || quantityAtoms > 1000000000n * 100_000_000n ||
-        !unitPrice || !fees || !investmentDate) {
+        !unitPrice || !fees || !isIsoDate(investmentDate)) {
       setNotice("Confira ativo, quantidade, preço, taxas e data da operação.");
       return;
     }
