@@ -2,7 +2,7 @@ create or replace function public.delete_user_financial_data(p_user_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = pg_catalog, public, private
+set search_path = pg_catalog, public
 as $$
 begin
   if p_user_id is null then
