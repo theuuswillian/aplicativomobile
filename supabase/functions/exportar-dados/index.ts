@@ -66,15 +66,41 @@ Deno.serve(async (request: Request) => {
     if (totalRows > 50_000) {
       return jsonResponse({ error: { code: "EXPORT_TOO_LARGE", message: "A exportação excede o limite seguro. Solicite um arquivo por período." } }, 413, origin);
     }
+    const receiptRows = exportedTables.receipt_files ?? [];
+    const receiptDownloads: Array<{ receipt_id: string; download_url: string; expires_at: string }> = [];
+    const receiptBucket = db.storage.from("receipt-files");
+    for (let offset = 0; offset < receiptRows.length; offset += 100) {
+      const batch = receiptRows.slice(offset, offset + 100);
+      const paths = batch.map((row) => {
+        if (!row || typeof row !== "object" || !("storage_path" in row) || typeof row.storage_path !== "string") {
+          throw new TypeError("Registro de comprovante inválido na exportação.");
+        }
+        return row.storage_path;
+      });
+      const { data, error } = await receiptBucket.createSignedUrls(paths, 3600);
+      if (error || !data || data.length !== batch.length) throw new Error("Não foi possível preparar os comprovantes da exportação.");
+      for (let index = 0; index < batch.length; index++) {
+        const row = batch[index] as { id?: unknown };
+        const signed = data[index];
+        if (!signed.signedUrl || signed.error) throw new Error("Não foi possível preparar um comprovante da exportação.");
+        receiptDownloads.push({
+          receipt_id: typeof row.id === "string" ? row.id : "",
+          download_url: signed.signedUrl,
+          expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        });
+      }
+    }
     return jsonResponse({
       data: {
-        schema_version: 1,
+        schema_version: 2,
         exported_at: new Date().toISOString(),
         user: { id: userId, email: auth.context.user.email ?? null },
         profile: profile.data,
         settings: settings.data,
         tables: exportedTables,
-        excluded_sensitive_data: ["push_subscriptions", "whatsapp_link_codes", "whatsapp_inbox", "whatsapp_outbox"],
+        receipt_downloads: receiptDownloads,
+        receipt_downloads_expire_in_seconds: 3600,
+        excluded_sensitive_data: ["push_subscriptions", "whatsapp_link_codes", "whatsapp_inbox", "whatsapp_outbox", "ai_usage", "ai_usage_reservations", "rate_limit_buckets", "push_deliveries", "push_delivery_attempts"],
       },
     }, 200, origin);
   } catch (error) {
