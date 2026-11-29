@@ -119,11 +119,13 @@ export function parseCsvStatement(content: string): ParsedStatementRow[] {
     const signedNegative = parsedAmount?.negative ?? false;
     const debitOnly = debit !== null && credit === null;
     const creditOnly = credit !== null && debit === null;
-    if (isIncomeType && isExpenseType) throw new TypeError(`Linha CSV ${result.length + 2} possui tipo conflitante.`);
-    if (!isIncomeType && !isExpenseType && !signedPositive && !signedNegative && !debitOnly && !creditOnly) {
+    const incomeSignal = isIncomeType || signedPositive || creditOnly;
+    const expenseSignal = isExpenseType || signedNegative || debitOnly;
+    if (incomeSignal && expenseSignal) throw new TypeError(`Linha CSV ${result.length + 2} possui indicadores conflitantes de receita/despesa.`);
+    if (!incomeSignal && !expenseSignal) {
       throw new TypeError(`Linha CSV ${result.length + 2} ambígua: informe o tipo (receita/despesa) ou use sinal/débito/crédito.`);
     }
-    const kind = isIncomeType || signedPositive || creditOnly ? "income" : "expense";
+    const kind = incomeSignal ? "income" : "expense";
     result.push({ sourceId: (record[idIndex] ?? "").trim() || null, date, amountCents: amount.amountCents, kind, description });
   }
   return result;
