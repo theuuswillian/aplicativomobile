@@ -115,7 +115,7 @@ export function parseCsvStatement(content: string): ParsedStatementRow[] {
     const explicitType = normalizeHeader(record[typeIndex] ?? "");
     const isIncomeType = ["receita", "entrada", "income", "credit", "credito"].includes(explicitType);
     const isExpenseType = ["despesa", "saida", "expense", "debit", "debito"].includes(explicitType);
-    const signedPositive = /^\\s*\\+/.test(rawAmount);
+    const signedPositive = /^\s*\+/.test(rawAmount);
     const signedNegative = parsedAmount?.negative ?? false;
     const debitOnly = debit !== null && credit === null;
     const creditOnly = credit !== null && debit === null;
