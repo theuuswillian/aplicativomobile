@@ -30,13 +30,13 @@ begin
   delete from public.budgets where user_id = p_user_id;
 
   -- Agora os registros-pai podem ser removidos sem violar as FKs compostas.
+  delete from public.receivable_loans where user_id = p_user_id;
   delete from public.cards where user_id = p_user_id;
   delete from public.accounts where user_id = p_user_id;
   delete from public.categories where user_id = p_user_id;
   delete from public.goals where user_id = p_user_id;
   delete from public.import_batches where user_id = p_user_id;
   delete from public.investment_assets where user_id = p_user_id;
-  delete from public.receivable_loans where user_id = p_user_id;
 end;
 $$;
 
