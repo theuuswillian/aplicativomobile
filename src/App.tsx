@@ -368,7 +368,24 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           };
           void saveFinancialSnapshot(session.user.id, snapshot).catch(() => undefined);
         }
-        if (loadFailures.length) setNotice(`Alguns dados não carregaram: ${loadFailures.join(", ")}. Os demais continuam disponíveis; tente atualizar a tela.`);
+        let restoredFromCache = false;
+        if (cacheQueries.some((result) => result.error) && typeof navigator !== "undefined" && !navigator.onLine) {
+          try {
+            const period = currentBudgetYear + "-" + String(currentBudgetMonth).padStart(2, "0");
+            const cached = await readFinancialSnapshot(session.user.id, period);
+            if (cached && active) {
+              setAccounts(cached.accounts); setTransactions(cached.transactions); setCards(cached.cards);
+              setInvoicePayments(cached.invoicePayments); setCardInstallments(cached.cardInstallments); setCategories(cached.categories);
+              setRecurrences(cached.recurrences); setBudgets(cached.budgets); setBudgetSpend(cached.budgetSpend);
+              setGoals(cached.goals); setGoalContributions(cached.goalContributions); setInvestmentAssets(cached.investmentAssets);
+              setInvestmentOperations(cached.investmentOperations); setIncomeEvents(cached.incomeEvents); setIncomeSettlementReady(true);
+              setLedgerAccountBalances(null);
+              setNotice("Sem conexão. Exibindo o último retrato financeiro sincronizado, armazenado localmente com criptografia. Atualize quando voltar à internet.");
+              restoredFromCache = true;
+            }
+          } catch { /* Cache ausente, expirado ou corrompido: não usa dados sem criptografia. */ }
+        }
+        if (loadFailures.length && !restoredFromCache) setNotice(`Alguns dados não carregaram: ${loadFailures.join(", ")}. Os demais continuam disponíveis; tente atualizar a tela.`);
         setDataLoaded(true);
       } catch (error) {
         if (active) {
