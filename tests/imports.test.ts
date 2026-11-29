@@ -10,14 +10,20 @@ describe("CSV/OFX import semantics", () => {
 
   it("parses Brazilian CSV with quoted delimiters, signed values and source IDs", () => {
     const rows = parseCsvStatement([
-      "Data;Descrição;Valor;FITID",
-      '23/11/2026;"Mercado; bairro";-123,45;A-1',
-      '2026-11-24;"Salário ""empresa""";2500,00;A-2'
+      "Data;Descrição;Valor;FITID;Tipo",
+      '23/11/2026;"Mercado; bairro";-123,45;A-1;Despesa',
+      '2026-11-24;"Salário ""empresa""";2500,00;A-2;Receita'
     ].join("\n"));
     expect(rows).toEqual([
       { sourceId: "A-1", date: "2026-11-23", amountCents: 12345, kind: "expense", description: "Mercado; bairro" },
       { sourceId: "A-2", date: "2026-11-24", amountCents: 250000, kind: "income", description: 'Salário "empresa"' }
     ]);
+  });
+
+  it("rejects positive amounts without an explicit income/expense discriminator", () => {
+    expect(() => parseCsvStatement("date,description,amount\\n2026-11-23,Market,50.00")).toThrow(/ambígua/);
+    expect(parseCsvStatement("date,description,amount,type\\n2026-11-23,Market,50.00,expense")[0].kind).toBe("expense");
+    expect(parseCsvStatement("date,description,amount\\n2026-11-23,Salary,+50.00")[0].kind).toBe("income");
   });
 
   it("parses CSV with separate debit and credit columns", () => {
@@ -42,6 +48,13 @@ describe("CSV/OFX import semantics", () => {
     expect(rows).toEqual([
       { sourceId: "FIT-1", date: "2026-11-23", amountCents: 8990, kind: "expense", description: "Supermercado" },
       { sourceId: "FIT-2", date: "2026-11-24", amountCents: 450000, kind: "income", description: "Salário" }
+    ]);
+  });
+
+  it("parses valid OFX SGML without closing STMTTRN tags", () => {
+    const rows = parseOfxStatement("OFXHEADER:100\\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>\\n<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261123120000<TRNAMT>-89.90<FITID>SGML-1<NAME>Supermercado\\n<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261124120000<TRNAMT>4500.00<FITID>SGML-2<MEMO>Salário\\n</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>");
+    expect(rows.map(({ kind, sourceId }) => ({ kind, sourceId }))).toEqual([
+      { kind: "expense", sourceId: "SGML-1" }, { kind: "income", sourceId: "SGML-2" }
     ]);
   });
 
