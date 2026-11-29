@@ -1,3 +1,5 @@
+import { isIsoDate } from "../lib/date";
+
 export type InvestmentOperation =
   | { type: "opening"; date: string; quantity: number; costCents: number }
   | { type: "buy"; date: string; quantity: number; unitPriceCents: number; feesCents?: number }
