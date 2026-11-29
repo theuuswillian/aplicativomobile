@@ -22,9 +22,20 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: { code: "CONFIRMATION_REQUIRED", message: "Confirme a exclusão digitando EXCLUIR_CONTA." } }, 400, origin);
   }
 
-  const lastSignIn = auth.context.user.last_sign_in_at ? Date.parse(auth.context.user.last_sign_in_at) : NaN;
-  if (!Number.isFinite(lastSignIn) || Date.now() - lastSignIn > 15 * 60_000 || lastSignIn > Date.now() + 2 * 60_000) {
-    return jsonResponse({ error: { code: "RECENT_AUTH_REQUIRED", message: "Entre novamente na conta antes de excluí-la." } }, 403, origin);
+  const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  let authTime = NaN;
+  try {
+    const payload = bearer?.split(".")[1];
+    if (payload) {
+      const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+      const decoded = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+      const claims = JSON.parse(decoded) as { auth_time?: unknown };
+      if (typeof claims.auth_time === "number" && Number.isSafeInteger(claims.auth_time)) authTime = claims.auth_time;
+    }
+  } catch { authTime = NaN; }
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(authTime) || nowSeconds - authTime > 15 * 60 || authTime > nowSeconds + 120) {
+    return jsonResponse({ error: { code: "RECENT_AUTH_REQUIRED", message: "Confirme sua senha novamente antes de excluir a conta." } }, 403, origin);
   }
 
   const url = Deno.env.get("SUPABASE_URL");
@@ -36,6 +47,9 @@ Deno.serve(async (request: Request) => {
   });
   const userId = auth.context.user.id;
   try {
+    const { error: cleanupError } = await admin.rpc("delete_user_financial_data", { p_user_id: userId });
+    if (cleanupError) return internalError(origin);
+
     const bucket = admin.storage.from("receipt-files");
     const folders: string[] = [];
     for (let offset = 0; offset <= MAX_RECEIPTS; offset += PAGE_SIZE) {
