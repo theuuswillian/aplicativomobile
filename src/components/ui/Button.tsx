@@ -28,12 +28,14 @@ type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: LucideIcon;
   label: string;
   badge?: boolean;
+  /** Tamanho do ícone em px (padrão 18). */
+  iconSize?: number;
 };
 
 /** Botão só com ícone: exige rótulo acessível. */
-export function IconButton({ icon: Icon, label, badge, className, type = "button", ...rest }: IconButtonProps) {
+export function IconButton({ icon: Icon, label, badge, iconSize = 18, className, type = "button", ...rest }: IconButtonProps) {
   return <button type={type} className={["icon-button", className].filter(Boolean).join(" ")} aria-label={label} {...rest}>
-    <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+    <Icon size={iconSize} strokeWidth={1.75} aria-hidden="true" />
     {badge && <span className="icon-button-dot" aria-hidden="true" />}
   </button>;
 }

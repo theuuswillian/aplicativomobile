@@ -26,6 +26,8 @@
   --bg-sidebar: #0d0d11;
   --bg-input: #09090b;
   --bg-nav: rgb(18 18 22 / 92%);
+  --bg-header: rgb(9 9 11 / 80%);
+  --bg-ghost-hover: #1a1a22;
   --bg-overlay: rgb(0 0 0 / 62%);
   /* Bordas */
   --border-subtle: #27272f;
@@ -106,6 +108,8 @@
   --bg-sidebar: #ffffff;
   --bg-input: #ffffff;
   --bg-nav: rgb(255 255 255 / 92%);
+  --bg-header: rgb(244 244 245 / 80%);
+  --bg-ghost-hover: #e4e4e7;
   --bg-overlay: rgb(9 9 11 / 40%);
   --border-subtle: #e4e4e7;
   --border-focus: #a1a1aa;
