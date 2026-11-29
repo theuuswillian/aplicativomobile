@@ -75,6 +75,9 @@ Deno.serve(async (request: Request) => {
         if (!row || typeof row !== "object" || !("storage_path" in row) || typeof row.storage_path !== "string") {
           throw new TypeError("Registro de comprovante inválido na exportação.");
         }
+        if (!row.storage_path.startsWith(`${userId}/`)) {
+          throw new TypeError("Caminho de comprovante fora da conta autenticada.");
+        }
         return row.storage_path;
       });
       const { data, error } = await receiptBucket.createSignedUrls(paths, 3600);
