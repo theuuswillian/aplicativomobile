@@ -24,6 +24,7 @@ describe("CSV/OFX import semantics", () => {
     expect(() => parseCsvStatement("date,description,amount\n2026-11-23,Market,50.00")).toThrow(/ambígua/);
     expect(parseCsvStatement("date,description,amount,type\n2026-11-23,Market,50.00,expense")[0].kind).toBe("expense");
     expect(parseCsvStatement("date,description,amount\n2026-11-23,Salary,+50.00")[0].kind).toBe("income");
+    expect(() => parseCsvStatement("date,description,amount,type\n2026-11-23,Market,-50.00,income")).toThrow(/conflitantes/);
   });
 
   it("parses CSV with separate debit and credit columns", () => {
