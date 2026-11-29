@@ -17,6 +17,7 @@ import { CategoryCombobox, type ComboCategory } from "./components/categories/Ca
 import { TransactionGlyph } from "./components/transactions/TransactionGlyph";
 import { detectMerchant } from "./data/merchant-catalog";
 import { clearFinancialRecordsForUser } from "./lib/secure-storage";
+import { readFinancialSnapshot, saveFinancialSnapshot, type FinancialSnapshotData } from "./lib/financial-cache";
 import { generateOccurrences } from "./domain/recurrence";
 import { calculateInvestmentSummary, normalizeManualReferencePrice, type InvestmentOperation } from "./domain/investments";
 import { parseCsvStatement, parseOfxStatement, planImportBatch } from "./domain/imports";
@@ -228,8 +229,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     }).catch(() => { if (active) setAuthReady(true); });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       const nextUserId = nextSession?.user.id ?? null;
-      const userChanged = activeUserIdRef.current !== nextUserId;
+      const previousUserId = activeUserIdRef.current;
+      const userChanged = previousUserId !== nextUserId;
       activeUserIdRef.current = nextUserId;
+      if (userChanged && previousUserId && previousUserId !== nextUserId) {
+        void clearFinancialRecordsForUser(previousUserId).catch(() => undefined);
+      }
       setSession(nextSession);
       setNotice("");
       if (event === "PASSWORD_RECOVERY") { setRecoveryMode(true); setActiveTab("conta"); }
@@ -330,13 +335,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         if (!investmentAssetRows.error) setInvestmentAssets((investmentAssetRows.data ?? []) as InvestmentAssetRow[]);
         if (!investmentOperationRows.error) setInvestmentOperations((investmentOperationRows.data ?? []) as InvestmentOperationRow[]);
         setIncomeSettlementReady(!incomeEventSettlementRows.error);
-        if (!incomeEventRows.error) {
-          const settlementById = new Map((incomeEventSettlementRows.data ?? []).map((row) => [row.id, row]));
-          setIncomeEvents(((incomeEventRows.data ?? []) as Omit<IncomeEventRow, "account_id" | "transaction_id" | "settlement_state">[]).map((row) => ({
-            ...row,
-            ...(settlementById.get(row.id) ?? { account_id: null, transaction_id: null, settlement_state: "unsettled" as const }),
-          })));
-        }
+        const settlementById = new Map((incomeEventSettlementRows.data ?? []).map((row) => [row.id, row]));
+        const incomeEventsWithSettlement = ((incomeEventRows.data ?? []) as Omit<IncomeEventRow, "account_id" | "transaction_id" | "settlement_state">[]).map((row) => ({
+          ...row,
+          ...(settlementById.get(row.id) ?? { account_id: null, transaction_id: null, settlement_state: "unsettled" as const }),
+        }));
+        if (!incomeEventRows.error) setIncomeEvents(incomeEventsWithSettlement);
         if (!pushRows.error) setPushSubscriptions((pushRows.data?.data ?? []) as PushSubscriptionRow[]);
         if (!whatsappRows.error) {
           setWhatsappLink(whatsappRows.data?.data?.linked ? { phone: whatsappRows.data.data.phone, weekly_summary_enabled: whatsappRows.data.data.weekly_summary_enabled } : null);
@@ -350,10 +354,43 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         if (firstLiquidAccount?.id) setTxAccountId((current) => current || firstLiquidAccount.id);
         if (firstLiquidAccount?.id) setReceiptAccountId((current) => current || firstLiquidAccount.id);
         if (firstLiquidAccount?.id) setImportDestinationId((current) => current || firstLiquidAccount.id);
+        const cacheQueries = [accountRows, transactionRows, cardRows, invoicePaymentRows, cardInvoiceInstallmentRows, categoryRows, recurrenceRows, budgetRows, budgetSpendRows, goalRows, goalContributionRows, investmentAssetRows, investmentOperationRows, incomeEventRows, incomeEventSettlementRows];
+        if (cacheQueries.every((result) => !result.error)) {
+          const snapshot: FinancialSnapshotData = {
+            budgetPeriod: currentBudgetYear + "-" + String(currentBudgetMonth).padStart(2, "0"),
+            accounts: (accountRows.data ?? []) as AccountRow[], transactions: (transactionRows.data ?? []) as TransactionRow[],
+            cards: (cardRows.data ?? []) as CardRow[], invoicePayments: (invoicePaymentRows.data ?? []) as CardInvoicePaymentRow[],
+            cardInstallments: (cardInvoiceInstallmentRows.data ?? []) as CardInvoiceInstallmentRow[], categories: (categoryRows.data ?? []) as CategoryRow[],
+            recurrences: (recurrenceRows.data ?? []) as RecurrenceRow[], budgets: (budgetRows.data ?? []) as BudgetRow[],
+            budgetSpend: (budgetSpendRows.data ?? []) as BudgetSpendRow[], goals: (goalRows.data ?? []) as GoalRow[],
+            goalContributions: (goalContributionRows.data ?? []) as GoalContributionRow[], investmentAssets: (investmentAssetRows.data ?? []) as InvestmentAssetRow[],
+            investmentOperations: (investmentOperationRows.data ?? []) as InvestmentOperationRow[], incomeEvents: incomeEventsWithSettlement,
+          };
+          void saveFinancialSnapshot(session.user.id, snapshot).catch(() => undefined);
+        }
         if (loadFailures.length) setNotice(`Alguns dados não carregaram: ${loadFailures.join(", ")}. Os demais continuam disponíveis; tente atualizar a tela.`);
         setDataLoaded(true);
       } catch (error) {
-        if (active) { setNotice(errorMessage(error)); setDataLoaded(true); }
+        if (active) {
+          let restored = false;
+          if (typeof navigator !== "undefined" && !navigator.onLine) {
+            try {
+              const period = currentBudgetYear + "-" + String(currentBudgetMonth).padStart(2, "0");
+              const cached = await readFinancialSnapshot(session.user.id, period);
+              if (cached && active) {
+                setAccounts(cached.accounts); setTransactions(cached.transactions); setCards(cached.cards);
+                setInvoicePayments(cached.invoicePayments); setCardInstallments(cached.cardInstallments); setCategories(cached.categories);
+                setRecurrences(cached.recurrences); setBudgets(cached.budgets); setBudgetSpend(cached.budgetSpend);
+                setGoals(cached.goals); setGoalContributions(cached.goalContributions); setInvestmentAssets(cached.investmentAssets);
+                setInvestmentOperations(cached.investmentOperations); setIncomeEvents(cached.incomeEvents); setIncomeSettlementReady(true);
+                setLedgerAccountBalances(null); setDataLoaded(true);
+                setNotice("Sem conexão. Exibindo o último retrato financeiro sincronizado, armazenado localmente com criptografia. Atualize quando voltar à internet.");
+                restored = true;
+              }
+            } catch { /* Cache ausente, expirado ou corrompido: não usa dados sem criptografia. */ }
+          }
+          if (!restored) { setNotice(errorMessage(error)); setDataLoaded(true); }
+        }
       }
     };
     void load();
@@ -574,9 +611,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   async function handleSignOut() {
     if (!supabase) return;
     setBusy(true);
+    const userId = session?.user.id;
     const { error } = await supabase.auth.signOut();
+    let cacheCleared = true;
+    if (userId) { try { await clearFinancialRecordsForUser(userId); } catch { cacheCleared = false; } }
     setBusy(false);
-    setNotice(error ? errorMessage(error) : "Sessão encerrada.");
+    setNotice(error ? errorMessage(error) : cacheCleared ? "Sessão encerrada." : "Sessão encerrada, mas não foi possível limpar o cache financeiro deste dispositivo.");
   }
 
   async function toggleTheme() {
