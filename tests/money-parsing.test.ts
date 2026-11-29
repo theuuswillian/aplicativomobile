@@ -13,6 +13,12 @@ describe("decimalToCents (valores numeric do PostgREST)", () => {
     expect(decimalToCents("-5.5")).toBe(-550n);
     expect(decimalToCents(-5.5)).toBe(-550n);
   });
+  it("rejeita valores malformados em vez de convertê-los silenciosamente em zero", () => {
+    expect(() => decimalToCents("abc")).toThrow(/inválido/);
+    expect(() => decimalToCents("12,34")).toThrow(/inválido/);
+    expect(() => decimalToCents(" ")).toThrow(/inválido/);
+    expect(() => decimalToCents(Number.NaN)).toThrow(/não finito/);
+  });
   it("trata vazio e nulo como zero", () => {
     expect(decimalToCents(null)).toBe(0n);
     expect(decimalToCents("")).toBe(0n);
