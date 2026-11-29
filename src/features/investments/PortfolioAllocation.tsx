@@ -4,6 +4,7 @@ import type { calculateInvestmentSummary } from "../../domain/investments";
 import { DonutChart } from "../../components/charts/DonutChart";
 import { CHART_PALETTE } from "../../components/charts/palette";
 import { EmptyState } from "../../components/ui";
+import { KIND_BY_ID, effectiveKind } from "../../domain/investment-types";
 
 type PortfolioAllocationProps = {
   assets: readonly InvestmentAssetRow[];
@@ -12,7 +13,6 @@ type PortfolioAllocationProps = {
 
 type AllocationRow = { key: string; label: string; amount: number; hint?: string };
 
-const CLASS_NAMES: Record<string, string> = { stock: "Ações", fii: "Fundos imobiliários", etf: "ETFs", bdr: "BDRs", fixed_income: "Renda fixa", crypto: "Cripto" };
 
 function AllocationGroup({ title, rows, currency }: { title: string; rows: AllocationRow[]; currency: "BRL" | "USD" }) {
   const total = rows.reduce((sum, item) => sum + item.amount, 0);
@@ -46,13 +46,29 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
     <div className="transaction-heading"><strong>Alocação da carteira</strong><span>Por ativo e classe</span></div>
     {baseRows.length > 0 ? (["BRL", "USD"] as const).map((currency) => {
       const rows = baseRows.filter((item) => item.asset.currency === currency);
-      const byAsset = rows.map((item) => ({ key: item.asset.id, label: item.asset.symbol, amount: item.amount, hint: item.estimated ? "Custo investido · sem cotação" : "Preço de referência manual" }));
+      if (!rows.length) return null;
+      const byAsset = rows.map((item) => ({ key: item.asset.id, label: KIND_BY_ID[effectiveKind(item.asset)].mode === "market" ? item.asset.symbol : item.asset.name, amount: item.amount, hint: item.estimated ? "Custo investido · sem cotação" : "Preço de referência manual" }));
       const byClassMap = new Map<string, number>();
-      rows.forEach((item) => byClassMap.set(item.asset.asset_class, (byClassMap.get(item.asset.asset_class) ?? 0) + item.amount));
-      const byClass = [...byClassMap.entries()].map(([key, amount]) => ({ key, label: CLASS_NAMES[key] ?? key, amount }));
+      rows.forEach((item) => { const kind = effectiveKind(item.asset); byClassMap.set(kind, (byClassMap.get(kind) ?? 0) + item.amount); });
+      const byClass = [...byClassMap.entries()].map(([key, amount]) => ({ key, label: KIND_BY_ID[key as keyof typeof KIND_BY_ID]?.label ?? key, amount }));
+      const total = rows.reduce((sum, item) => sum + item.amount, 0);
+      const format = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(value);
       return <div className="allocation-currency" key={currency}>
-        <AllocationGroup title="Por ativo" rows={byAsset} currency={currency} />
+        <div className="portfolio-total">
+          <span>Total na carteira · {currency}</span>
+          <strong>{format(total)}</strong>
+          <small>{rows.length} {rows.length === 1 ? "investimento com posição" : "investimentos com posição"}</small>
+        </div>
+        <ul className="portfolio-class-bars" aria-label={`Distribuição por classe em ${currency}`}>
+          {[...byClass].sort((a, b) => b.amount - a.amount).map((item) => <li key={item.key} style={{ ["--class-color" as string]: CHART_PALETTE[byClass.findIndex((entry) => entry.key === item.key) % CHART_PALETTE.length] }}>
+            <span>{item.label}</span>
+            <b>{format(item.amount)}</b>
+            <span className="portfolio-class-track" aria-hidden="true"><span style={{ width: `${Math.max(2, item.amount / total * 100)}%` }} /></span>
+            <small>{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</small>
+          </li>)}
+        </ul>
         <AllocationGroup title="Por classe" rows={byClass} currency={currency} />
+        <AllocationGroup title="Por ativo" rows={byAsset} currency={currency} />
       </div>;
     }) : <EmptyState icon={PieChart} compact>Registre operações para visualizar a distribuição da carteira.</EmptyState>}
     <p className="helper-text">A distribuição usa preço de referência manual quando disponível; nos demais ativos, usa o custo investido. Valores em BRL e USD são separados para não misturar moedas. Não representa cotação de mercado nem rentabilidade atual.</p>

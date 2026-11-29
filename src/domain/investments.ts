@@ -1,3 +1,4 @@
+import { parseDecimalInput } from "../lib/investment-input";
 export type InvestmentOperation =
   | { type: "opening"; date: string; quantity: number; costCents: number }
   | { type: "buy"; date: string; quantity: number; unitPriceCents: number; feesCents?: number }
@@ -55,9 +56,7 @@ export function calculateInvestmentSummary(operations: readonly InvestmentOperat
 
 function roundQuantity(value: number): number { return Math.round(value * 1e8) / 1e8; }
 
+/** Preço de referência manual (até 8 casas), aceitando "1.234,56", "32,45" ou "0.00000001". */
 export function normalizeManualReferencePrice(input: string): string | null {
-  const normalized = input.trim().replace(",", ".");
-  if (!/^[0-9]{1,10}(?:[.][0-9]{1,8})?$/.test(normalized)) return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) && value > 0 ? normalized : null;
+  return parseDecimalInput(input, { maxFractionDigits: 8, maxIntegerDigits: 10 });
 }

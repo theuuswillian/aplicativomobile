@@ -1,30 +1,62 @@
 export type JsonRecord = Record<string, unknown>;
 
-const corsHeaders = (origin: string | null): HeadersInit => {
+/**
+ * Normaliza uma origem para comparação exata: remove espaços, aspas acidentais e a barra final,
+ * e põe esquema/host em minúsculas. Não aceita curingas nem caminhos.
+ */
+export function normalizeOrigin(value: string): string | null {
+  const trimmed = value.trim().replace(/^["']|["']$/g, "").trim().replace(/\/+$/, "");
+  if (!trimmed) return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.pathname !== "/" || url.search || url.hash || url.username || url.password) return null;
+    return url.origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lê APP_ORIGIN como uma origem exata ou uma lista separada por vírgulas
+ * (ex.: produção e, opcionalmente, um Preview). Valores malformados são ignorados.
+ */
+export function parseAllowedOrigins(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw.split(",").map(normalizeOrigin).filter((origin): origin is string => origin !== null);
+}
+
+function configuredOrigins(): string[] {
   const deno = (globalThis as typeof globalThis & {
     Deno?: { env: { get(name: string): string | undefined } };
   }).Deno;
-  const configuredOrigin = deno?.env.get("APP_ORIGIN");
+  return parseAllowedOrigins(deno?.env.get("APP_ORIGIN"));
+}
+
+function matchOrigin(origin: string | null): string | null {
+  if (origin === null) return null;
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return null;
+  return configuredOrigins().includes(normalized) ? origin : null;
+}
+
+const corsHeaders = (origin: string | null): HeadersInit => {
   const headers: Record<string, string> = {
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
     "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Max-Age": "600",
     "Vary": "Origin",
   };
 
-  if (configuredOrigin && origin === configuredOrigin) {
-    headers["Access-Control-Allow-Origin"] = configuredOrigin;
-  }
+  const allowed = matchOrigin(origin);
+  if (allowed) headers["Access-Control-Allow-Origin"] = allowed;
 
   return headers;
 };
 
 export function isAllowedOrigin(origin: string | null): boolean {
   if (origin === null) return true;
-  const deno = (globalThis as typeof globalThis & {
-    Deno?: { env: { get(name: string): string | undefined } };
-  }).Deno;
-  const configuredOrigin = deno?.env.get("APP_ORIGIN");
-  return configuredOrigin !== undefined && origin === configuredOrigin;
+  return matchOrigin(origin) !== null;
 }
 
 export function originNotAllowedResponse(origin: string | null): Response {

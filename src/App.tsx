@@ -7,10 +7,10 @@ import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
 import { decimalToBrlInput, decimalToCents, formatBRL, formatBrlInput, parseBrlAmount, toCents } from "./lib/money";
 import { normalizeInvestmentQuantity } from "./lib/investment-input";
 import { errorMessage, authErrorMessage } from "./lib/errors";
+import { coreLoadMessage, optionalModuleHint, type CoreModule, type OptionalModule } from "./lib/load-status";
 import { formatCents, formatInvestmentCents } from "./lib/format";
 import { expensesByCategory } from "./lib/finance-metrics";
 import { BANK_CATALOG, findBank, findBankByCode, findBankByName } from "./data/bank-catalog";
-import { INVESTMENT_CATALOG } from "./data/investment-catalog";
 import { planDefaultCategorySync, suggestCategoryIcon, type CategoryKind } from "./data/default-categories";
 import { isKnownCategoryIcon } from "./components/categories/category-icons";
 import { CategoryCombobox, type ComboCategory } from "./components/categories/CategoryCombobox";
@@ -29,13 +29,16 @@ import { WelcomeScreen } from "./features/auth/WelcomeScreen";
 import { ReportsPanel } from "./features/reports/ReportsPanel";
 import { FixedIncomeHub } from "./features/investments/FixedIncomeHub";
 import { PortfolioAllocation } from "./features/investments/PortfolioAllocation";
+import { InvestmentForm, type InvestmentSubmit } from "./features/investments/InvestmentForm";
+import { InvestmentAssetActions } from "./features/investments/InvestmentAssetActions";
+import { KIND_BY_ID, draftFromAsset, effectiveKind, isAssetClassCheckViolation, type InvestmentKind } from "./domain/investment-types";
 import { QuickEntryModal } from "./features/transactions/QuickEntryModal";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MobileHeader } from "./components/layout/MobileHeader";
 import { GASTOS_VIEWS, screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
 import { DonutChart } from "./components/charts/DonutChart";
 import { CHART_PALETTE } from "./components/charts/palette";
-import { EmptyState, GoalProgress, ProgressBar } from "./components/ui";
+import { Button, EmptyState, GoalProgress, Modal, ProgressBar } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
 const TRANSACTION_PAGE_SIZE = 30;
@@ -44,6 +47,11 @@ const THEME_STORAGE_KEY = "granaviva:theme:v1";
 function getInitialTheme(): Theme {
   try { return window.localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark"; }
   catch { return "dark"; }
+}
+
+/** "1 conta ativa" / "3 contas ativas". */
+function plural(count: number, singular: string, pluralForm: string): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
 }
 
 function normalizeBrlAmount(value: string, allowZero = false, allowNegative = false): string | null {
@@ -110,10 +118,6 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [incomePaymentDate, setIncomePaymentDate] = useState("");
   const [incomeStatus, setIncomeStatus] = useState<IncomeEventRow["status"]>("announced");
   const [incomeDestinationAccountId, setIncomeDestinationAccountId] = useState("");
-  const [investmentSymbol, setInvestmentSymbol] = useState("");
-  const [investmentName, setInvestmentName] = useState("");
-  const [investmentClass, setInvestmentClass] = useState<InvestmentAssetRow["asset_class"]>("stock");
-  const [investmentCurrency, setInvestmentCurrency] = useState<"BRL" | "USD">("BRL");
   const [manualPriceInputs, setManualPriceInputs] = useState<Record<string, string>>({});
   const [investmentAssetId, setInvestmentAssetId] = useState("");
   const [investmentOperationType, setInvestmentOperationType] = useState<"opening" | "buy" | "sell">("buy");
@@ -121,16 +125,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [investmentUnitPrice, setInvestmentUnitPrice] = useState("");
   const [investmentFees, setInvestmentFees] = useState("0,00");
   const [investmentDate, setInvestmentDate] = useState(todayInBrazil);
-  const [fixedIncomeProduct, setFixedIncomeProduct] = useState("CDB");
-  const [fixedIncomeIssuer, setFixedIncomeIssuer] = useState("");
-  const [fixedIncomeIndexer, setFixedIncomeIndexer] = useState<"CDI" | "IPCA" | "SELIC" | "PREFIXADO">("CDI");
-  const [fixedIncomeRate, setFixedIncomeRate] = useState("");
-  const [fixedIncomeMaturity, setFixedIncomeMaturity] = useState("");
-  const [fixedIncomeNextYieldDate, setFixedIncomeNextYieldDate] = useState("");
-  const [fixedIncomeStart, setFixedIncomeStart] = useState(todayInBrazil);
-  const [fixedIncomeFrequency, setFixedIncomeFrequency] = useState<"daily" | "monthly" | "semiannual" | "at_maturity">("daily");
-  const [fixedIncomeLiquidity, setFixedIncomeLiquidity] = useState<"daily" | "at_maturity" | "grace_period" | "unknown">("unknown");
-  const [fixedIncomeGraceDays, setFixedIncomeGraceDays] = useState("");
+  const [investmentDialog, setInvestmentDialog] = useState<{ mode: "create"; kind: InvestmentKind | null } | { mode: "edit"; asset: InvestmentAssetRow } | null>(null);
+  const [confirmDeleteAssetId, setConfirmDeleteAssetId] = useState<string | null>(null);
+  /** null = ainda não sabemos se o banco aceita as classes fund/pension/other. */
+  const extendedAssetClassesRef = useRef<boolean | null>(null);
   const [goalName, setGoalName] = useState("");
   const [goalTarget, setGoalTarget] = useState("");
   const [goalMonthly, setGoalMonthly] = useState("0,00");
@@ -173,7 +171,6 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const nextBudgetMonthStart = new Date(Date.UTC(currentBudgetYear, currentBudgetMonth, 1)).toISOString().slice(0, 10);
   const [accountName, setAccountName] = useState("");
   const accountDrawerRef = useRef<HTMLDetailsElement>(null);
-  const investmentAssetDrawerRef = useRef<HTMLDetailsElement>(null);
   const activeUserIdRef = useRef<string | null>(null);
   const [accountInstitutionKey, setAccountInstitutionKey] = useState("");
   const [accountType, setAccountType] = useState("checking");
@@ -206,6 +203,11 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [receiptDraft, setReceiptDraft] = useState<ReceiptDraft | null>(null);
   const [receiptAccountId, setReceiptAccountId] = useState("");
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [coreLoadError, setCoreLoadError] = useState<string | null>(null);
+  const [unavailableModules, setUnavailableModules] = useState<readonly OptionalModule[]>([]);
+  const retryLoad = () => { setCoreLoadError(null); setReloadToken((value) => value + 1); };
+  const moduleUnavailable = (...modules: OptionalModule[]) => modules.some((module) => unavailableModules.includes(module));
 
   useEffect(() => {
     if (!notice || !session) return;
@@ -231,11 +233,11 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setNotice("");
       if (event === "PASSWORD_RECOVERY") { setRecoveryMode(true); setActiveTab("conta"); }
       if (!nextSession || (event === "SIGNED_IN" && userChanged)) {
-        setProfile(null); setAlerts([]); setRadarFires([]); setAccounts([]); setCards([]); setCategories([]); setRecurrences([]); setBudgets([]); setGoals([]); setGoalContributions([]); setInvestmentAssets([]); setInvestmentOperations([]); setManualPriceInputs({}); setIncomeEvents([]); setPushSubscriptions([]); setWhatsappLink(null); setWhatsappLinkCode(""); setWhatsappSummaryEnabled(false); setIncomeAssetId(""); setIncomeAmount(""); setIncomeReferenceDate(todayInBrazil()); setIncomePaymentDate(""); setInvestmentSymbol(""); setInvestmentName(""); setInvestmentAssetId(""); setInvestmentQuantity(""); setInvestmentUnitPrice(""); setInvestmentFees("0,00"); setInvestmentDate(todayInBrazil()); setFixedIncomeProduct("CDB"); setFixedIncomeIssuer(""); setFixedIncomeIndexer("CDI"); setFixedIncomeRate(""); setFixedIncomeMaturity(""); setFixedIncomeNextYieldDate(""); setFixedIncomeStart(todayInBrazil()); setFixedIncomeFrequency("daily"); setAccountInstitutionKey(""); setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth(""); setGoalContributionAmounts({}); setImportFormat("CSV"); setImportDestinationType("account"); setImportDestinationId(""); setImportFileName(""); setImportPreview([]); setBudgetSpend([]); setTransactions([]); setTxCategoryId(""); setBudgetCategoryId(""); setBudgetLimit(""); setRecurrenceCategoryId(""); setRecurrenceAccountId(""); setRecurrenceCardId(""); setRecurrenceName(""); setRecurrenceAmount(""); setRecurrenceEnd(""); setRecurrenceStart(todayInBrazil());
+        setProfile(null); setAlerts([]); setRadarFires([]); setAccounts([]); setCards([]); setCategories([]); setRecurrences([]); setBudgets([]); setGoals([]); setGoalContributions([]); setInvestmentAssets([]); setInvestmentOperations([]); setManualPriceInputs({}); setIncomeEvents([]); setPushSubscriptions([]); setWhatsappLink(null); setWhatsappLinkCode(""); setWhatsappSummaryEnabled(false); setIncomeAssetId(""); setIncomeAmount(""); setIncomeReferenceDate(todayInBrazil()); setIncomePaymentDate(""); setInvestmentAssetId(""); setInvestmentQuantity(""); setInvestmentUnitPrice(""); setInvestmentFees("0,00"); setInvestmentDate(todayInBrazil()); setInvestmentDialog(null); setConfirmDeleteAssetId(null); setAccountInstitutionKey(""); setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth(""); setGoalContributionAmounts({}); setImportFormat("CSV"); setImportDestinationType("account"); setImportDestinationId(""); setImportFileName(""); setImportPreview([]); setBudgetSpend([]); setTransactions([]); setTxCategoryId(""); setBudgetCategoryId(""); setBudgetLimit(""); setRecurrenceCategoryId(""); setRecurrenceAccountId(""); setRecurrenceCardId(""); setRecurrenceName(""); setRecurrenceAmount(""); setRecurrenceEnd(""); setRecurrenceStart(todayInBrazil());
         setTxAccountId(""); setTxCardId(""); setTxInstallmentCount("1"); setReceiptAccountId(""); setEditingTransactionId(null);
         setAssistantAnswer(""); setAssistantQuestion(""); setAssistantConsent(false);
         setReceiptDraft(null); setReceiptFile(null); setReceiptFiles([]); setReceiptConsent(false);
-        setDataLoaded(false);
+        setDataLoaded(false); setCoreLoadError(null); setUnavailableModules([]);
       }
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
@@ -272,25 +274,28 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           client.from("income_events").select("id,account_id,transaction_id,settlement_state").eq("user_id", session.user.id),
         ]);
         if (!active) return;
-        const loadFailures: string[] = [];
-        if (account.error) loadFailures.push("perfil");
-        if (preferences.error) loadFailures.push("preferências");
-        if (radar.error) loadFailures.push("Radar");
-        if (radarFireRows.error) loadFailures.push("histórico do Radar");
-        if (pushRows.error) loadFailures.push("notificações");
-        if (whatsappRows.error) loadFailures.push("WhatsApp");
-        if (receiptFileRows.error) loadFailures.push("comprovantes");
-        if (accountRows.error) loadFailures.push("contas");
-        if (transactionRows.error) loadFailures.push("lançamentos");
-        if (cardRows.error) loadFailures.push("cartões");
-        if (invoicePaymentRows.error) loadFailures.push("pagamentos de fatura");
-        if (cardInvoiceInstallmentRows.error) loadFailures.push("parcelas de cartão");
-        if (categoryRows.error) loadFailures.push("categorias");
-        if (recurrenceRows.error) loadFailures.push("recorrências");
-        if (budgetRows.error || budgetSpendRows.error) loadFailures.push("orçamentos");
-        if (goalRows.error || goalContributionRows.error) loadFailures.push("metas");
-        if (investmentAssetRows.error || investmentOperationRows.error) loadFailures.push("investimentos");
-        if (incomeEventRows.error || incomeEventSettlementRows.error) loadFailures.push("proventos");
+        const coreFailures: CoreModule[] = [];
+        const optionalFailures: OptionalModule[] = [];
+        if (account.error) optionalFailures.push("perfil");
+        if (preferences.error) optionalFailures.push("preferencias");
+        if (radar.error) optionalFailures.push("radar");
+        if (radarFireRows.error) optionalFailures.push("radar_historico");
+        if (pushRows.error) optionalFailures.push("notificacoes");
+        if (whatsappRows.error) optionalFailures.push("whatsapp");
+        if (receiptFileRows.error) optionalFailures.push("comprovantes");
+        if (accountRows.error) coreFailures.push("contas");
+        if (transactionRows.error) coreFailures.push("lancamentos");
+        if (cardRows.error) coreFailures.push("cartoes");
+        if (invoicePaymentRows.error) coreFailures.push("pagamentos_fatura");
+        if (cardInvoiceInstallmentRows.error) coreFailures.push("parcelas_cartao");
+        if (categoryRows.error) coreFailures.push("categorias");
+        if (recurrenceRows.error) coreFailures.push("recorrencias");
+        if (budgetRows.error || budgetSpendRows.error) coreFailures.push("orcamentos");
+        if (goalRows.error || goalContributionRows.error) coreFailures.push("metas");
+        if (investmentAssetRows.error || investmentOperationRows.error) coreFailures.push("investimentos");
+        if (incomeEventRows.error) coreFailures.push("proventos");
+        setUnavailableModules(optionalFailures);
+        setCoreLoadError(coreLoadMessage(coreFailures));
         if (!account.error) setProfile(account.data?.data?.profile ?? null);
         const serverTheme = preferences.error ? null : preferences.data?.data?.theme;
         if (serverTheme === "light" || serverTheme === "dark") setTheme(serverTheme);
@@ -347,15 +352,14 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         if (firstLiquidAccount?.id) setTxAccountId((current) => current || firstLiquidAccount.id);
         if (firstLiquidAccount?.id) setReceiptAccountId((current) => current || firstLiquidAccount.id);
         if (firstLiquidAccount?.id) setImportDestinationId((current) => current || firstLiquidAccount.id);
-        if (loadFailures.length) setNotice(`Alguns dados não carregaram: ${loadFailures.join(", ")}. Os demais continuam disponíveis; tente atualizar a tela.`);
         setDataLoaded(true);
-      } catch (error) {
-        if (active) { setNotice(errorMessage(error)); setDataLoaded(true); }
+      } catch {
+        if (active) { setCoreLoadError("Não conseguimos carregar seus dados agora. Verifique a conexão."); setDataLoaded(true); }
       }
     };
     void load();
     return () => { active = false; };
-  }, [session, currentBudgetYear, currentBudgetMonth, currentBudgetMonthStart, nextBudgetMonthStart]);
+  }, [session, currentBudgetYear, currentBudgetMonth, currentBudgetMonthStart, nextBudgetMonthStart, reloadToken]);
 
   const signedIn = Boolean(session?.user);
   const ledgerEntries = useMemo<LedgerEntry[]>(() => [
@@ -1052,50 +1056,115 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     finally { setBusy(false); }
   }
 
-  async function createInvestmentAsset(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function investmentErrorMessage(error: unknown): string {
+    const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+    if (code === "23505") return "Você já tem esse investimento na carteira. Para somar uma nova compra, use “Registrar operação”.";
+    if (code === "42501" || code === "PGRST301") return "Sua sessão expirou. Entre novamente para salvar.";
+    if (code === "23514") return "Algum valor ficou fora do permitido. Confira os campos e tente de novo.";
+    const message = errorMessage(error);
+    if (/failed to fetch|network|load failed/i.test(message)) return "Sem conexão com o servidor. Verifique sua internet e tente de novo.";
+    return message;
+  }
+
+  /** Cria (ou edita) um investimento; no cadastro grava também a posição inicial informada. */
+  async function saveInvestment({ asset, opening, draft }: InvestmentSubmit): Promise<string | null> {
+    if (!supabase || !session) return "Sua sessão expirou. Entre novamente para salvar.";
+    const client = supabase;
+    const userId = session.user.id;
+    const assetSelect = "id,symbol,name,asset_class,currency,current_price,price_as_of,price_source,metadata";
+    setBusy(true);
+    try {
+      if (investmentDialog?.mode === "edit") {
+        const target = investmentDialog.asset;
+        const { data, error } = await client.from("investment_assets")
+          .update({ symbol: asset.symbol, name: asset.name, currency: asset.currency, metadata: asset.metadata })
+          .eq("id", target.id).eq("user_id", userId).select(assetSelect).single();
+        if (error) return investmentErrorMessage(error);
+        setInvestmentAssets((current) => current.map((item) => item.id === target.id ? data as InvestmentAssetRow : item).sort((a, b) => a.symbol.localeCompare(b.symbol)));
+        setNotice(`${asset.name} atualizado.`);
+        return null;
+      }
+
+      // Mesmo ativo de mercado já cadastrado: soma a nova compra em vez de duplicar o cadastro.
+      const existing = KIND_BY_ID[draft.kind].mode === "market"
+        ? investmentAssets.find((item) => item.symbol === asset.symbol && effectiveKind(item) === draft.kind && item.currency === asset.currency)
+        : undefined;
+      let created: InvestmentAssetRow | null = existing ?? null;
+      if (!created) {
+        const insertAsset = (assetClass: string) => client.from("investment_assets").insert({
+          user_id: userId, symbol: asset.symbol, name: asset.name, asset_class: assetClass, currency: asset.currency, metadata: asset.metadata,
+        }).select(assetSelect).single();
+        const preferNew = asset.asset_class !== asset.fallback_class && extendedAssetClassesRef.current !== false;
+        let result = await insertAsset(preferNew ? asset.asset_class : asset.fallback_class);
+        if (result.error && preferNew && isAssetClassCheckViolation(result.error)) {
+          // Migration das classes novas ainda não aplicada: grava como renda fixa com o tipo real nos metadados.
+          extendedAssetClassesRef.current = false;
+          result = await insertAsset(asset.fallback_class);
+        } else if (!result.error && preferNew) {
+          extendedAssetClassesRef.current = true;
+        }
+        if (result.error) return investmentErrorMessage(result.error);
+        const createdAsset = result.data as InvestmentAssetRow;
+        created = createdAsset;
+        setInvestmentAssets((current) => [...current, createdAsset].sort((a, b) => a.symbol.localeCompare(b.symbol)));
+        setInvestmentAssetId(createdAsset.id);
+        setIncomeAssetId((current) => current || createdAsset.id);
+      }
+      if (opening) {
+        const operation = existing ? { ...opening, operation_type: "buy" as const } : opening;
+        const { data, error } = await client.from("investment_operations").insert({ user_id: userId, asset_id: created.id, ...operation })
+          .select("id,asset_id,operation_type,operation_date,quantity,unit_price,gross_amount,fees").single();
+        if (error) {
+          return existing
+            ? investmentErrorMessage(error)
+            : `${asset.name} foi cadastrado, mas o valor não foi salvo (${investmentErrorMessage(error)}). Registre o valor em “Registrar operação”.`;
+        }
+        setInvestmentOperations((current) => [...current, data as InvestmentOperationRow]);
+      }
+      return null;
+    } catch (error) {
+      return investmentErrorMessage(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Exclui o investimento com suas operações e proventos ainda não recebidos. */
+  async function deleteInvestmentAsset(asset: InvestmentAssetRow) {
     if (!supabase || !session) return;
-    const nameValue = investmentName.trim();
-    const enteredSymbol = investmentSymbol.trim().toUpperCase();
-    const symbolValue = enteredSymbol || (investmentClass === "fixed_income" ? `RF${Date.now().toString(36).toUpperCase()}` : "");
-    if (!/^[A-Z0-9.]{1,32}$/.test(symbolValue) || !nameValue || nameValue.length > 120) {
-      setNotice(investmentClass === "fixed_income" ? "Informe a identificação (ou deixe em branco) e o nome do título." : "Informe um ticker válido e o nome do ativo.");
+    if (incomeEvents.some((event) => event.asset_id === asset.id && event.status === "received")) {
+      setNotice("Este investimento tem proventos recebidos que já viraram lançamentos. Para preservar o histórico, ele não pode ser excluído; registre a venda para zerar a posição.");
+      setConfirmDeleteAssetId(null);
       return;
     }
-    const fixedRate = fixedIncomeRate.trim().replace(",", ".");
-    const isoDate = (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
-    const validMaturity = !fixedIncomeMaturity || (isoDate(fixedIncomeMaturity) && fixedIncomeMaturity > fixedIncomeStart);
-    const validNextYield = !fixedIncomeNextYieldDate || (isoDate(fixedIncomeNextYieldDate) &&
-      fixedIncomeNextYieldDate >= fixedIncomeStart && (!fixedIncomeMaturity || fixedIncomeNextYieldDate <= fixedIncomeMaturity));
-    if (investmentClass === "fixed_income" && (!fixedIncomeProduct.trim() || !isoDate(fixedIncomeStart) ||
-        !validMaturity || !validNextYield ||
-        !/^[0-9]{1,3}(?:[.][0-9]{1,4})?$/.test(fixedRate) || Number(fixedRate) <= 0 || Number(fixedRate) > 1000)) {
-      setNotice("Confira o produto, indexador, taxa e datas da renda fixa.");
-      return;
-    }
-    const metadata = investmentClass === "fixed_income" ? {
-      fixed_income: {
-        product: fixedIncomeProduct, issuer: fixedIncomeIssuer.trim(), indexer: fixedIncomeIndexer,
-        annual_rate_percent: fixedRate, start_date: fixedIncomeStart, maturity_date: fixedIncomeMaturity || null,
-        next_yield_date: fixedIncomeNextYieldDate || null, yield_frequency: fixedIncomeFrequency,
-        liquidity: fixedIncomeLiquidity, grace_period_days: fixedIncomeLiquidity === "grace_period" ? Number(fixedIncomeGraceDays) || null : null,
-      },
-    } : {};
     setBusy(true); setNotice("");
     try {
-      const { data, error } = await supabase.from("investment_assets").insert({
-        user_id: session.user.id, symbol: symbolValue, name: nameValue,
-        asset_class: investmentClass, currency: investmentCurrency, metadata,
-      }).select("id,symbol,name,asset_class,currency,current_price,price_as_of,price_source,metadata").single();
+      const userId = session.user.id;
+      const pendingEvents = await supabase.from("income_events").delete().eq("user_id", userId).eq("asset_id", asset.id).neq("status", "received");
+      if (pendingEvents.error) throw pendingEvents.error;
+      const operations = await supabase.from("investment_operations").delete().eq("user_id", userId).eq("asset_id", asset.id);
+      if (operations.error) throw operations.error;
+      const removed = await supabase.from("investment_assets").delete().eq("user_id", userId).eq("id", asset.id);
+      if (removed.error) throw removed.error;
+      setIncomeEvents((current) => current.filter((event) => event.asset_id !== asset.id));
+      setInvestmentOperations((current) => current.filter((operation) => operation.asset_id !== asset.id));
+      setInvestmentAssets((current) => current.filter((item) => item.id !== asset.id));
+      setInvestmentAssetId((current) => current === asset.id ? "" : current);
+      setIncomeAssetId((current) => current === asset.id ? "" : current);
+      setNotice(`${asset.name} foi excluído da carteira.`);
+    } catch (error) { setNotice(investmentErrorMessage(error)); }
+    finally { setBusy(false); setConfirmDeleteAssetId(null); }
+  }
+
+  async function deleteInvestmentOperation(operation: InvestmentOperationRow) {
+    if (!supabase || !session) return;
+    setBusy(true); setNotice("");
+    try {
+      const { error } = await supabase.from("investment_operations").delete().eq("user_id", session.user.id).eq("id", operation.id);
       if (error) throw error;
-      const created = data as InvestmentAssetRow;
-      setInvestmentAssets((current) => [...current, created].sort((a,b) => a.symbol.localeCompare(b.symbol)));
-      setInvestmentAssetId(created.id);
-      setInvestmentSymbol(""); setInvestmentName("");
-      setFixedIncomeIssuer(""); setFixedIncomeRate(""); setFixedIncomeMaturity(""); setFixedIncomeLiquidity("unknown"); setFixedIncomeGraceDays("");
-      setFixedIncomeNextYieldDate(""); setFixedIncomeStart(todayInBrazil());
-      setNotice("Ativo adicionado à carteira. A cotação ainda não está conectada.");
-    } catch (error) { setNotice(errorMessage(error)); }
+      setInvestmentOperations((current) => current.filter((item) => item.id !== operation.id));
+      setNotice("Operação excluída do histórico.");
+    } catch (error) { setNotice(investmentErrorMessage(error)); }
     finally { setBusy(false); }
   }
 
@@ -1649,7 +1718,13 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     finally { setBusy(false); }
   }
 
-  const userDisplayName = (profile?.display_name || "").trim();
+  const metadataName = session?.user.user_metadata && typeof session.user.user_metadata === "object"
+    ? String((session.user.user_metadata as Record<string, unknown>).display_name ?? (session.user.user_metadata as Record<string, unknown>).name ?? "")
+    : "";
+  const userDisplayName = (profile?.display_name || metadataName || "").trim();
+  const moduleNotice = (...modules: OptionalModule[]) => moduleUnavailable(...modules)
+    ? <p className="module-notice" role="status"><span>{optionalModuleHint(modules.find((module) => unavailableModules.includes(module)) ?? modules[0])}</span><button type="button" className="link-button" onClick={retryLoad}>Tentar novamente</button></p>
+    : null;
   const firstName = userDisplayName.split(/\s+/)[0];
   const greetingHour = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date()));
   const greeting = greetingHour < 12 ? "Bom dia" : greetingHour < 18 ? "Boa tarde" : "Boa noite";
@@ -1663,7 +1738,19 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const investedBrl = financialSummary?.investment_reference_brl == null ? investedTotals.brl : Number(financialSummary.investment_reference_brl);
   const investedUsd = financialSummary?.investment_reference_usd == null ? investedTotals.usd : Number(financialSummary.investment_reference_usd);
   const navigate = (item: NavDestination) => { setDrawerOpen(false); goTo(item.tab, item.view ? { view: item.view } : {}); };
-  const openFixedIncomeForm = () => { setInvestmentClass("fixed_income"); setInvestmentCurrency("BRL"); if (investmentAssetDrawerRef.current) investmentAssetDrawerRef.current.open = true; };
+  const openInvestmentForm = (kind: InvestmentKind | null = null) => setInvestmentDialog({ mode: "create", kind });
+  const openFixedIncomeForm = () => openInvestmentForm("fixed_income");
+  const assetActions = (asset: InvestmentAssetRow) => <InvestmentAssetActions
+    asset={asset}
+    operations={investmentOperations}
+    busy={busy}
+    confirmingDelete={confirmDeleteAssetId === asset.id}
+    onEdit={() => setInvestmentDialog({ mode: "edit", asset })}
+    onAskDelete={() => setConfirmDeleteAssetId(asset.id)}
+    onCancelDelete={() => setConfirmDeleteAssetId(null)}
+    onConfirmDelete={() => void deleteInvestmentAsset(asset)}
+    onDeleteOperation={(operation) => void deleteInvestmentOperation(operation)}
+  />;
 
   const txMerchant = txKind === "transfer" ? null : detectMerchant(txDescription);
   const txSuggestedCategory = txMerchant?.categoryHint ? categories.find((category) => category.kind === txKind && category.name === txMerchant.categoryHint) ?? null : null;
@@ -1794,6 +1881,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 onManualPriceChange={(assetId, value) => setManualPriceInputs((current) => ({ ...current, [assetId]: value }))}
                 onUpdateReference={(event, asset) => void updateManualInvestmentPrice(event, asset)}
                 onAddTitle={openFixedIncomeForm}
+                renderActions={assetActions}
                 busy={busy}
               />
               {signedIn && supabase && session && <IncomeGoalsPanel
@@ -1808,53 +1896,37 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <a href="#metas-rendimentos">Metas de renda</a><a href="#patrimonio-radar">Radar</a><a href="#patrimonio-investimentos">Carteira</a><a href="#patrimonio-proventos">Proventos</a>
               </nav>
               <section className="subpanel" id="patrimonio-investimentos" aria-labelledby="investments-title">
-                <div className="transaction-heading"><strong id="investments-title">Carteira de investimentos</strong><span>{investmentAssets.length} ativos</span></div>
+                <div className="transaction-heading"><strong id="investments-title">Carteira de investimentos</strong><span>{investmentAssets.length} {investmentAssets.length === 1 ? "investimento" : "investimentos"}</span></div>
+                <div className="investment-add-row">
+                  <button className="primary-button" type="button" onClick={() => openInvestmentForm()}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar investimento</button>
+                </div>
                 {investmentAssets.length > 0 && <PortfolioAllocation assets={investmentAssets} investmentSummary={investmentSummary} />}
-                <button className="quiet-button" type="button" onClick={openFixedIncomeForm}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Cadastrar renda fixa</button>
-                <details ref={investmentAssetDrawerRef} className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar ativo à carteira</summary><form className="finance-form" onSubmit={(event) => void createInvestmentAsset(event)}>
-                  <label>{investmentClass === "fixed_income" ? "Identificação (opcional)" : "Ticker ou nome"}<input value={investmentSymbol} onChange={(event) => { const raw = event.target.value; const query = raw.trim(); const value = query.toUpperCase(); const matchEntry = Object.entries(INVESTMENT_CATALOG).find(([ticker]) => ticker === value); setInvestmentSymbol(matchEntry ? matchEntry[0] : raw); if (matchEntry) { const match = matchEntry[1]; setInvestmentName(match.name); setInvestmentClass(match.assetClass); setInvestmentCurrency("BRL"); } }} maxLength={120} autoComplete="off" placeholder={investmentClass === "fixed_income" ? "Ex.: CDB Banco X (opcional)" : "Digite PETR4, Petrobras, MXRF11..."} required={investmentClass !== "fixed_income"} /></label>{investmentSymbol.trim().length >= 2 && !Object.keys(INVESTMENT_CATALOG).includes(investmentSymbol.trim().toUpperCase()) && <ul className="investment-suggestions" aria-label="Sugestões de ativos">{Object.entries(INVESTMENT_CATALOG).filter(([ticker,item]) => { const query = investmentSymbol.trim().toLocaleLowerCase("pt-BR"); return ticker.toLocaleLowerCase("pt-BR").includes(query) || item.name.toLocaleLowerCase("pt-BR").includes(query); }).slice(0,6).map(([ticker,item]) => <li key={ticker}><button type="button" onClick={() => { setInvestmentSymbol(ticker); setInvestmentName(item.name); setInvestmentClass(item.assetClass); setInvestmentCurrency("BRL"); }}>{item.name}<small>{ticker}</small></button></li>)}</ul>}
-                  <label>Nome do ativo<input value={investmentName} onChange={(event) => setInvestmentName(event.target.value)} maxLength={120} placeholder="Nome ou descrição" required /></label>
-                  <label>Classe<select value={investmentClass} onChange={(event) => setInvestmentClass(event.target.value as InvestmentAssetRow["asset_class"])}><option value="stock">Ação</option><option value="fii">FII</option><option value="etf">ETF</option><option value="bdr">BDR</option><option value="fixed_income">Renda fixa</option><option value="crypto">Cripto</option></select></label>
-                  <label>Moeda<select value={investmentCurrency} onChange={(event) => setInvestmentCurrency(event.target.value as "BRL" | "USD")}><option value="BRL">BRL</option><option value="USD">USD</option></select></label>
-                  {investmentClass === "fixed_income" && <>
-                    <label>Produto<select value={fixedIncomeProduct} onChange={(event) => setFixedIncomeProduct(event.target.value)}><option>CDB</option><option>LCI</option><option>LCA</option><option>Tesouro Selic</option><option>Tesouro IPCA+</option><option>Tesouro Prefixado</option><option>LC</option><option>CRI</option><option>CRA</option><option>Debênture</option><option>Poupança</option></select></label>
-                    <label>Instituição emissora<input value={fixedIncomeIssuer} onChange={(event) => setFixedIncomeIssuer(event.target.value)} maxLength={100} placeholder="Ex.: Banco emissor"/></label>
-                    <label>Indexador<select value={fixedIncomeIndexer} onChange={(event) => setFixedIncomeIndexer(event.target.value as typeof fixedIncomeIndexer)}><option value="CDI">CDI</option><option value="IPCA">IPCA</option><option value="SELIC">Selic</option><option value="PREFIXADO">Prefixado</option></select></label>
-                    <label>{fixedIncomeIndexer === "CDI" ? "Percentual do CDI (%)" : fixedIncomeIndexer === "SELIC" ? "Percentual da Selic (%)" : fixedIncomeIndexer === "IPCA" ? "Taxa adicional ao IPCA (% a.a.)" : "Taxa prefixada (% a.a.)"}<input inputMode="decimal" value={fixedIncomeRate} onChange={(event) => setFixedIncomeRate(event.target.value)} placeholder={fixedIncomeIndexer === "CDI" || fixedIncomeIndexer === "SELIC" ? "Ex.: 100" : "Ex.: 12,5"} required/></label>
-                    <label>Início da aplicação<input type="date" value={fixedIncomeStart} onChange={(event) => setFixedIncomeStart(event.target.value)} required/></label>
-                    <label>Vencimento (se houver)<input type="date" min={fixedIncomeStart} value={fixedIncomeMaturity} onChange={(event) => setFixedIncomeMaturity(event.target.value)}/></label>
-                    <label>Próxima data de rendimento (opcional)<input type="date" min={fixedIncomeStart} max={fixedIncomeMaturity || undefined} value={fixedIncomeNextYieldDate} onChange={(event) => setFixedIncomeNextYieldDate(event.target.value)}/></label>
-                    <label>Periodicidade do rendimento<select value={fixedIncomeFrequency} onChange={(event) => setFixedIncomeFrequency(event.target.value as typeof fixedIncomeFrequency)}><option value="daily">Diário (dias úteis)</option><option value="monthly">Mensal</option><option value="semiannual">Semestral</option><option value="at_maturity">No vencimento</option></select></label>
-                    <label>Liquidez<select value={fixedIncomeLiquidity} onChange={(event) => setFixedIncomeLiquidity(event.target.value as typeof fixedIncomeLiquidity)}><option value="unknown">Não informada</option><option value="daily">Diária</option><option value="at_maturity">Somente no vencimento</option><option value="grace_period">Após carência</option></select></label>
-                    {fixedIncomeLiquidity === "grace_period" && <label>Carência (dias)<input inputMode="numeric" value={fixedIncomeGraceDays} onChange={(event) => setFixedIncomeGraceDays(event.target.value.replace(/[^0-9]/g, "").slice(0, 5))} placeholder="Ex.: 90" /></label>}
-                  </>}
-                  <button className="primary-button" type="submit" disabled={busy}>Adicionar ativo</button>
-                </form></details>
                 {investmentAssets.length > 0 && <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar operação</summary><form className="finance-form" onSubmit={(event) => void createInvestmentOperation(event)}>
                   <label>Ativo<select value={investmentAssetId} onChange={(event) => { const id = event.target.value; setInvestmentAssetId(id); const selected = investmentAssets.find((asset) => asset.id === id); if (selected?.current_price != null) setInvestmentUnitPrice(decimalToBrlInput(selected.current_price)); }} required>{investmentAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.symbol} · {asset.name}</option>)}</select></label>
                   <label>Operação<select value={investmentOperationType} onChange={(event) => setInvestmentOperationType(event.target.value as "opening" | "buy" | "sell")}><option value="buy">Compra</option><option value="sell">Venda</option><option value="opening">Posição inicial</option></select></label>
-                  <label>{investmentAssets.find((item) => item.id === investmentAssetId)?.asset_class === "fixed_income" ? "Quantidade de títulos/unidades" : "Quantidade de cotas"}<input inputMode="decimal" value={investmentQuantity} onChange={(event) => setInvestmentQuantity(event.target.value)} placeholder="Ex.: 10" required /></label>
-                  <label>{investmentAssets.find((item) => item.id === investmentAssetId)?.asset_class === "fixed_income" ? "Preço unitário / PU" : "Preço por cota"} ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentUnitPrice} onChange={(event) => setInvestmentUnitPrice(event.target.value)} placeholder="Informe o preço de referência" required /></label>
+                  <label>{(() => { const selected = investmentAssets.find((item) => item.id === investmentAssetId); return selected && KIND_BY_ID[effectiveKind(selected)].mode === "amount" ? "Quantidade de títulos/cotas" : "Quantidade de cotas"; })()}<input inputMode="decimal" value={investmentQuantity} onChange={(event) => setInvestmentQuantity(event.target.value)} placeholder="Ex.: 10" required /></label>
+                  <label>{(() => { const selected = investmentAssets.find((item) => item.id === investmentAssetId); return selected && KIND_BY_ID[effectiveKind(selected)].mode === "amount" ? "Preço unitário / PU" : "Preço por cota"; })()} ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentUnitPrice} onChange={(event) => setInvestmentUnitPrice(event.target.value)} placeholder="Informe o preço de referência" required /></label>
                   <label>Taxas ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentFees} onChange={(event) => setInvestmentFees(event.target.value)} required /></label>
                   <label>Data<input type="date" value={investmentDate} onChange={(event) => setInvestmentDate(event.target.value)} required /></label>
                   <p className="investment-total-preview" aria-live="polite">Total estimado da operação: <strong>{(() => { const q = Number(normalizeInvestmentQuantity(investmentQuantity)?.atoms ?? 0n) / 100_000_000; const p = Number(parseBrlAmount(investmentUnitPrice) ?? Number.NaN); const f = Number(parseBrlAmount(investmentFees, { allowZero: true }) ?? 0); const total = q * p + (investmentOperationType === "sell" ? -f : f); return Number.isFinite(total) && q > 0 && p > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL" }).format(total) : "—"; })()}</strong></p>
                   <button className="primary-button" type="submit" disabled={busy}>Registrar operação</button>
                 </form></details>}
-                {investmentAssets.every((asset) => asset.asset_class === "fixed_income") ? <EmptyState compact>Adicione ações, FIIs, ETFs ou outros ativos para acompanhar também nesta carteira.</EmptyState> : <ul className="account-list">{investmentAssets.filter((asset) => asset.asset_class !== "fixed_income").map((asset) => {
+                {investmentAssets.length === 0 ? <EmptyState icon={TrendingUp} title="Sua carteira começa aqui" action={<Button variant="primary" onClick={() => openInvestmentForm()}>Adicionar primeiro investimento</Button>}>Cadastre ações, FIIs, fundos, renda fixa, cripto ou previdência e veja o total e a distribuição por classe.</EmptyState> : investmentAssets.every((asset) => effectiveKind(asset) === "fixed_income") ? <EmptyState compact>Seus títulos de renda fixa aparecem no painel acima. Adicione ações, FIIs, fundos ou outros investimentos para vê-los aqui.</EmptyState> : <ul className="account-list">{investmentAssets.filter((asset) => effectiveKind(asset) !== "fixed_income").map((asset) => {
                   const summary = investmentSummary(asset.id);
                   const receivedCents = incomeEvents.filter((item) => item.asset_id === asset.id && item.status === "received")
                     .reduce((total, item) => total + decimalToCents(item.received_amount), 0n);
-                  return <li className="investment-asset-card" key={asset.id}><strong>{asset.symbol} · {asset.name}</strong><span>{{stock:"Ação",fii:"FII",etf:"ETF",bdr:"BDR",crypto:"Cripto",fixed_income:"Renda fixa"}[asset.asset_class]} · {asset.currency}</span><small>Quantidade: {summary.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 8 })} · Custo: {formatInvestmentCents(BigInt(summary.costBasisCents), asset.currency)} · Custo médio: {formatInvestmentCents(BigInt(summary.averageCostCents), asset.currency)}</small><small>Resultado realizado: {formatInvestmentCents(BigInt(summary.realizedProfitCents), asset.currency)}{summary.error ? ` · ${summary.error}` : ""}</small><small>Proventos recebidos: {formatInvestmentCents(receivedCents, asset.currency)}</small>{asset.current_price != null && asset.price_as_of ? <small>Preço de referência: {new Intl.NumberFormat("pt-BR", { style: "currency", currency: asset.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(asset.current_price))} · Fonte: {asset.price_source === "brapi.dev" ? "brapi.dev" : asset.price_source === "manual" ? "informado manualmente" : "origem não identificada"}{asset.price_source === "brapi.dev" ? " · atraso de origem aproximado de 30 min" : " · não é cotação automática"}{asset.price_source === "brapi.dev" && Date.now() - Date.parse(asset.price_as_of) > 45 * 60_000 ? " · cotação possivelmente desatualizada" : ""} · registrado em {new Date(asset.price_as_of).toLocaleString("pt-BR")}</small> : <small>Sem preço de referência cadastrado.</small>}
+                  return <li className="investment-asset-card" key={asset.id}><strong>{KIND_BY_ID[effectiveKind(asset)].mode === "market" ? `${asset.symbol} · ${asset.name}` : asset.name}</strong><span>{KIND_BY_ID[effectiveKind(asset)].singular} · {asset.currency}</span><small>Quantidade: {summary.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 8 })} · Custo: {formatInvestmentCents(BigInt(summary.costBasisCents), asset.currency)} · Custo médio: {formatInvestmentCents(BigInt(summary.averageCostCents), asset.currency)}</small><small>Resultado realizado: {formatInvestmentCents(BigInt(summary.realizedProfitCents), asset.currency)}{summary.error ? ` · ${summary.error}` : ""}</small><small>Proventos recebidos: {formatInvestmentCents(receivedCents, asset.currency)}</small>{asset.current_price != null && asset.price_as_of ? <small>Preço de referência: {new Intl.NumberFormat("pt-BR", { style: "currency", currency: asset.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(asset.current_price))} · Fonte: {asset.price_source === "brapi.dev" ? "brapi.dev" : asset.price_source === "manual" ? "informado manualmente" : "origem não identificada"}{asset.price_source === "brapi.dev" ? " · atraso de origem aproximado de 30 min" : " · não é cotação automática"}{asset.price_source === "brapi.dev" && Date.now() - Date.parse(asset.price_as_of) > 45 * 60_000 ? " · cotação possivelmente desatualizada" : ""} · registrado em {new Date(asset.price_as_of).toLocaleString("pt-BR")}</small> : <small>Sem preço de referência cadastrado.</small>}
                     <details className="investment-reference-details"><summary>Atualizar preço de referência manual</summary><form className="finance-form" onSubmit={(event) => void updateManualInvestmentPrice(event, asset)}>
                       <label>Preço informado ({asset.currency})<input inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => setManualPriceInputs((current) => ({ ...current, [asset.id]: event.target.value }))} placeholder="Ex.: 32,45" disabled={busy} /></label>
                       <button className="quiet-button" type="submit" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Salvar referência</button>
-                    </form></details></li>;
+                    </form></details>{assetActions(asset)}</li>;
                 })}</ul>}
                 <p className="helper-text">Preços informados manualmente são apenas referências e não alteram operações, saldos, custo médio ou resultado realizado, nem alimentam o Radar. Cotações automáticas da B3 permanecem desativadas até existir licença adequada. Cripto e renda fixa não têm feed automático.</p>
               </section>
 
               <section className="subpanel radar-panel" aria-labelledby="radar-alerts-title">
-              <div className="transaction-heading" id="patrimonio-radar"><strong id="radar-alerts-title">Radar de preços</strong><span>{alerts.length} alertas cadastrados</span></div>
+              <div className="transaction-heading" id="patrimonio-radar"><strong id="radar-alerts-title">Radar de preços</strong><span>{plural(alerts.length, "alerta cadastrado", "alertas cadastrados")}</span></div>
+              {moduleNotice("radar", "radar_historico")}
               <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar alerta de preço</summary><form className="radar-form" onSubmit={(event) => void createAlert(event)}>
                 <label>Classe<select value={assetClass} onChange={(event) => setAssetClass(event.target.value as RadarAlert["asset_class"])}><option value="stock">Ação</option><option value="fii">FII</option><option value="etf">ETF</option><option value="bdr">BDR</option><option value="crypto">Cripto</option></select></label>
                 <label>Ativo<input value={symbol} onChange={(event) => setSymbol(event.target.value.toUpperCase())} placeholder="Ex.: PETR4" maxLength={32} required /></label>
@@ -1874,7 +1946,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 </ul>
               )}
               <div className="radar-fire-history">
-                <div className="transaction-heading"><strong>Últimos disparos</strong><span>{radarFires.length} registrados</span></div>
+                <div className="transaction-heading"><strong>Últimos disparos</strong><span>{plural(radarFires.length, "registrado", "registrados")}</span></div>
                 {radarFires.length === 0 ? <EmptyState compact>Nenhum alerta foi disparado ainda. Os eventos serão registrados quando houver cotações recentes e uma condição for atingida.</EmptyState> : <ul className="account-list">{radarFires.slice(0, 20).map((fire) => {
                   const alertId = fire.alert_key.split(":")[0];
                   const alert = alerts.find((item) => item.id === alertId);
@@ -1913,7 +1985,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <h2 id="planning-title" className="sr-only">Metas e planejamento</h2>
               {signedIn && supabase && session && <ReceivablesPanel client={supabase} userId={session.user.id} accounts={accounts} onNotice={setNotice} onLedgerChange={requestLedgerRefresh} />}
                             <section className="planning-content" id="planejamento-metas" aria-labelledby="goals-title">
-                <div className="transaction-heading"><strong id="goals-title">Metas financeiras</strong><span>{goals.length} cadastradas</span></div>
+                <div className="transaction-heading"><strong id="goals-title">Metas financeiras</strong><span>{plural(goals.length, "cadastrada", "cadastradas")}</span></div>
                 <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar nova meta</summary><form className="finance-form" onSubmit={(event) => void createGoal(event)}>
                   <label>Nome da meta<input value={goalName} onChange={(event) => setGoalName(event.target.value)} maxLength={100} placeholder="Ex.: Reserva de emergência" required /></label>
                   <label>Valor desejado (R$)<input inputMode="decimal" value={goalTarget} onChange={(event) => setGoalTarget(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
@@ -1944,8 +2016,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <h2 id="accounts-title" className="sr-only">Gastos: lançamentos, contas, cartões e orçamentos</h2>
               <div className="segmented" role="tablist" aria-label="Seções de gastos">{GASTOS_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={gastosView === view.id} className={gastosView === view.id ? "active" : ""} onClick={() => setGastosView(view.id)}>{view.label}</button>)}</div>
               <div className="area-summary" hidden={gastosView !== "lancamentos"} aria-label="Resumo da área de gastos">
-                <article><span>Contas</span><strong>{accounts.length}</strong><small>cadastradas</small></article>
-                <article><span>Cartões</span><strong>{cards.length}</strong><small>cadastrados</small></article>
+                <article><span>Contas</span><strong>{accounts.length}</strong><small>{accounts.length === 1 ? "cadastrada" : "cadastradas"}</small></article>
+                <article><span>Cartões</span><strong>{cards.length}</strong><small>{cards.length === 1 ? "cadastrado" : "cadastrados"}</small></article>
                 <article><span>Despesas realizadas no mês</span><strong>{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(transactions.filter((item) => item.kind === "expense" && item.status === "paid" && item.transaction_date.startsWith(currentBudgetDate.slice(0, 7))).reduce((sum, item) => sum + Number(item.amount), 0))}</strong><small>com base nos lançamentos carregados</small></article>
               </div>
               <section className="expense-overview" hidden={gastosView !== "lancamentos"} aria-label="Resumo de despesas do mês">
@@ -1959,7 +2031,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               </section>
               
 <section className="subpanel finance-management" hidden={gastosView !== "contas"} id="gastos-contas" aria-labelledby="my-accounts-title">
- <div className="transaction-heading finance-section-heading"><div><strong id="my-accounts-title">Minhas contas</strong><span className="management-caption">{accounts.length} contas ativas</span></div><strong className="management-total">{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(accounts.reduce((sum,item)=>sum+(accountBalances[item.id]??Number(item.opening_balance)),0))}</strong></div>
+ <div className="transaction-heading finance-section-heading"><div><strong id="my-accounts-title">Minhas contas</strong><span className="management-caption">{plural(accounts.length, "conta ativa", "contas ativas")}</span></div><strong className="management-total">{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(accounts.reduce((sum,item)=>sum+(accountBalances[item.id]??Number(item.opening_balance)),0))}</strong></div>
  <details ref={accountDrawerRef} className="management-drawer"><summary>{editingAccountId?<><Pencil size={18} strokeWidth={1.75} aria-hidden="true" /> Editar conta</>:<><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar conta</>}</summary><form className="finance-form" onSubmit={(event)=>void createAccount(event)}>
   <label>Nome da conta<input value={accountName} onChange={(event)=>setAccountName(event.target.value)} maxLength={100} placeholder="Ex.: Conta principal" required/></label>
   <label>Banco ou instituição<select value={accountInstitutionKey} onChange={(event)=>setAccountInstitutionKey(event.target.value)}><option value="">Selecione o banco (opcional)</option>{BANK_CATALOG.map((bank)=><option key={bank.logoKey} value={bank.logoKey}>{bank.name}{bank.code?" · "+bank.code:""}</option>)}</select></label>
@@ -1977,7 +2049,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 </section>
 
 <section className="subpanel finance-management" hidden={gastosView !== "contas"} id="gastos-cartoes" aria-labelledby="cards-title">
- <div className="transaction-heading finance-section-heading"><div><strong id="cards-title">Meus cartões</strong><span className="management-caption">{cards.length} cartões ativos</span></div><strong className="management-total">{new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cards.reduce((sum,item)=>sum+Number(item.credit_limit),0))} em limites</strong></div>
+ <div className="transaction-heading finance-section-heading"><div><strong id="cards-title">Meus cartões</strong><span className="management-caption">{plural(cards.length, "cartão ativo", "cartões ativos")}</span></div><strong className="management-total">{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cards.reduce((sum,item)=>sum+Number(item.credit_limit),0))} em limites</strong></div>
  <details ref={cardDrawerRef} className="management-drawer"><summary>{editingCardId?<><Pencil size={18} strokeWidth={1.75} aria-hidden="true" /> Editar cartão</>:<><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar cartão</>}</summary><form className="finance-form" onSubmit={(event)=>void createCard(event)}>
   <label>Nome do cartão<input value={cardName} onChange={(event)=>setCardName(event.target.value)} maxLength={100} placeholder="Ex.: Cartão principal" required/></label><label>Instituição<input value={cardInstitution} onChange={(event)=>setCardInstitution(event.target.value)} maxLength={120} placeholder="Banco ou instituição" required/></label>
   <label>Últimos 4 dígitos<input inputMode="numeric" autoComplete="off" value={cardLastFour} onChange={(event)=>setCardLastFour(event.target.value.replace(/\D/g,"").slice(0,4))} pattern="[0-9]{4}" maxLength={4} required/></label>
@@ -2024,7 +2096,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <p className="helper-text">O gasto considera somente lançamentos de despesa com situação realizada e valor efetivamente liquidado no mês atual. Despesas previstas não entram no cálculo.</p>
               </section>
               <section className="subpanel" hidden={gastosView !== "conexoes"} id="gastos-integracoes" aria-labelledby="whatsapp-title">
-                <div className="transaction-heading"><strong id="whatsapp-title">WhatsApp</strong><span>{whatsappLink ? "Vinculado" : "Não vinculado"}</span></div>
+                <div className="transaction-heading"><strong id="whatsapp-title">WhatsApp</strong><span>{moduleUnavailable("whatsapp") ? "Indisponível agora" : whatsappLink ? "Vinculado" : "Não vinculado"}</span></div>
+                {moduleNotice("whatsapp")}
                 {whatsappLink ? <>
                   <p className="helper-text">Número vinculado: {whatsappLink.phone}</p>
                   <label className="inline-checkbox"><input type="checkbox" checked={whatsappSummaryEnabled} onChange={(event) => setWhatsappSummaryEnabled(event.target.checked)} /> Aceito receber um resumo financeiro semanal por WhatsApp.</label>
@@ -2037,7 +2110,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <p className="helper-text">O envio e o recebimento reais ainda não estão ativos: falta escolher/configurar o provedor e o número oficial. Nenhuma mensagem foi enviada.</p>
               </section>
               <section className="subpanel" hidden={gastosView !== "conexoes"} aria-labelledby="push-title">
-                <div className="transaction-heading"><strong id="push-title">Notificações neste dispositivo</strong><span>{pushSubscriptions.length} inscrições na conta</span></div>
+                <div className="transaction-heading"><strong id="push-title">Notificações neste dispositivo</strong><span>{moduleUnavailable("notificacoes") ? "Indisponível agora" : `${pushSubscriptions.length} ${pushSubscriptions.length === 1 ? "inscrição" : "inscrições"} na conta`}</span></div>
+                {moduleNotice("notificacoes")}
                 <p className="helper-text">Ative para receber avisos quando o serviço de envio Push estiver configurado no backend. A permissão é solicitada pelo navegador.</p>
                 <button className="primary-button" type="button" onClick={() => void togglePushNotifications()} disabled={busy}>
                   {pushSubscriptions.length > 0 ? "Gerenciar notificações deste dispositivo" : "Ativar notificações"}
@@ -2130,10 +2204,28 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             </section>
 
             <section className="panel coming-panel" id="conta-proximos-passos" hidden={activeTab !== "conta"}><span className="principles-label">Próximas conexões</span><h2>Seu financeiro em expansão</h2><p>As integrações externas dependem da configuração de cada serviço. Nenhuma automação ou notificação é ativada sem a autorização necessária.</p></section>
+            {coreLoadError && !notice && <div className="toast toast-error" role="alert"><span>{coreLoadError}</span><button type="button" className="toast-action" onClick={retryLoad}>Tentar novamente</button><button type="button" className="icon-button" aria-label="Fechar aviso" onClick={() => setCoreLoadError(null)}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button></div>}
             {notice && <div className="toast" role="status" aria-live="polite"><span>{notice}</span><button type="button" className="icon-button" aria-label="Fechar aviso" onClick={() => setNotice("")}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button></div>}
           </section>
 
           </div>
+          <Modal open={investmentDialog !== null} size="form"
+            title={investmentDialog?.mode === "edit" ? "Editar investimento" : "Adicionar investimento"}
+            description={investmentDialog?.mode === "edit" ? "Atualize o cadastro. Valores mudam pelo histórico de operações." : "Registre o que você já tem ou acabou de aplicar"}
+            onClose={() => setInvestmentDialog(null)}>
+            {investmentDialog && <InvestmentForm
+              key={investmentDialog.mode === "edit" ? investmentDialog.asset.id : "novo-" + (investmentDialog.kind ?? "tipo")}
+              mode={investmentDialog.mode}
+              initialKind={investmentDialog.mode === "create" ? investmentDialog.kind : null}
+              initialDraft={investmentDialog.mode === "edit" ? draftFromAsset(investmentDialog.asset, todayInBrazil()) : undefined}
+              currentSymbol={investmentDialog.mode === "edit" ? investmentDialog.asset.symbol : undefined}
+              currentMetadata={investmentDialog.mode === "edit" ? investmentDialog.asset.metadata : undefined}
+              today={todayInBrazil()}
+              busy={busy}
+              onSubmit={saveInvestment}
+              onClose={() => setInvestmentDialog(null)}
+            />}
+          </Modal>
           <QuickEntryModal open={quickEntryOpen} step={quickEntryStep} kind={txKind} form={transactionForm} onBack={() => setQuickEntryStep("choose")} onClose={() => setQuickEntryOpen(false)} onSelect={openTransactionForm} onOpenPlanning={() => { setQuickEntryOpen(false); goTo("planejamento"); }} />
         </>)}
       </div>

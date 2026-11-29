@@ -1,4 +1,4 @@
-export type IncomeAssetClass = "stock" | "fii" | "fixed_income" | "etf" | "bdr" | "crypto";
+export type IncomeAssetClass = "stock" | "fii" | "fixed_income" | "etf" | "bdr" | "crypto" | "fund" | "pension" | "other";
 export interface IncomeAsset {
   id: string;
   asset_class: IncomeAssetClass;
@@ -95,6 +95,10 @@ export function calculatePassiveIncomeSnapshot(input: {
   let unsupportedFixedIncomeCount = 0;
   for (const asset of input.assets) {
     if (asset.asset_class !== "fixed_income" || asset.currency !== "BRL") continue;
+    // Fundos/previdência/outros gravados como fixed_income enquanto a migration das classes novas
+    // não está aplicada não são títulos de renda fixa: ficam fora da estimativa.
+    const declaredKind = asset.metadata?.investment_kind;
+    if (typeof declaredKind === "string" && declaredKind !== "fixed_income") continue;
     const config = asset.metadata?.fixed_income;
     if (!config || typeof config !== "object" || Array.isArray(config)) {
       unsupportedFixedIncomeCount += 1;

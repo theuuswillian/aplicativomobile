@@ -162,6 +162,24 @@ Deno.test("CORS allowlist is exact and rejects unconfigured browser origins", ()
   }
 });
 
+Deno.test("CORS allowlist tolerates a trailing slash and comma-separated origins", () => {
+  const previous = Deno.env.get("APP_ORIGIN");
+  Deno.env.set("APP_ORIGIN", " https://granaviva-rust.vercel.app/ , http://localhost:5173");
+  try {
+    strictEqual(isAllowedOrigin("https://granaviva-rust.vercel.app"), true);
+    strictEqual(isAllowedOrigin("http://localhost:5173"), true);
+    strictEqual(isAllowedOrigin("https://granaviva-rust.vercel.app.attacker.example"), false);
+    const allowed = handleOptions(new Request("https://edge.example", {
+      method: "OPTIONS",
+      headers: { Origin: "https://granaviva-rust.vercel.app" },
+    }));
+    strictEqual(allowed.headers.get("Access-Control-Allow-Origin"), "https://granaviva-rust.vercel.app");
+  } finally {
+    if (previous === undefined) Deno.env.delete("APP_ORIGIN");
+    else Deno.env.set("APP_ORIGIN", previous);
+  }
+});
+
 Deno.test("Radar validates symbols, thresholds, conditions and rejects privileged fields", () => {
   const valid = validateRadarAlertInput({
     asset_class: "stock", symbol: "PETR4", condition_type: "above", threshold: 38.5,

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChartNoAxesColumn, X } from "lucide-react";
 import { SIDEBAR_GROUPS, isSidebarActive, type DashboardTab, type GastosView, type NavDestination } from "./navigation";
-import { DRAWER_EDGE_PX, decideDrawerSnap } from "./drawer-gesture";
+import { decideDrawerSnap, drawerOffset, isDrawerSwipeBlocked, isInOpenZone, lockDrawerDirection } from "./drawer-gesture";
 
 type SidebarProps = {
   activeTab: DashboardTab;
@@ -30,19 +30,26 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-type Drag = { startX: number; startY: number; startT: number; lastX: number; lastT: number; fromOpen: boolean; active: boolean; width: number };
+type Drag = {
+  startX: number; startY: number; startT: number; lastX: number; lastT: number;
+  fromOpen: boolean; direction: "horizontal" | "vertical" | null; width: number; offset: number;
+};
 
 /**
  * Navegação lateral. ≥1024px: fixa (240px). <1024px: gaveta off-canvas que abre pelo botão de menu
- * ou arrastando a partir da borda esquerda; fecha arrastando para a esquerda, tocando fora, com Esc
- * ou ao escolher um destino. Mantém o foco preso enquanto aberta e trava a rolagem da página.
+ * ou arrastando da esquerda para a direita (em qualquer ponto dos 40% esquerdos do conteúdo, ou em
+ * qualquer lugar fora de gráficos, campos e listas horizontais); fecha arrastando para a esquerda,
+ * tocando fora, com Esc ou ao escolher um destino. Mantém o foco preso enquanto aberta e trava a
+ * rolagem da página.
  */
 export function Sidebar({ activeTab, gastosView, onNavigate, userName, userEmail, open, onOpenChange }: SidebarProps) {
   const initials = (userName || userEmail || "GV").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const asideRef = useRef<HTMLElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
-  const [offset, setOffset] = useState<number | null>(null); // translateX em px enquanto o dedo arrasta
+  const frameRef = useRef(0);
+  const [dragging, setDragging] = useState(false);
   const openRef = useRef(open);
   useEffect(() => { openRef.current = open; }, [open]);
   const setOpen = useCallback((next: boolean) => onOpenChange(next), [onOpenChange]);
@@ -50,52 +57,84 @@ export function Sidebar({ activeTab, gastosView, onNavigate, userName, userEmail
   // Fecha a gaveta quando a tela passa para o layout de desktop.
   useEffect(() => { if (!isMobile && open) setOpen(false); }, [isMobile, open, setOpen]);
 
-  // Gestos: borda esquerda abre; arrastar para a esquerda fecha. Usa eventos de toque (passivos).
+  // Gestos de toque. touchstart é passivo; touchmove só chama preventDefault depois que o gesto foi
+  // travado como horizontal, para a página não rolar na vertical enquanto a gaveta segue o dedo.
   useEffect(() => {
     if (!isMobile) return;
     const drawerWidth = () => asideRef.current?.getBoundingClientRect().width || 280;
+    const paintNow = (drag: Drag) => {
+      const aside = asideRef.current;
+      if (!aside) return;
+      aside.style.transform = `translate3d(${drag.offset}px, 0, 0)`;
+      if (overlayRef.current) overlayRef.current.style.opacity = String(Math.max(0, Math.min(1, 1 + drag.offset / drag.width)));
+    };
+    const paint = () => {
+      frameRef.current = 0;
+      const drag = dragRef.current;
+      if (drag && drag.direction === "horizontal") paintNow(drag);
+    };
+    const clearInline = () => {
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+      if (asideRef.current) asideRef.current.style.transform = "";
+      if (overlayRef.current) overlayRef.current.style.opacity = "";
+    };
     const onStart = (event: TouchEvent) => {
+      dragRef.current = null;
       if (event.touches.length !== 1) return;
       const touch = event.touches[0];
       const fromOpen = openRef.current;
-      if (!fromOpen && touch.clientX > DRAWER_EDGE_PX) return;
-      if (!fromOpen && document.querySelector(".modal-backdrop")) return;
+      if (!fromOpen) {
+        const viewport = document.documentElement.clientWidth || window.innerWidth;
+        if (isDrawerSwipeBlocked(event.target, isInOpenZone(touch.clientX, viewport))) return;
+      }
       const now = performance.now();
-      dragRef.current = { startX: touch.clientX, startY: touch.clientY, startT: now, lastX: touch.clientX, lastT: now, fromOpen, active: false, width: drawerWidth() };
+      dragRef.current = { startX: touch.clientX, startY: touch.clientY, startT: now, lastX: touch.clientX, lastT: now, fromOpen, direction: null, width: drawerWidth(), offset: fromOpen ? 0 : -drawerWidth() };
     };
     const onMove = (event: TouchEvent) => {
       const drag = dragRef.current;
-      if (!drag) return;
+      if (!drag || event.touches.length !== 1) return;
       const touch = event.touches[0];
       const dx = touch.clientX - drag.startX;
       const dy = touch.clientY - drag.startY;
-      if (!drag.active) {
-        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-        if (Math.abs(dy) > Math.abs(dx) || (drag.fromOpen ? dx > 0 : dx < 0)) { dragRef.current = null; return; }
-        drag.active = true;
+      if (drag.direction === null) {
+        const direction = lockDrawerDirection(dx, dy);
+        if (direction === null) return;
+        // Vertical, ou horizontal no sentido errado (abrir ← / fechar →): o gesto não é da gaveta.
+        if (direction === "vertical" || (drag.fromOpen ? dx > 0 : dx < 0)) { dragRef.current = null; return; }
+        drag.direction = "horizontal";
+        setDragging(true);
       }
+      if (event.cancelable) event.preventDefault();
       drag.lastX = touch.clientX; drag.lastT = performance.now();
-      const base = drag.fromOpen ? 0 : -drag.width;
-      setOffset(Math.max(-drag.width, Math.min(0, base + dx)));
+      drag.offset = drawerOffset({ fromOpen: drag.fromOpen, dx, width: drag.width });
+      if (!frameRef.current) frameRef.current = requestAnimationFrame(paint);
     };
     const onEnd = () => {
       const drag = dragRef.current;
       dragRef.current = null;
-      if (!drag || !drag.active) { setOffset(null); return; }
+      if (!drag || drag.direction !== "horizontal") return;
       const dx = drag.lastX - drag.startX;
       const dt = Math.max(1, drag.lastT - drag.startT);
-      setOffset(null);
+      if (frameRef.current) { cancelAnimationFrame(frameRef.current); frameRef.current = 0; }
+      paintNow(drag);
+      setDragging(false);
       setOpen(decideDrawerSnap({ fromOpen: drag.fromOpen, dx, velocity: dx / dt, width: drag.width }));
+      // Espera o React aplicar a classe final; ao limpar o transform inline, a transição do CSS
+      // leva a gaveta do ponto onde o dedo soltou até o encaixe (instantânea com movimento reduzido).
+      requestAnimationFrame(() => requestAnimationFrame(clearInline));
     };
     document.addEventListener("touchstart", onStart, { passive: true });
-    document.addEventListener("touchmove", onMove, { passive: true });
-    document.addEventListener("touchend", onEnd);
-    document.addEventListener("touchcancel", onEnd);
+    document.addEventListener("touchmove", onMove, { passive: false });
+    document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", onEnd, { passive: true });
     return () => {
       document.removeEventListener("touchstart", onStart);
       document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEnd);
       document.removeEventListener("touchcancel", onEnd);
+      clearInline();
+      dragRef.current = null;
     };
   }, [isMobile, setOpen]);
 
@@ -128,19 +167,16 @@ export function Sidebar({ activeTab, gastosView, onNavigate, userName, userEmail
     };
   }, [isMobile, open, setOpen]);
 
-  const dragging = offset !== null;
-  const style: CSSProperties | undefined = dragging ? { transform: `translate3d(${offset}px, 0, 0)`, transition: "none", visibility: "visible" } : undefined;
-  const overlayStyle: CSSProperties | undefined = dragging ? { opacity: 1 + (offset ?? 0) / ((asideRef.current?.getBoundingClientRect().width) || 280), transition: "none", visibility: "visible" } : undefined;
   const drawerMode = isMobile;
   const hiddenDrawer = drawerMode && !open && !dragging;
 
   return <>
-    {drawerMode && <div className={"sidebar-overlay" + (open ? " is-open" : "")} style={overlayStyle} aria-hidden="true" onClick={() => setOpen(false)} />}
+    {drawerMode && <div ref={overlayRef} className={"sidebar-overlay" + (open ? " is-open" : "") + (dragging ? " is-dragging" : "")} aria-hidden="true" onClick={() => setOpen(false)} />}
     <aside
       ref={asideRef}
       id="app-sidebar"
       className={"sidebar" + (open ? " is-open" : "") + (dragging ? " is-dragging" : "")}
-      style={style}
+      data-dragging={dragging ? "true" : undefined}
       role={drawerMode ? "dialog" : undefined}
       aria-modal={drawerMode && open ? "true" : undefined}
       aria-label={drawerMode ? "Menu de navegação" : undefined}
