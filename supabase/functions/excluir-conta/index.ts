@@ -47,9 +47,6 @@ Deno.serve(async (request: Request) => {
   });
   const userId = auth.context.user.id;
   try {
-    const { error: cleanupError } = await admin.rpc("delete_user_financial_data", { p_user_id: userId });
-    if (cleanupError) return internalError(origin);
-
     const bucket = admin.storage.from("receipt-files");
     const folders: string[] = [];
     for (let offset = 0; offset <= MAX_RECEIPTS; offset += PAGE_SIZE) {
@@ -74,6 +71,11 @@ Deno.serve(async (request: Request) => {
         if ((data?.length ?? 0) < PAGE_SIZE) break;
       }
     }
+
+    // Só limpa os registros financeiros depois de confirmar que todos os
+    // comprovantes podem ser enumerados dentro do limite de segurança.
+    const { error: cleanupError } = await admin.rpc("delete_user_financial_data", { p_user_id: userId });
+    if (cleanupError) return internalError(origin);
 
     for (let offset = 0; offset < paths.length; offset += 100) {
       const { error } = await bucket.remove(paths.slice(offset, offset + 100));
