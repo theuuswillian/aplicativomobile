@@ -392,7 +392,7 @@ progress.budget-progress::-moz-progress-bar { background: var(--accent-primary);
 
 /* Controle segmentado (sub-abas de Gastos) */
 .segmented {
-  position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top, 0px) + 8px); z-index: 5;
+  position: relative; top: auto; z-index: 1;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px;
   border: 1px solid var(--border-subtle); border-radius: var(--radius-control);
   background: var(--bg-surface);
@@ -1260,4 +1260,44 @@ progress.budget-progress::-moz-progress-bar { background: var(--accent-primary);
 @media (max-width: 420px) {
   .finance-card-invoice-summary { grid-template-columns: minmax(0, 1fr); }
   .finance-card-invoice-summary > strong { justify-content: flex-start; text-align: left; }
+}
+
+
+/* Contas bancárias: mesmo nível de acabamento dos cartões, com marca institucional legível. */
+.finance-account-card {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+  padding: clamp(16px, 3vw, 22px);
+  border-color: color-mix(in srgb, var(--border-subtle) 70%, #8c8ca8 30%);
+  background:
+    radial-gradient(100% 120% at 100% 0%, rgb(105 132 210 / .13), transparent 58%),
+    linear-gradient(145deg, color-mix(in srgb, var(--bg-app) 88%, #25283b 12%), var(--bg-app) 70%);
+}
+.finance-account-card .finance-card-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.finance-account-bank-icon {
+  display:grid; width:54px; height:54px; flex:0 0 54px; place-items:center; overflow:hidden;
+  border:1px solid rgb(255 255 255 / .10); border-radius:16px;
+  background:linear-gradient(145deg, color-mix(in srgb, var(--bg-elevated) 80%, #fff 4%), var(--bg-elevated));
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .08), 0 8px 18px rgb(0 0 0 / .14);
+}
+.finance-account-bank-icon svg { color:var(--accent-primary); }
+.finance-bank-logo { display:block; width:100%; height:100%; padding:8px; box-sizing:border-box; object-fit:contain; }
+.finance-account-type-pill {
+  display:inline-flex; align-items:center; min-height:27px; padding:4px 10px; border:1px solid var(--border-subtle);
+  border-radius:999px; background:color-mix(in srgb, var(--bg-elevated) 76%, transparent);
+  color:var(--text-secondary); font-size:11px; font-weight:650; letter-spacing:.015em;
+}
+.finance-account-type-pill.is-primary { border-color:color-mix(in srgb, var(--accent-primary) 38%, var(--border-subtle)); background:var(--accent-primary-soft); color:var(--accent-primary); }
+.finance-account-identity { display:grid; gap:4px; min-width:0; }
+.finance-account-identity strong { overflow:hidden; color:var(--text-primary); font-size:17px; font-weight:700; letter-spacing:-.02em; text-overflow:ellipsis; white-space:nowrap; }
+.finance-account-identity small { overflow:hidden; color:var(--text-secondary); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.finance-account-balance { display:grid; gap:5px; padding-top:12px; border-top:1px solid var(--border-subtle); }
+.finance-account-balance > span { color:var(--text-secondary); font-size:12px; font-weight:550; }
+.finance-account-balance > b { color:var(--text-primary); font-size:clamp(22px, 5vw, 28px); font-weight:750; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+.finance-account-card .finance-card-actions { margin-top:0; }
+.finance-dm-app-icon { display:block; width:100%; height:100%; padding:8px; box-sizing:border-box; object-fit:contain; }
+@media (max-width: 420px) {
+  .finance-account-card { padding:15px; }
+  .finance-account-bank-icon { width:48px; height:48px; flex-basis:48px; }
 }
