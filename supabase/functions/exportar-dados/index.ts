@@ -40,7 +40,7 @@ Deno.serve(async (request: Request) => {
       "receivable_repayments", "liabilities", "tangible_assets", "net_worth_snapshots",
       "card_invoice_payments", "card_invoice_installments", "radar_alerts", "radar_fires",
       "import_batches", "import_items", "receipt_files", "whatsapp_links",
-      "whatsapp_pending_transactions", "whatsapp_weekly_summary_jobs",
+      "whatsapp_pending_transactions",
     ];
     const [profile, settings] = await Promise.all([
       db.from("profiles").select("*").eq("id", userId).maybeSingle(),
