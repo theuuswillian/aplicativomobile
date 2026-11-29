@@ -23,11 +23,15 @@ Deno.serve(async (request: Request) => {
 
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!url || !anonKey || !token) return jsonResponse({ error: { code: "SERVER_CONFIGURATION", message: "Serviço indisponível." } }, 503, origin);
+  if (!url || !anonKey || !serviceRoleKey || !token) return jsonResponse({ error: { code: "SERVER_CONFIGURATION", message: "Serviço indisponível." } }, 503, origin);
 
   const db = createClient(url, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const serviceDb = createClient(url, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const userId = auth.context.user.id;
@@ -50,7 +54,10 @@ Deno.serve(async (request: Request) => {
     const tables = await Promise.all(tableNames.map(async (table) => {
       const rows: unknown[] = [];
       for (let offset = 0; offset <= MAX_ROWS_PER_TABLE; offset += PAGE_SIZE) {
-        const { data, error } = await db.from(table).select("*")
+        // Esta fila é intencionalmente service-role-only; a consulta privilegiada
+        // continua estritamente limitada ao user_id derivado do JWT validado.
+        const client = table === "whatsapp_pending_transactions" ? serviceDb : db;
+        const { data, error } = await client.from(table).select("*")
           .eq("user_id", userId).range(offset, offset + PAGE_SIZE - 1);
         if (error) throw error;
         rows.push(...(data ?? []));
