@@ -327,18 +327,19 @@ progress.budget-progress {
    O modal tem largura limitada; duas colunas também preservam o comportamento desktop
    e evitam depender do viewport de layout do WebKit no iOS. */
 .investment-kind-picker .investment-kind-grid {
-  display: flex !important;
-  flex-flow: row wrap;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-flow: row;
   width: 100%;
   min-width: 0;
-  gap: var(--space-2);
+  gap: 8px;
   align-items: stretch;
 }
 
 .investment-kind-picker .investment-kind-grid > .investment-kind-option {
   position: static;
-  flex: 0 0 calc(50% - var(--space-1));
-  width: calc(50% - var(--space-1));
+  display: flex;
+  width: auto !important;
   min-width: 0;
   min-height: 0;
   transform: none !important;
@@ -346,9 +347,11 @@ progress.budget-progress {
 }
 
 @media (min-width: 1024px) {
-  .sidebar {
-    /* Ao cruzar o breakpoint mobile → desktop, não animar a gaveta para evitar
-       que o WebKit mantenha os itens em movimento e bloqueie o hit-testing. */
+  .sidebar,
+  .sidebar.is-open,
+  .sidebar.is-dragging {
+    /* A regra .sidebar.is-open do layout base tem maior especificidade que
+       .sidebar. Neutralizamos também os estados transitórios ao cruzar o breakpoint. */
     transition: none !important;
     padding-top: 28px;
     transform: none !important;
