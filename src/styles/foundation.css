@@ -351,6 +351,9 @@ progress.budget-progress {
 
 @media (min-width: 1024px) {
   .sidebar {
+    /* Ao cruzar o breakpoint mobile → desktop, não animar a gaveta para evitar
+       que o WebKit mantenha os itens em movimento e bloqueie o hit-testing. */
+    transition: none !important;
     padding-top: 28px;
     transform: none !important;
     visibility: visible !important;
