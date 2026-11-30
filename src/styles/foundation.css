@@ -350,7 +350,7 @@ progress.budget-progress {
 @media (max-width: 1023.98px) {
   .dashboard {
     padding-top: 18px;
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 36px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 48px);
   }
 
   .sidebar {
