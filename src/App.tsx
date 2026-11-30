@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { Banknote, BarChart3, ChevronRight, Landmark, LogOut, Palette, Pencil, Plug, Plus, ReceiptText, Target, TrendingUp, Wallet, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
-import { decimalToBrlInput, decimalToCents, formatBRL, formatBrlInput, parseBrlAmount, toCents } from "./lib/money";
+import { decimalToBrlInput, decimalToCents, formatBRL, formatBrlInput, parseBrlAmount, receiptAmountToBrlInput, toCents } from "./lib/money";
 import { normalizeInvestmentQuantity } from "./lib/investment-input";
 import { errorMessage, authErrorMessage } from "./lib/errors";
 import { coreLoadMessage, optionalModuleHint, type CoreModule, type OptionalModule } from "./lib/load-status";
@@ -39,7 +39,7 @@ import { MobileHeader } from "./components/layout/MobileHeader";
 import { GASTOS_VIEWS, screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
 import { DonutChart } from "./components/charts/DonutChart";
 import { CHART_PALETTE } from "./components/charts/palette";
-import { Button, EmptyState, GoalProgress, Modal, ProgressBar } from "./components/ui";
+import { Button, EmptyState, FileField, GoalProgress, Modal, ProgressBar } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
 const TRANSACTION_PAGE_SIZE = 30;
@@ -1661,7 +1661,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       });
       if (error) throw error;
       const draft = data?.data?.draft as ReceiptDraft | null;
-      if (draft) setReceiptDraft(draft);
+      if (draft) setReceiptDraft({ ...draft, amount: receiptAmountToBrlInput(draft.amount) });
       else setNotice(data?.data?.message ?? "Não foi possível extrair os dados. Faça o lançamento manualmente.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
@@ -1679,7 +1679,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setNotice("O arquivo do comprovante não é válido ou excede 5 MB.");
       return;
     }
-    const amount = normalizeBrlAmount(receiptDraft.amount.replace(".", ","));
+    const amount = normalizeBrlAmount(receiptDraft.amount);
     if (!amount) { setNotice("O valor extraído precisa ser revisado."); return; }
     setBusy(true); setNotice("");
     const transactionId = crypto.randomUUID();
@@ -2059,8 +2059,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
             <section className="panel planning-panel" id="planejamento" hidden={activeTab !== "planejamento"} aria-labelledby="planning-title">
               <h2 id="planning-title" className="sr-only">Metas e planejamento</h2>
-              {signedIn && supabase && session && <ReceivablesPanel client={supabase} userId={session.user.id} accounts={accounts} onNotice={setNotice} onLedgerChange={requestLedgerRefresh} />}
-                            <section className="planning-content" id="planejamento-metas" aria-labelledby="goals-title">
+              {/* Metas primeiro: o menu "Metas" abre direto nelas; valores a receber e horas extras vêm depois. */}
+              <section className="planning-content" id="planejamento-metas" aria-labelledby="goals-title">
                 <div className="transaction-heading"><strong id="goals-title">Metas financeiras</strong><span>{plural(goals.length, "cadastrada", "cadastradas")}</span></div>
                 <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar nova meta</summary><form className="finance-form" onSubmit={(event) => void createGoal(event)}>
                   <label>Nome da meta<input value={goalName} onChange={(event) => setGoalName(event.target.value)} maxLength={100} placeholder="Ex.: Reserva de emergência" required /></label>
@@ -2087,6 +2087,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 })}</ul>}
                 <p className="helper-text">As contribuições são registradas em histórico e atualizam o total de forma atômica. O valor planejado mensal não é contabilizado como dinheiro guardado.</p>
               </section>
+              {signedIn && supabase && session && <ReceivablesPanel client={supabase} userId={session.user.id} accounts={accounts} onNotice={setNotice} onLedgerChange={requestLedgerRefresh} />}
             </section>
             <section className="panel" id="gastos" hidden={activeTab !== "gastos"} aria-labelledby="accounts-title">
               <h2 id="accounts-title" className="sr-only">Gastos: lançamentos, contas, cartões e orçamentos</h2>
@@ -2188,9 +2189,9 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <div className="transaction-heading"><strong id="imports-title">Importar extrato bancário</strong><span>CSV / OFX</span></div>
                 <p className="helper-text">Selecione o destino e um arquivo de até 5 MB. A prévia identifica duplicados antes de criar lançamentos realizados.</p>
                 <div className="finance-form">
-                  <label>Destino<select value={importDestinationType} onChange={(event) => { const next = event.target.value as "account" | "card"; setImportDestinationType(next); setImportDestinationId(next === "account" ? accounts[0]?.id ?? "" : cards[0]?.id ?? ""); setImportPreview([]); }}><option value="account">Conta</option><option value="card">Cartão</option></select></label>
-                  <label>{importDestinationType === "account" ? "Conta" : "Cartão"}<select value={importDestinationId} onChange={(event) => { setImportDestinationId(event.target.value); setImportPreview([]); }} required><option value="">Selecione</option>{(importDestinationType === "account" ? accounts : cards).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-                  <label>Arquivo CSV ou OFX<input type="file" accept=".csv,.ofx,text/csv,application/x-ofx" onChange={(event) => void previewStatementFile(event.target.files?.[0])} disabled={busy} /></label>
+                  <label>Destino<select value={importDestinationType} onChange={(event) => { const next = event.target.value as "account" | "card"; setImportDestinationType(next); setImportDestinationId(next === "account" ? accounts[0]?.id ?? "" : cards[0]?.id ?? ""); setImportPreview([]); setImportFileName(""); }}><option value="account">Conta</option><option value="card">Cartão</option></select></label>
+                  <label>{importDestinationType === "account" ? "Conta" : "Cartão"}<select value={importDestinationId} onChange={(event) => { setImportDestinationId(event.target.value); setImportPreview([]); setImportFileName(""); }} required><option value="">Selecione</option>{(importDestinationType === "account" ? accounts : cards).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                  <FileField label="Arquivo CSV ou OFX" accept=".csv,.ofx,text/csv,application/x-ofx" disabled={busy} fileName={importFileName} onFile={(file) => void previewStatementFile(file)} />
                 </div>
                 {importPreview.length > 0 && <>
                   <div className="transaction-heading"><strong>Prévia do extrato</strong><span>{importPreview.filter((row) => !row.duplicate).length} novos · {importPreview.filter((row) => row.duplicate).length} duplicados</span></div>
@@ -2224,8 +2225,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <p className="helper-text">A regra apenas programa a próxima ocorrência. A geração de lançamentos será ativada com o processamento idempotente da agenda, sem marcar valores como realizados.</p>
               </section>
               <section className="subpanel transactions-section" id="gastos-lancamentos" hidden={gastosView !== "lancamentos"} aria-labelledby="transactions-title">
-              <div className="transactions-toolbar"><button type="button" className="primary-button" onClick={() => openTransactionForm("expense")}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Novo lançamento</button></div>
-              <div className="transaction-heading"><strong id="transactions-title">Lançamentos</strong><span>{Math.min(transactionLimit, transactions.length)} de {transactions.length}</span></div>
+              <div className="finance-section-heading transactions-heading"><div><strong id="transactions-title">Lançamentos</strong><span className="card-caption">{Math.min(transactionLimit, transactions.length)} de {transactions.length}</span></div><button type="button" className="primary-button" onClick={() => openTransactionForm("expense")}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Novo lançamento</button></div>
               {transactions.length === 0 ? <EmptyState icon={ReceiptText} title="Nenhum lançamento ainda">Seus lançamentos aparecerão aqui.</EmptyState> : <ul className="transaction-list">{transactions.slice(0, transactionLimit).map((item) => { const category = categories.find((entry) => entry.id === item.category_id); const expanded = expandedTransactionId === item.id || editingTransactionId === item.id; return <li key={item.id} className={expanded ? "is-expanded" : ""}><button type="button" className="transaction-main" aria-expanded={expanded} onClick={() => setExpandedTransactionId(expanded ? null : item.id)}><TransactionGlyph kind={item.kind} description={item.description} category={category} /><span className="transaction-text"><strong>{item.description}</strong><small>{item.kind === "transfer" ? `${accounts.find((account) => account.id === item.transfer_from_account_id)?.name ?? "Origem"} → ${accounts.find((account) => account.id === item.transfer_to_account_id)?.name ?? "Destino"}` : category?.name ?? (item.kind === "income" ? "Receita" : "Despesa")}{item.card_id ? " · cartão" : ""} · {formatDateBR(item.transaction_date)}</small></span><span className="transaction-amount"><strong className={item.kind === "income" ? "amount-income" : item.kind === "transfer" ? "amount-neutral" : "amount-expense"}>{item.kind === "income" ? "+" : item.kind === "expense" ? "−" : ""}{formatBRL(item.amount)}</strong>{item.status !== "paid" && <small className={"badge status-pill " + (item.status === "planned" ? "badge-warning planned" : "badge-neutral cancelled")}>{item.status === "planned" ? "Previsto" : "Cancelado"}</small>}</span></button>{expanded && <div className="transaction-row-actions">{receiptFiles.some((file) => file.transaction_id === item.id) && <button className="quiet-button" type="button" disabled={busy} onClick={() => void openReceiptFile(item.id)}>Abrir comprovante</button>}<button className="quiet-button" type="button" disabled={busy} onClick={() => beginTransactionEdit(item)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={() => void deleteTransaction(item)}>Excluir</button></div>}{editingTransactionId === item.id && <form className="transaction-edit-form" onSubmit={(event) => { event.preventDefault(); void saveTransactionEdit(item); }}><label>Descrição<input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={240} required /></label><label>Valor (R$)<input inputMode="decimal" value={editAmount} onChange={(event) => setEditAmount(formatBrlInput(event.target.value))} required /></label><label>Data<input type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} required /></label><label>Situação<select value={editStatus} onChange={(event) => setEditStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label><button className="primary-button" type="submit" disabled={busy}>Salvar alterações</button><button className="quiet-button" type="button" disabled={busy} onClick={() => setEditingTransactionId(null)}>Cancelar</button></form>}</li>; })}</ul>}
               {transactions.length > transactionLimit && <button className="secondary-button load-more" type="button" onClick={() => setTransactionLimit((limit) => limit + TRANSACTION_PAGE_SIZE)}>Mostrar mais lançamentos</button>}
               </section>
@@ -2250,7 +2250,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <h2 id="receipt-title">Ler comprovante</h2>
               <p>Envie um PDF ou imagem para extrair uma prévia. O arquivo é processado em memória; esta etapa não armazena o anexo.</p>
               <form className="assistant-form" onSubmit={(event) => void readReceipt(event)}>
-                <label>Arquivo<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { setReceiptFile(event.target.files?.[0] ?? null); setReceiptDraft(null); setReceiptConsent(false); }} /></label>
+                <FileField label="Arquivo" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={busy} fileName={receiptFile?.name} onFile={(file) => { setReceiptFile(file ?? null); setReceiptDraft(null); setReceiptConsent(false); }} />
                 <label className="consent-row"><input type="checkbox" checked={receiptConsent} disabled={busy} onChange={(event) => setReceiptConsent(event.target.checked)} /> Autorizo o envio deste arquivo à IA para leitura e extração de uma prévia.</label>
                 <button className="primary-button" type="submit" disabled={busy || !receiptFile || !receiptConsent}>Analisar comprovante</button>
               </form>
@@ -2259,7 +2259,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 {receiptDraft.sufficient && <div className="receipt-edit-grid">
                   <label>Descrição<input value={receiptDraft.description ?? ""} onChange={(event) => patchReceiptDraft("description", event.target.value)} maxLength={80} required /></label>
                   <label>Tipo<select value={receiptDraft.kind ?? "expense"} onChange={(event) => patchReceiptDraft("kind", event.target.value as "income" | "expense")}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
-                  <label>Valor (R$)<input inputMode="decimal" value={receiptDraft.amount ?? ""} onChange={(event) => patchReceiptDraft("amount", event.target.value.replace(",", "."))} required /></label>
+                  <label>Valor (R$)<input inputMode="decimal" value={receiptDraft.amount ?? ""} onChange={(event) => patchReceiptDraft("amount", formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                   <label>Data<input type="date" value={receiptDraft.date ?? ""} onChange={(event) => patchReceiptDraft("date", event.target.value)} required /></label>
                   <CategoryCombobox {...categoryPickerProps} label="Categoria" kind={receiptDraft.kind ?? "expense"} value={categories.find((category) => category.kind === (receiptDraft.kind ?? "expense") && category.name.toLowerCase() === (receiptDraft.category ?? "").trim().toLowerCase())?.id ?? ""} onChange={(id) => patchReceiptDraft("category", categories.find((category) => category.id === id)?.name ?? null)} />
                   <label>Forma de pagamento<input value={receiptDraft.payment_method ?? ""} onChange={(event) => patchReceiptDraft("payment_method", event.target.value || null)} maxLength={40} placeholder="Opcional" /></label>

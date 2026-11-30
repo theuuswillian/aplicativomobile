@@ -3,7 +3,7 @@
 //
 // Compatibilidade com o schema remoto: a coluna `asset_class` aceita hoje apenas
 // stock, fii, etf, bdr, fixed_income e crypto. Fundos, previdência e "outros" preferem as novas
-// classes (fund, pension, other — migration 20261128120000) e, enquanto ela não for aplicada,
+// classes (fund, pension, other — migration 20261130020000) e, enquanto ela não for aplicada,
 // são gravados como `fixed_income` (sem cotação automática nem Radar) com o tipo real em
 // `metadata.investment_kind`. A interface sempre lê o tipo por `effectiveKind`.
 import { isIsoDate } from "../lib/date";

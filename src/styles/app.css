@@ -950,7 +950,9 @@ progress.budget-progress::-moz-progress-bar { background: var(--accent-primary);
 .modal.modal-form .modal-heading { position: sticky; top: calc(-1 * var(--space-5)); z-index: 2; margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-3); padding: var(--space-5) var(--space-5) var(--space-3); background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); }
 .modal.modal-form .transaction-form { padding: 0; border: 0; }
 .quick-entry-back { align-self: flex-start; margin-bottom: var(--space-3); }
-.transactions-toolbar { display: flex; justify-content: flex-end; }
+/* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
+.transactions-heading { margin-bottom: var(--space-2); }
+@media (max-width: 359.98px) { .transactions-heading .primary-button { flex: 1 1 100%; } }
 .tx-description-field { display: grid; gap: 6px; min-width: 0; }
 .tx-description-field > label { display: block; }
 .tx-description-control { position: relative; display: flex; align-items: center; }
@@ -1117,6 +1119,13 @@ progress.budget-progress::-moz-progress-bar { background: var(--accent-primary);
 @media (max-width: 767.98px) { .investment-add-row .primary-button { flex: 1 1 100%; } }
 .investment-kind-intro { margin-bottom: var(--space-3); color: var(--text-secondary); font-size: var(--text-sm); }
 .investment-kind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: var(--space-2); }
+/* Celular: duas colunas compactas (ícone em cima, descrição em até duas linhas) em vez de uma coluna longa. */
+@media (max-width: 559.98px) {
+  .investment-kind-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .investment-kind-grid .investment-kind-option { flex-direction: column; align-items: flex-start; gap: var(--space-2); min-height: 0; padding: var(--space-3); }
+  .investment-kind-grid .investment-kind-icon { width: 32px; height: 32px; }
+  .investment-kind-grid .investment-kind-option small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+}
 .investment-kind-option {
   display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-3);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-elevated);
@@ -1381,3 +1390,23 @@ progress.budget-progress::-moz-progress-bar { background: var(--accent-primary);
   .finance-account-card { padding:15px; }
   .finance-account-bank-icon { width:48px; height:48px; flex-basis:48px; }
 }
+
+/* ---------- Campo de arquivo com botão em português ---------- */
+.app-shell .file-field input[type="file"] {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.file-field { position: relative; }
+.file-field-control {
+  display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: var(--button-height); padding: 6px;
+  border: 1px dashed var(--border-focus); border-radius: var(--radius-control); background: var(--bg-input); cursor: pointer;
+}
+.file-field-button {
+  display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--space-3);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-elevated);
+  color: var(--text-primary); font-size: var(--text-sm); font-weight: 600;
+}
+.file-field-name { overflow: hidden; min-width: 0; color: var(--text-secondary); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.file-field:hover:not(.is-disabled) .file-field-control { border-color: var(--accent-primary); }
+.file-field input[type="file"]:focus-visible + .file-field-control { border-color: var(--accent-primary); box-shadow: 0 0 0 3px var(--accent-primary-soft); }
+.file-field.is-disabled .file-field-control { cursor: not-allowed; opacity: .6; }

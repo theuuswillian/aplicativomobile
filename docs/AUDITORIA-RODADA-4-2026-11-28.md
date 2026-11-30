@@ -37,7 +37,7 @@ curl -i -X OPTIONS https://dvddqexnvllrxogbwmdf.supabase.co/functions/v1/minha-c
 
 Só o passo 1 já resolve, porque secrets valem sem novo deploy. O passo 2 traz a normalização desta PR (barra final, espaços, aspas, maiúsculas e lista separada por vírgulas), que evita o mesmo problema no futuro.
 
-**Migrations:** pelo que o PostgREST mostra, as migrations locais anteriores a esta PR estão aplicadas (tabelas e colunas existem, inclusive `income_goals`, que o README dava como pendente). A única migration nova é `20261128120000_investment_asset_classes_extended.sql` (seção 3), **não aplicada**.
+**Migrations:** pelo que o PostgREST mostra, as migrations locais anteriores a esta PR estão aplicadas (tabelas e colunas existem, inclusive `income_goals`, que o README dava como pendente). A única migration nova é `20261130020000_investment_asset_classes_extended.sql` (seção 3), **não aplicada**.
 
 ## 2. Gesto do menu lateral
 
@@ -71,7 +71,7 @@ Arquivos: `src/components/layout/drawer-gesture.ts` (regras puras e testadas) e 
 - **Editar e excluir** investimentos (com confirmação), mais o **histórico de operações** com exclusão por operação. A exclusão é bloqueada quando há provento recebido (já virou lançamento).
 - **Carteira:** total por moeda, barras de distribuição por classe com as mesmas cores do gráfico e rosca por classe e por ativo, usando o tipo real.
 - **Compatível com o schema remoto atual:** fundos, previdência e outros tentam primeiro as classes novas (`fund`, `pension`, `other`). Se o banco recusar com `23514` (migration não aplicada), gravam como `fixed_income` com o tipo real em `metadata.investment_kind`. A interface lê o tipo por `effectiveKind`, o painel de renda fixa e as metas de rendimento ignoram esses itens, e o feed de cotações já não processa `fixed_income`.
-- Migration nova, aditiva e não aplicada: `supabase/migrations/20261128120000_investment_asset_classes_extended.sql`. Ela só amplia o CHECK de `asset_class` com `fund`, `pension` e `other`. Para aplicar, quando autorizado: `supabase db push --project-ref dvddqexnvllrxogbwmdf`, ou rodar o SQL do arquivo no SQL Editor.
+- Migration nova, aditiva e não aplicada: `supabase/migrations/20261130020000_investment_asset_classes_extended.sql`. Ela só amplia o CHECK de `asset_class` com `fund`, `pension` e `other`. Para aplicar, quando autorizado: `supabase link --project-ref dvddqexnvllrxogbwmdf` seguido de `supabase db push --dry-run` e `supabase db push`, ou rodar o SQL do arquivo no SQL Editor.
 
 RLS: todos os inserts e deletes enviam e filtram `user_id = auth.uid()`; as políticas `*_own` de `investment_assets`, `investment_operations` e `income_events` cobrem insert, update e delete.
 
@@ -91,7 +91,7 @@ RLS: todos os inserts e deletes enviam e filtram `user_id = auth.uid()`; as pol�
 
 ### Sugestões para depois (por prioridade)
 1. **Alta — Aplicar a correção do `APP_ORIGIN` e publicar as Edge Functions** (seção 1). Sem isso, perfil, preferências, Radar, notificações e WhatsApp seguem indisponíveis em produção, só que agora sem alarde.
-2. **Alta — Aplicar a migration `20261128120000`** para gravar fundos, previdência e outros com a classe própria. Depois, se quiser, migrar os registros com `metadata.investment_kind` (UPDATE simples, a revisar junto).
+2. **Alta — Aplicar a migration `20261130020000` (antes `20261128120000`)** para gravar fundos, previdência e outros com a classe própria. Depois, se quiser, migrar os registros com `metadata.investment_kind` (UPDATE simples, a revisar junto).
 3. **Média — Exclusão atômica de investimento por RPC** (`delete_investment_asset`). Hoje são três deletes sequenciais com RLS; uma falha no meio pode deixar o ativo sem operações.
 4. **Média — Tela "Metas" começa por "Emprestar dinheiro":** o menu "Metas" abre em Planejamento com empréstimos e horas extras antes das metas. Vale mostrar as metas primeiro ou separar "Valores a receber".
 5. **Média — Code-splitting:** o bundle principal tem cerca de 760 kB (220 kB gzip). Dá para carregar Relatórios, Ajustes/Assistente e Importação sob demanda.
