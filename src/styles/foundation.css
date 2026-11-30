@@ -128,7 +128,7 @@
 
 .sidebar-item:hover {
   border-color: var(--surface-border);
-  transform: translateX(2px);
+  transform: none;
 }
 
 .sidebar-item.active {
