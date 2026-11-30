@@ -21,7 +21,7 @@ async function signIn(page: Page, posts: Array<{ table: string; body: Record<str
   const token = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: USER_ID, role: "authenticated", aud: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
   const tables: Record<string, unknown[]> = {
     accounts: [{ id: ACCOUNT_ID, name: "Conta principal", account_type: "checking", opening_balance: 1000, opening_balance_date: "2026-01-01", is_primary: true, institution_name: null, institution_code: null, institution_logo_key: null }],
-    cards: [{ id: CARD_ID, name: "Cartão teste", institution_name: "Banco", last_four: "1234", brand: null, credit_limit: 5000, closing_day: 1, due_day: 10, is_archived: false }],
+    cards: [{ id: CARD_ID, name: "Cartão teste", institution_name: "Banco", last_four: "1234", brand: null, credit_limit: 5000, closing_day: today.getDate(), due_day: 10, is_archived: false }],
     transactions: [
       { id: "70000000-0000-4000-8000-000000000001", kind: "expense", status: "paid", payment_method: "pix", amount: 1234.5, transaction_date: monthStart, description: "Compra grande", account_id: ACCOUNT_ID, card_id: null, transfer_from_account_id: null, transfer_to_account_id: null, category_id: null },
       { id: "70000000-0000-4000-8000-000000000002", kind: "expense", status: "paid", payment_method: "credit", amount: 300, transaction_date: monthStart, description: "Compra no cartão", account_id: null, card_id: CARD_ID, transfer_from_account_id: null, transfer_to_account_id: null, category_id: null },
@@ -87,12 +87,14 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
   await page.evaluate(() => window.scrollTo(0, 0));
   await openNav(page, "cartoes");
   await expect(page.getByRole("tab", { name: "Contas", exact: true })).toHaveAttribute("aria-selected", "true");
-  const invoiceDrawer = page.locator("#gastos-cartoes details.management-drawer", { hasText: "pagamento de fatura" });
-  await invoiceDrawer.locator("summary").click();
-  await invoiceDrawer.getByLabel("Data de fechamento da fatura").fill(monthStart);
-  await invoiceDrawer.getByLabel("Valor pago (R$)").fill("10000");
-  await invoiceDrawer.getByRole("button", { name: "Registrar pagamento" }).click();
-  await expect.poll(() => posts.find((post) => post.table === "card_invoice_payments")?.body.amount).toBe("100.00");
+  const testCard = page.locator("#gastos-cartoes .finance-credit-card", { hasText: "Cartão teste" });
+  await expect(testCard).toBeVisible();
+  await testCard.getByRole("button", { name: "Pagar fatura" }).click();
+  await testCard.getByLabel("Fechamento da fatura").fill(iso(today));
+  await testCard.getByLabel("Valor a pagar (R$)").fill("30000");
+  await testCard.getByRole("button", { name: "Confirmar pagamento" }).click();
+  await expect.poll(() => posts.find((post) => post.table === "card_invoice_payments")?.body.amount).toBe("300.00");
+  expect(posts.find((post) => post.table === "card_invoice_payments")?.body.card_id).toBe(CARD_ID);
 });
 
 test("telas autenticadas não têm rolagem horizontal do celular ao desktop largo", async ({ page }) => {

@@ -1,3 +1,4 @@
+import { hasRecentAuthentication } from "./recent-auth.ts";
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
 import { isAllowedOrigin, isJsonRequest, readJsonObject, jsonResponse, methodNotAllowed, handleOptions, originNotAllowedResponse } from "./http.ts";
 import { validateDisplayName } from "./validation.ts";
@@ -332,4 +333,16 @@ Deno.test("Radar evaluator rejects stale, mismatched and incomplete quotes", () 
   strictEqual(evaluateRadarAlert(alert, { ...quote, saved_at: "2026-11-24T11:14:00Z" }, Date.parse("2026-11-24T12:00:00Z")).reason, "stale_quote");
   strictEqual(evaluateRadarAlert(alert, { ...quote, asset_class: "stock" }, Date.parse("2026-11-24T12:00:00Z")).reason, "asset_mismatch");
   strictEqual(evaluateRadarAlert(alert, { ...quote, previous_close: null }, Date.parse("2026-11-24T12:00:00Z")).reason, "invalid_quote");
+});
+
+Deno.test("recent authentication requires a fresh numeric auth_time claim", () => {
+  const now = Date.parse("2026-11-29T18:00:00.000Z");
+  const nowSeconds = Math.floor(now / 1000);
+  strictEqual(hasRecentAuthentication(nowSeconds - 60, now), true);
+  strictEqual(hasRecentAuthentication(nowSeconds - 15 * 60, now), true);
+  strictEqual(hasRecentAuthentication(nowSeconds - 15 * 60 - 1, now), false);
+  strictEqual(hasRecentAuthentication(nowSeconds + 120, now), true);
+  strictEqual(hasRecentAuthentication(nowSeconds + 121, now), false);
+  strictEqual(hasRecentAuthentication(String(nowSeconds), now), false);
+  strictEqual(hasRecentAuthentication(null, now), false);
 });

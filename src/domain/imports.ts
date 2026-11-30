@@ -113,8 +113,19 @@ export function parseCsvStatement(content: string): ParsedStatementRow[] {
     const amount = parsedAmount ?? (credit && !debit ? credit : debit && !credit ? debit : null);
     if (!date || !description || !amount) throw new TypeError(`Linha CSV ${result.length + 2} inválida: confira data, descrição e valor.`);
     const explicitType = normalizeHeader(record[typeIndex] ?? "");
-    const kind = explicitType.includes("receita") || explicitType === "entrada" || explicitType === "income" || explicitType === "credit" || (credit !== null && debit === null) || (amountIndex >= 0 && !parsedAmount?.negative && /^\s*\+/.test(rawAmount))
-      ? "income" : explicitType.includes("despesa") || explicitType === "saida" || explicitType === "expense" || explicitType === "debit" || (parsedAmount?.negative ?? false) || debit !== null ? "expense" : "income";
+    const isIncomeType = ["receita", "entrada", "income", "credit", "credito"].includes(explicitType);
+    const isExpenseType = ["despesa", "saida", "expense", "debit", "debito"].includes(explicitType);
+    const signedPositive = /^\s*\+/.test(rawAmount);
+    const signedNegative = parsedAmount?.negative ?? false;
+    const debitOnly = debit !== null && credit === null;
+    const creditOnly = credit !== null && debit === null;
+    const incomeSignal = isIncomeType || signedPositive || creditOnly;
+    const expenseSignal = isExpenseType || signedNegative || debitOnly;
+    if (incomeSignal && expenseSignal) throw new TypeError(`Linha CSV ${result.length + 2} possui indicadores conflitantes de receita/despesa.`);
+    if (!incomeSignal && !expenseSignal) {
+      throw new TypeError(`Linha CSV ${result.length + 2} ambígua: informe o tipo (receita/despesa) ou use sinal/débito/crédito.`);
+    }
+    const kind = incomeSignal ? "income" : "expense";
     result.push({ sourceId: (record[idIndex] ?? "").trim() || null, date, amountCents: amount.amountCents, kind, description });
   }
   return result;
@@ -132,7 +143,7 @@ function ofxValue(block: string, tag: string): string {
 
 export function parseOfxStatement(content: string): ParsedStatementRow[] {
   if (content.length > 5_000_000) throw new TypeError("Arquivo OFX excede o limite de 5 MB.");
-  const blocks = [...content.matchAll(/<STMTTRN>\s*([\s\S]*?)<\/STMTTRN>/gi)];
+  const blocks = [...content.matchAll(/<STMTTRN>\s*([\s\S]*?)(?=<STMTTRN>|<\/STMTTRN>|<\/BANKTRANLIST>|<\/STMTRS>|<\/STMTTRNRS>|<\/OFX>|$)/gi)];
   if (!blocks.length) throw new TypeError("OFX sem lançamentos STMTTRN válidos.");
   if (blocks.length > 10000) throw new TypeError("O arquivo contém mais de 10.000 lançamentos.");
   return blocks.map((match, index) => {

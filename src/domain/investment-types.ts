@@ -6,6 +6,7 @@
 // classes (fund, pension, other — migration 20261128120000) e, enquanto ela não for aplicada,
 // são gravados como `fixed_income` (sem cotação automática nem Radar) com o tipo real em
 // `metadata.investment_kind`. A interface sempre lê o tipo por `effectiveKind`.
+import { isIsoDate } from "../lib/date";
 import { parseDecimalInput, normalizeInvestmentQuantity } from "../lib/investment-input";
 
 export type StorageAssetClass = "stock" | "fii" | "etf" | "bdr" | "fixed_income" | "crypto" | "fund" | "pension" | "other";
@@ -141,7 +142,6 @@ export function formatCnpj(value: string): string {
 
 const MAX_GROSS_CENTS = 99_999_999_999_999n; // numeric(14,2)
 const MAX_UNIT_PRICE_ATOMS = 9_999_999_999n * 100_000_000n; // numeric(18,8)
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function toAtoms(decimal: string, scale: number): bigint {
   const [whole = "0", fraction = ""] = decimal.split(".");
@@ -206,7 +206,7 @@ export function validateInvestmentDraft(draft: InvestmentDraft, options: Validat
   const metadataBase: Record<string, unknown> = { ...(options.currentMetadata ?? {}), investment_kind: draft.kind };
 
   if (creating) {
-    if (!ISO_DATE.test(draft.date)) errors.date = "Informe a data.";
+    if (!isIsoDate(draft.date)) errors.date = draft.date ? "Data inválida." : "Informe a data.";
     else if (draft.date > options.today) errors.date = "A data não pode estar no futuro.";
   }
 
@@ -267,10 +267,10 @@ export function validateInvestmentDraft(draft: InvestmentDraft, options: Validat
         else if (!rate || Number(rate) > 1000) errors.rate = "Taxa inválida. Ex.: 110 ou 6,5.";
       }
       const previousStart = String((options.currentMetadata?.fixed_income as Record<string, unknown> | undefined)?.start_date ?? "");
-      const start = creating || ISO_DATE.test(draft.date) ? draft.date : previousStart;
-      if (!creating && ISO_DATE.test(draft.date) && draft.date > options.today) errors.date = "A data não pode estar no futuro.";
-      if (draft.maturity && (!ISO_DATE.test(draft.maturity) || (ISO_DATE.test(start) && draft.maturity <= start))) errors.maturity = "O vencimento precisa ser depois da aplicação.";
-      if (draft.nextYieldDate && (!ISO_DATE.test(draft.nextYieldDate) || draft.nextYieldDate < start || (draft.maturity && draft.nextYieldDate > draft.maturity))) errors.nextYieldDate = "Use uma data entre a aplicação e o vencimento.";
+      const start = creating || isIsoDate(draft.date) ? draft.date : previousStart;
+      if (!creating && isIsoDate(draft.date) && draft.date > options.today) errors.date = "A data não pode estar no futuro.";
+      if (draft.maturity && (!isIsoDate(draft.maturity) || (isIsoDate(start) && draft.maturity <= start))) errors.maturity = "O vencimento precisa ser depois da aplicação.";
+      if (draft.nextYieldDate && (!isIsoDate(draft.nextYieldDate) || draft.nextYieldDate < start || (draft.maturity && draft.nextYieldDate > draft.maturity))) errors.nextYieldDate = "Use uma data entre a aplicação e o vencimento.";
       const graceDays = draft.liquidity === "grace_period" ? Number(draft.graceDays) : null;
       if (draft.liquidity === "grace_period" && (!Number.isInteger(graceDays) || (graceDays ?? 0) < 1 || (graceDays ?? 0) > 36500)) errors.graceDays = "Informe a carência em dias.";
       if (!name) name = `${product}${issuer && !treasury ? " " + issuer : ""}`.trim();

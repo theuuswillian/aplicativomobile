@@ -55,14 +55,13 @@ export function formatBrlInput(value: string): string {
 export function decimalToCents(value: string | number | null | undefined): bigint {
   if (value === null || value === undefined || value === "") return 0n;
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) return 0n;
+    if (!Number.isFinite(value)) throw new TypeError("Valor monetário não finito.");
     return BigInt(toCents(value));
   }
   const input = value.trim();
   const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(input);
   if (!match) {
-    const numeric = Number(input);
-    return Number.isFinite(numeric) ? BigInt(toCents(numeric)) : 0n;
+    throw new TypeError("Valor decimal inválido; a conversão foi interrompida para evitar zerar um lançamento.");
   }
   const [, sign, whole, fraction = ""] = match;
   let cents = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));

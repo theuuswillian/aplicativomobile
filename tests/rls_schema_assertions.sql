@@ -236,6 +236,40 @@ end
 $assert_market_data_private$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 
+do $assert_financial_rpc_security$
+declare
+  v_fn regprocedure;
+  v_definition text;
+begin
+  foreach v_fn in array array[
+    'public.convert_overtime_to_receipt(uuid[],uuid,date,text)'::regprocedure,
+    'public.create_receivable_loan(text,numeric,date,date,uuid,text,text)'::regprocedure,
+    'public.get_financial_summary()'::regprocedure,
+    'public.record_overtime_entry(date,numeric,numeric,numeric,text,text)'::regprocedure,
+    'public.register_receivable_repayment(uuid,uuid,numeric,date,text)'::regprocedure
+  ] loop
+    select pg_get_functiondef(p.oid) into v_definition
+      from pg_proc p where p.oid = v_fn;
+
+    if not (select p.prosecdef
+                   and coalesce(p.proconfig, array[]::text[]) @> array['search_path=pg_catalog, public']
+              from pg_proc p where p.oid = v_fn) then
+      raise exception 'RPC financeiro sem SECURITY DEFINER/search_path fixo: %', v_fn;
+    end if;
+
+    if has_function_privilege('anon', v_fn, 'EXECUTE')
+       or not has_function_privilege('authenticated', v_fn, 'EXECUTE') then
+      raise exception 'Grants incorretos para RPC financeiro: %', v_fn;
+    end if;
+
+    if position('auth.uid()' in v_definition) = 0 then
+      raise exception 'RPC financeiro sem validação explícita de identidade: %', v_fn;
+    end if;
+  end loop;
+end
+$assert_financial_rpc_security$;
+
+
 do $assert_account_balances$
 declare
   v_count integer;

@@ -23,10 +23,8 @@ jobs:
           node-version: 22
       - name: Upgrade npm to avoid Node 22 Arborist peer-resolution crash
         run: npm install --global npm@11.21.2
-      - name: Synchronize lockfile and install exact dependencies
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm ci --no-audit --no-fund
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm run check:policy
       - run: npm run check:secrets
@@ -57,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install Deno
-        uses: denoland/setup-deno@v2
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with:
           deno-version: 2.9.8
       - name: Type-check Supabase Edge Functions
@@ -88,7 +86,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install Supabase CLI v2 for local integration tests
-        uses: supabase/setup-cli@v3
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
           version: v2.stable
       - name: Install Deno

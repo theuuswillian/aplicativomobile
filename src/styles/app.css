@@ -394,7 +394,7 @@ progress.budget-progress::-moz-progress-bar { background: var(--accent-primary);
 
 /* Controle segmentado (sub-abas de Gastos) */
 .segmented {
-  position: sticky; top: calc(var(--header-height) + env(safe-area-inset-top, 0px) + 8px); z-index: 5;
+  position: relative; top: auto; z-index: 1;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px;
   border: 1px solid var(--border-subtle); border-radius: var(--radius-control);
   background: var(--bg-surface);
@@ -1176,3 +1176,208 @@ progress.budget-progress::-moz-progress-bar { background: var(--accent-primary);
 .investment-history li > span { display: grid; min-width: 0; }
 .investment-history li small { color: var(--text-secondary); }
 .investment-history .icon-button { width: 36px; height: 36px; }
+
+/* Cartões: identidade visual premium inspirada nos padrões Spotlight/Shine do 21st.dev. */
+.finance-card-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  min-height: 34px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.finance-card-brand-mark img { display: none; }
+.finance-network-word { display: inline-block; }
+.finance-card-brand-mark.is-visa .finance-network-word {
+  color: #f4f5ff;
+  font-size: 19px;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -.075em;
+}
+.finance-card-brand-mark.is-mastercard { gap: 5px; }
+.mastercard-symbol { display: inline-flex; align-items: center; width: 29px; height: 19px; }
+.mastercard-symbol i { display: block; width: 17px; height: 17px; border-radius: 50%; background: #eb4b36; }
+.mastercard-symbol i + i { margin-left: -6px; background: #f4a340; mix-blend-mode: screen; }
+.finance-card-brand-mark.is-elo .finance-network-word { color: #f6c84b; font-size: 17px; letter-spacing: -.06em; }
+.finance-card-brand-mark.is-amex .finance-network-word { color: #8fc8ff; font-size: 14px; letter-spacing: -.02em; }
+.finance-card-brand-mark.is-hipercard .finance-network-word { color: #f26a5c; }
+.finance-card-brand-mark.is-dinersclub .finance-network-word { color: #a8d7ee; font-size: 12px; letter-spacing: .04em; }
+.finance-card-brand-mark.is-discover .finance-network-word { color: #f4b36a; }
+.finance-card-brand-mark.is-jcb .finance-network-word { color: #b8d4ff; }
+.finance-card-brand-mark.is-unionpay .finance-network-word { color: #e7c5c5; font-size: 12px; }
+.finance-card-brand-mark.is-generic .finance-network-word { color: var(--text-secondary); font-size: 10px; letter-spacing: .08em; }
+.finance-issuer-fallback { display:grid; width:42px; height:42px; place-items:center; border-radius:10px; background:var(--bg-ghost-hover); color:var(--text-primary); font-size:13px; font-weight:700; }
+.finance-card-invoice { display:grid; gap:10px; margin-top:14px; padding:12px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-ghost-hover); }
+.finance-card-invoice-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--text-secondary); font-size:12px; }
+.finance-card-invoice-summary strong { color:var(--text-primary); font-size:15px; white-space:nowrap; }
+.finance-card-invoice-summary strong small { color:var(--text-secondary); font-size:10px; font-weight:500; }
+.finance-pay-invoice-button { width:100%; }
+.finance-inline-invoice-form { margin-top:4px; padding-top:12px; border-top:1px solid var(--border-subtle); }
+
+/* Composição premium e responsiva: glow sutil, superfície em camadas e feedback de interação. */
+.finance-credit-card {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--border-subtle) 72%, #8c8ca8 28%);
+  background:
+    radial-gradient(120% 100% at 100% 0%, rgb(115 105 190 / .12), transparent 48%),
+    linear-gradient(145deg, color-mix(in srgb, var(--bg-app) 90%, #242338 10%), var(--bg-app) 62%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 10px 30px rgb(0 0 0 / .10);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+.finance-credit-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(190 178 255 / .42), transparent);
+  opacity: .8;
+}
+.finance-credit-card:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 42%, var(--border-subtle));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 16px 36px rgb(0 0 0 / .16), 0 0 24px rgb(130 112 220 / .07);
+  transform: translateY(-2px);
+}
+.finance-card-icon {
+  border: 1px solid rgb(255 255 255 / .09);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 5px 14px rgb(0 0 0 / .16);
+}
+.finance-card-icon img { object-fit: contain; padding: 3px; }
+.finance-card-invoice {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  align-self: stretch;
+  gap: 13px;
+  margin-top: 14px;
+  padding: 14px;
+  border-color: color-mix(in srgb, var(--border-subtle) 76%, #85839e 24%);
+  border-radius: 18px;
+  background:
+    radial-gradient(110% 120% at 100% 0%, rgb(120 110 190 / .10), transparent 56%),
+    color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+}
+.finance-card-invoice-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.finance-card-invoice-summary > span { min-width: 0; line-height: 1.45; }
+.finance-card-invoice-summary > strong {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  text-align: right;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.finance-card-invoice-summary > strong small { white-space: nowrap; }
+.finance-pay-invoice-button {
+  min-height: 48px;
+  color: #fff;
+  font-weight: 650;
+  letter-spacing: .01em;
+  border: 1px solid rgb(255 255 255 / .10);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 5px 14px rgb(0 0 0 / .12);
+  transition: filter 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+.finance-pay-invoice-button:not(:disabled):hover {
+  filter: brightness(1.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 8px 20px rgb(0 0 0 / .18);
+  transform: translateY(-1px);
+}
+.finance-pay-invoice-button:disabled { opacity: .48; cursor: not-allowed; }
+.finance-inline-invoice-form { min-width: 0; }
+.finance-inline-invoice-form > label { min-width: 0; }
+.finance-dm-wordmark {
+
+  position: relative;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / .14);
+  border-radius: 13px;
+  background: linear-gradient(145deg, #07528b, #06345f);
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -2.5px;
+  line-height: 1;
+  text-transform: lowercase;
+  box-shadow: 0 4px 12px rgb(0 0 0 / .18);
+}
+.finance-dm-wordmark::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 8px;
+  bottom: 6px;
+  height: 7px;
+  border-bottom: 3px solid #fff;
+  border-radius: 0 0 50% 50%;
+  transform: rotate(-4deg);
+}
+@media (max-width: 420px) {
+  .finance-card-invoice-summary { grid-template-columns: minmax(0, 1fr); }
+  .finance-card-invoice-summary > strong { justify-content: flex-start; text-align: left; }
+}
+
+
+/* Contas bancárias: mesmo nível de acabamento dos cartões, com marca institucional legível. */
+.finance-account-card {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+  padding: clamp(16px, 3vw, 22px);
+  border-color: color-mix(in srgb, var(--border-subtle) 70%, #8c8ca8 30%);
+  background:
+    radial-gradient(100% 120% at 100% 0%, rgb(105 132 210 / .13), transparent 58%),
+    linear-gradient(145deg, color-mix(in srgb, var(--bg-app) 88%, #25283b 12%), var(--bg-app) 70%);
+}
+.finance-account-card .finance-card-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.finance-account-bank-icon {
+  display:grid; width:54px; height:54px; flex:0 0 54px; place-items:center; overflow:hidden;
+  border:1px solid rgb(255 255 255 / .10); border-radius:16px;
+  background:linear-gradient(145deg, color-mix(in srgb, var(--bg-elevated) 80%, #fff 4%), var(--bg-elevated));
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .08), 0 8px 18px rgb(0 0 0 / .14);
+}
+.finance-account-bank-icon svg { color:var(--accent-primary); }
+.finance-bank-logo { display:block; width:100%; height:100%; padding:8px; box-sizing:border-box; object-fit:contain; }
+.finance-account-type-pill {
+  display:inline-flex; align-items:center; min-height:27px; padding:4px 10px; border:1px solid var(--border-subtle);
+  border-radius:999px; background:color-mix(in srgb, var(--bg-elevated) 76%, transparent);
+  color:var(--text-secondary); font-size:11px; font-weight:650; letter-spacing:.015em;
+}
+.finance-account-type-pill.is-primary { border-color:color-mix(in srgb, var(--accent-primary) 38%, var(--border-subtle)); background:var(--accent-primary-soft); color:var(--accent-primary); }
+.finance-account-identity { display:grid; gap:4px; min-width:0; }
+.finance-account-identity strong { overflow:hidden; color:var(--text-primary); font-size:17px; font-weight:700; letter-spacing:-.02em; text-overflow:ellipsis; white-space:nowrap; }
+.finance-account-identity small { overflow:hidden; color:var(--text-secondary); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.finance-account-balance { display:grid; gap:5px; padding-top:12px; border-top:1px solid var(--border-subtle); }
+.finance-account-balance > span { color:var(--text-secondary); font-size:12px; font-weight:550; }
+.finance-account-balance > b { color:var(--text-primary); font-size:clamp(22px, 5vw, 28px); font-weight:750; letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+.finance-account-card .finance-card-actions { margin-top:0; }
+.finance-dm-app-icon { display:block; width:100%; height:100%; padding:8px; box-sizing:border-box; object-fit:contain; }
+@media (max-width: 420px) {
+  .finance-account-card { padding:15px; }
+  .finance-account-bank-icon { width:48px; height:48px; flex-basis:48px; }
+}

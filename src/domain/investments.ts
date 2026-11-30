@@ -1,4 +1,6 @@
+import { isIsoDate } from "../lib/date";
 import { parseDecimalInput } from "../lib/investment-input";
+
 export type InvestmentOperation =
   | { type: "opening"; date: string; quantity: number; costCents: number }
   | { type: "buy"; date: string; quantity: number; unitPriceCents: number; feesCents?: number }
@@ -20,7 +22,7 @@ export function calculateInvestmentSummary(operations: readonly InvestmentOperat
   let quantity = 0, costBasisCents = 0, realizedProfitCents = 0, dividendsReceivedCents = 0;
   let error: string | null = null;
   for (const operation of ordered) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(operation.date)) throw new TypeError("Data de operação inválida.");
+    if (!isIsoDate(operation.date)) throw new TypeError("Data de operação inválida.");
     if (operation.type === "opening") {
       if (!Number.isFinite(operation.quantity) || operation.quantity < 0 || !Number.isSafeInteger(operation.costCents) || operation.costCents < 0) throw new TypeError("Posição inicial inválida.");
       quantity = roundQuantity(quantity + operation.quantity);

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { authenticateRequest } from "../_shared/auth.ts";
+import { hasRecentAuthentication } from "../_shared/recent-auth.ts";
 import {
   handleOptions, internalError, isAllowedOrigin, isJsonRequest, jsonResponse,
   methodNotAllowed, originNotAllowedResponse, readJsonObject,
@@ -22,9 +23,19 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: { code: "CONFIRMATION_REQUIRED", message: "Confirme a exclusão digitando EXCLUIR_CONTA." } }, 400, origin);
   }
 
-  const lastSignIn = auth.context.user.last_sign_in_at ? Date.parse(auth.context.user.last_sign_in_at) : NaN;
-  if (!Number.isFinite(lastSignIn) || Date.now() - lastSignIn > 15 * 60_000 || lastSignIn > Date.now() + 2 * 60_000) {
-    return jsonResponse({ error: { code: "RECENT_AUTH_REQUIRED", message: "Entre novamente na conta antes de excluí-la." } }, 403, origin);
+  const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  let authTime: unknown = null;
+  try {
+    const payload = bearer?.split(".")[1];
+    if (payload) {
+      const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+      const decoded = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+      const claims = JSON.parse(decoded) as { auth_time?: unknown };
+      authTime = claims.auth_time;
+    }
+  } catch { authTime = null; }
+  if (!hasRecentAuthentication(authTime)) {
+    return jsonResponse({ error: { code: "RECENT_AUTH_REQUIRED", message: "Confirme sua senha novamente antes de excluir a conta." } }, 403, origin);
   }
 
   const url = Deno.env.get("SUPABASE_URL");
@@ -60,6 +71,11 @@ Deno.serve(async (request: Request) => {
         if ((data?.length ?? 0) < PAGE_SIZE) break;
       }
     }
+
+    // Só limpa os registros financeiros depois de confirmar que todos os
+    // comprovantes podem ser enumerados dentro do limite de segurança.
+    const { error: cleanupError } = await admin.rpc("delete_user_financial_data", { p_user_id: userId });
+    if (cleanupError) return internalError(origin);
 
     for (let offset = 0; offset < paths.length; offset += 100) {
       const { error } = await bucket.remove(paths.slice(offset, offset + 100));

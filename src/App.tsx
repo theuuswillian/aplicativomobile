@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Banknote, BarChart3, ChevronRight, CreditCard, Landmark, LogOut, Palette, Pencil, Plug, Plus, ReceiptText, Target, TrendingUp, Wallet, X } from "lucide-react";
+import { Banknote, BarChart3, ChevronRight, Landmark, LogOut, Palette, Pencil, Plug, Plus, ReceiptText, Target, TrendingUp, Wallet, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
 import { decimalToBrlInput, decimalToCents, formatBRL, formatBrlInput, parseBrlAmount, toCents } from "./lib/money";
@@ -17,6 +17,7 @@ import { CategoryCombobox, type ComboCategory } from "./components/categories/Ca
 import { TransactionGlyph } from "./components/transactions/TransactionGlyph";
 import { detectMerchant } from "./data/merchant-catalog";
 import { clearFinancialRecordsForUser } from "./lib/secure-storage";
+import { readFinancialSnapshot, saveFinancialSnapshot, type FinancialSnapshotData } from "./lib/financial-cache";
 import { generateOccurrences } from "./domain/recurrence";
 import { calculateInvestmentSummary, normalizeManualReferencePrice, type InvestmentOperation } from "./domain/investments";
 import { parseCsvStatement, parseOfxStatement, planImportBatch } from "./domain/imports";
@@ -111,6 +112,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [whatsappLinkCode, setWhatsappLinkCode] = useState("");
   const [whatsappSummaryEnabled, setWhatsappSummaryEnabled] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState("");
   const [incomeAssetId, setIncomeAssetId] = useState("");
   const [incomeEventType, setIncomeEventType] = useState<IncomeEventRow["event_type"]>("dividend");
   const [incomeAmount, setIncomeAmount] = useState("");
@@ -185,6 +187,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [txDate, setTxDate] = useState(todayInBrazil);
   const [txAccountId, setTxAccountId] = useState("");
   const [invoicePaymentCardId, setInvoicePaymentCardId] = useState("");
+  const [invoicePaymentOpenCardId, setInvoicePaymentOpenCardId] = useState<string | null>(null);
+  const [cardBrand, setCardBrand] = useState("Visa");
   const [invoicePaymentAccountId, setInvoicePaymentAccountId] = useState("");
   const [invoiceClosingDate, setInvoiceClosingDate] = useState(todayInBrazil);
   const [invoicePaymentAmount, setInvoicePaymentAmount] = useState("");
@@ -227,8 +231,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     }).catch(() => { if (active) setAuthReady(true); });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       const nextUserId = nextSession?.user.id ?? null;
-      const userChanged = activeUserIdRef.current !== nextUserId;
+      const previousUserId = activeUserIdRef.current;
+      const userChanged = previousUserId !== nextUserId;
       activeUserIdRef.current = nextUserId;
+      if (userChanged && previousUserId && previousUserId !== nextUserId) {
+        void clearFinancialRecordsForUser(previousUserId).catch(() => undefined);
+      }
       setSession(nextSession);
       setNotice("");
       if (event === "PASSWORD_RECOVERY") { setRecoveryMode(true); setActiveTab("conta"); }
@@ -332,13 +340,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         if (!investmentAssetRows.error) setInvestmentAssets((investmentAssetRows.data ?? []) as InvestmentAssetRow[]);
         if (!investmentOperationRows.error) setInvestmentOperations((investmentOperationRows.data ?? []) as InvestmentOperationRow[]);
         setIncomeSettlementReady(!incomeEventSettlementRows.error);
-        if (!incomeEventRows.error) {
-          const settlementById = new Map((incomeEventSettlementRows.data ?? []).map((row) => [row.id, row]));
-          setIncomeEvents(((incomeEventRows.data ?? []) as Omit<IncomeEventRow, "account_id" | "transaction_id" | "settlement_state">[]).map((row) => ({
-            ...row,
-            ...(settlementById.get(row.id) ?? { account_id: null, transaction_id: null, settlement_state: "unsettled" as const }),
-          })));
-        }
+        const settlementById = new Map((incomeEventSettlementRows.data ?? []).map((row) => [row.id, row]));
+        const incomeEventsWithSettlement = ((incomeEventRows.data ?? []) as Omit<IncomeEventRow, "account_id" | "transaction_id" | "settlement_state">[]).map((row) => ({
+          ...row,
+          ...(settlementById.get(row.id) ?? { account_id: null, transaction_id: null, settlement_state: "unsettled" as const }),
+        }));
+        if (!incomeEventRows.error) setIncomeEvents(incomeEventsWithSettlement);
         if (!pushRows.error) setPushSubscriptions((pushRows.data?.data ?? []) as PushSubscriptionRow[]);
         if (!whatsappRows.error) {
           setWhatsappLink(whatsappRows.data?.data?.linked ? { phone: whatsappRows.data.data.phone, weekly_summary_enabled: whatsappRows.data.data.weekly_summary_enabled } : null);
@@ -352,9 +359,61 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         if (firstLiquidAccount?.id) setTxAccountId((current) => current || firstLiquidAccount.id);
         if (firstLiquidAccount?.id) setReceiptAccountId((current) => current || firstLiquidAccount.id);
         if (firstLiquidAccount?.id) setImportDestinationId((current) => current || firstLiquidAccount.id);
+        const cacheQueries = [accountRows, transactionRows, cardRows, invoicePaymentRows, cardInvoiceInstallmentRows, categoryRows, recurrenceRows, budgetRows, budgetSpendRows, goalRows, goalContributionRows, investmentAssetRows, investmentOperationRows, incomeEventRows, incomeEventSettlementRows];
+        if (cacheQueries.every((result) => !result.error)) {
+          const snapshot: FinancialSnapshotData = {
+            budgetPeriod: currentBudgetYear + "-" + String(currentBudgetMonth).padStart(2, "0"),
+            accounts: (accountRows.data ?? []) as AccountRow[], transactions: (transactionRows.data ?? []) as TransactionRow[],
+            cards: (cardRows.data ?? []) as CardRow[], invoicePayments: (invoicePaymentRows.data ?? []) as CardInvoicePaymentRow[],
+            cardInstallments: (cardInvoiceInstallmentRows.data ?? []) as CardInvoiceInstallmentRow[], categories: (categoryRows.data ?? []) as CategoryRow[],
+            recurrences: (recurrenceRows.data ?? []) as RecurrenceRow[], budgets: (budgetRows.data ?? []) as BudgetRow[],
+            budgetSpend: (budgetSpendRows.data ?? []) as BudgetSpendRow[], goals: (goalRows.data ?? []) as GoalRow[],
+            goalContributions: (goalContributionRows.data ?? []) as GoalContributionRow[], investmentAssets: (investmentAssetRows.data ?? []) as InvestmentAssetRow[],
+            investmentOperations: (investmentOperationRows.data ?? []) as InvestmentOperationRow[], incomeEvents: incomeEventsWithSettlement,
+          };
+          void saveFinancialSnapshot(session.user.id, snapshot).catch(() => undefined);
+        }
+        let restoredFromCache = false;
+        if (cacheQueries.some((result) => result.error) && typeof navigator !== "undefined" && !navigator.onLine) {
+          try {
+            const period = currentBudgetYear + "-" + String(currentBudgetMonth).padStart(2, "0");
+            const cached = await readFinancialSnapshot(session.user.id, period);
+            if (cached && active) {
+              setAccounts(cached.accounts); setTransactions(cached.transactions); setCards(cached.cards);
+              setInvoicePayments(cached.invoicePayments); setCardInstallments(cached.cardInstallments); setCategories(cached.categories);
+              setRecurrences(cached.recurrences); setBudgets(cached.budgets); setBudgetSpend(cached.budgetSpend);
+              setGoals(cached.goals); setGoalContributions(cached.goalContributions); setInvestmentAssets(cached.investmentAssets);
+              setInvestmentOperations(cached.investmentOperations); setIncomeEvents(cached.incomeEvents); setIncomeSettlementReady(true);
+              setLedgerAccountBalances(null);
+              setNotice("Sem conexão. Exibindo o último retrato financeiro sincronizado, armazenado localmente com criptografia. Atualize quando voltar à internet.");
+              restoredFromCache = true;
+            }
+          } catch { /* Cache ausente, expirado ou corrompido: não usa dados sem criptografia. */ }
+        }
+        // Com o retrato local restaurado, o aviso de "sem conexão" substitui o de dados essenciais.
+        if (restoredFromCache) setCoreLoadError(null);
         setDataLoaded(true);
       } catch {
-        if (active) { setCoreLoadError("Não conseguimos carregar seus dados agora. Verifique a conexão."); setDataLoaded(true); }
+        if (active) {
+          let restored = false;
+          if (typeof navigator !== "undefined" && !navigator.onLine) {
+            try {
+              const period = currentBudgetYear + "-" + String(currentBudgetMonth).padStart(2, "0");
+              const cached = await readFinancialSnapshot(session.user.id, period);
+              if (cached && active) {
+                setAccounts(cached.accounts); setTransactions(cached.transactions); setCards(cached.cards);
+                setInvoicePayments(cached.invoicePayments); setCardInstallments(cached.cardInstallments); setCategories(cached.categories);
+                setRecurrences(cached.recurrences); setBudgets(cached.budgets); setBudgetSpend(cached.budgetSpend);
+                setGoals(cached.goals); setGoalContributions(cached.goalContributions); setInvestmentAssets(cached.investmentAssets);
+                setInvestmentOperations(cached.investmentOperations); setIncomeEvents(cached.incomeEvents); setIncomeSettlementReady(true);
+                setLedgerAccountBalances(null); setDataLoaded(true);
+                setNotice("Sem conexão. Exibindo o último retrato financeiro sincronizado, armazenado localmente com criptografia. Atualize quando voltar à internet.");
+                restored = true;
+              }
+            } catch { /* Cache ausente, expirado ou corrompido: não usa dados sem criptografia. */ }
+          }
+          if (!restored) { setCoreLoadError("Não conseguimos carregar seus dados agora. Verifique a conexão."); setDataLoaded(true); }
+        }
       }
     };
     void load();
@@ -542,10 +601,19 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   }
 
   async function deletePersonalAccount() {
-    if (!supabase || !session || deleteConfirmText !== "EXCLUIR_CONTA") return;
+    if (!supabase || !session || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword) return;
     const userId = session.user.id;
     setBusy(true); setNotice("");
     try {
+      const emailAddress = session.user.email?.trim();
+      if (!emailAddress) throw new Error("Não foi possível confirmar o e-mail desta conta.");
+      const { data: reauthData, error: reauthError } = await supabase.auth.signInWithPassword({
+        email: emailAddress,
+        password: deleteAccountPassword,
+      });
+      if (reauthError || reauthData.user?.id !== userId || !reauthData.session) {
+        throw new Error("Senha incorreta. Confirme sua senha atual para excluir a conta.");
+      }
       const { error } = await supabase.functions.invoke("excluir-conta", {
         body: { confirmation: "EXCLUIR_CONTA" },
       });
@@ -555,6 +623,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       catch { localDataCleared = false; }
       await supabase.auth.signOut({ scope: "local" });
       setDeleteConfirmText("");
+      setDeleteAccountPassword("");
       setNotice(localDataCleared
         ? "Conta excluída permanentemente."
         : "Conta excluída no servidor, mas não foi possível limpar o cache financeiro deste dispositivo.");
@@ -565,9 +634,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   async function handleSignOut() {
     if (!supabase) return;
     setBusy(true);
+    const userId = session?.user.id;
     const { error } = await supabase.auth.signOut();
+    let cacheCleared = true;
+    if (userId) { try { await clearFinancialRecordsForUser(userId); } catch { cacheCleared = false; } }
     setBusy(false);
-    setNotice(error ? errorMessage(error) : "Sessão encerrada.");
+    setNotice(error ? errorMessage(error) : cacheCleared ? "Sessão encerrada." : "Sessão encerrada, mas não foi possível limpar o cache financeiro deste dispositivo.");
   }
 
   async function toggleTheme() {
@@ -650,7 +722,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   }
 
   function beginCardEdit(card:CardRow){
-    setEditingCardId(card.id);setCardName(card.name);setCardInstitution(card.institution_name);setCardLastFour(card.last_four);setCardLimit(decimalToBrlInput(card.credit_limit));setCardClosingDay(String(card.closing_day));setCardDueDay(String(card.due_day));
+    setEditingCardId(card.id);setCardName(card.name);setCardInstitution(card.institution_name);setCardLastFour(card.last_four);setCardBrand(card.brand ?? "");setCardLimit(decimalToBrlInput(card.credit_limit));setCardClosingDay(String(card.closing_day));setCardDueDay(String(card.due_day));
     if(cardDrawerRef.current)cardDrawerRef.current.open=true;
     setGastosView("contas");
     document.getElementById("gastos-cartoes")?.scrollIntoView({behavior:"smooth",block:"start"});
@@ -670,13 +742,13 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     setBusy(true); setNotice("");
     try {
       if(editingCardId){
-        const {data,error}=await supabase.from("cards").update({name:cardName.trim(),institution_name:cardInstitution.trim(),last_four:cardLastFour,credit_limit:limit,closing_day:closing,due_day:due}).eq("id",editingCardId).eq("user_id",session.user.id).select("id,name,institution_name,last_four,brand,credit_limit,closing_day,due_day,is_archived").single();
+        const {data,error}=await supabase.from("cards").update({name:cardName.trim(),institution_name:cardInstitution.trim(),last_four:cardLastFour,brand:cardBrand || null,credit_limit:limit,closing_day:closing,due_day:due}).eq("id",editingCardId).eq("user_id",session.user.id).select("id,name,institution_name,last_four,brand,credit_limit,closing_day,due_day,is_archived").single();
         if(error)throw error;setCards(current=>current.map(item=>item.id===editingCardId?data as CardRow:item));setNotice("Cartão atualizado.");
       }else{
-        const {data,error}=await supabase.from("cards").insert({user_id:session.user.id,name:cardName.trim(),institution_name:cardInstitution.trim(),last_four:cardLastFour,credit_limit:limit,closing_day:closing,due_day:due}).select("id,name,institution_name,last_four,brand,credit_limit,closing_day,due_day,is_archived").single();
+        const {data,error}=await supabase.from("cards").insert({user_id:session.user.id,name:cardName.trim(),institution_name:cardInstitution.trim(),last_four:cardLastFour,brand:cardBrand || null,credit_limit:limit,closing_day:closing,due_day:due}).select("id,name,institution_name,last_four,brand,credit_limit,closing_day,due_day,is_archived").single();
         if(error)throw error;setCards(current=>[...current,data as CardRow]);setNotice("Cartão cadastrado.");
       }
-      setEditingCardId(null);setCardName(""); setCardInstitution(""); setCardLastFour(""); setCardLimit("0,00");if(cardDrawerRef.current)cardDrawerRef.current.open=false;
+      setEditingCardId(null);setCardName(""); setCardInstitution(""); setCardLastFour(""); setCardBrand("Visa"); setCardLimit("0,00");if(cardDrawerRef.current)cardDrawerRef.current.open=false;
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1204,7 +1276,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const fees = normalizeBrlAmount(investmentFees, true);
     const asset = investmentAssets.find((item) => item.id === investmentAssetId);
     if (!asset || quantityAtoms <= 0n || quantityAtoms > 1000000000n * 100_000_000n ||
-        !unitPrice || !fees || !investmentDate) {
+        !unitPrice || !fees || !isIsoDate(investmentDate)) {
       setNotice("Confira ativo, quantidade, preço, taxas e data da operação.");
       return;
     }
@@ -1394,6 +1466,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setInvoicePayments((current) => [data as CardInvoicePaymentRow, ...current]);
       setInvoicePaymentAmount("");
+      setInvoicePaymentOpenCardId(null);
       setNotice("Pagamento da fatura registrado. O saldo da conta e o limite disponível foram atualizados.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
@@ -1865,7 +1938,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <label>Para excluir, digite EXCLUIR_CONTA
                   <input value={deleteConfirmText} onChange={(event) => setDeleteConfirmText(event.target.value)} autoComplete="off" spellCheck={false} placeholder="EXCLUIR_CONTA" />
                 </label>
-                <button className="quiet-button danger-button" type="button" onClick={() => void deletePersonalAccount()} disabled={busy || deleteConfirmText !== "EXCLUIR_CONTA"}>Excluir minha conta permanentemente</button>
+                <label>Confirme sua senha atual
+                  <input type="password" value={deleteAccountPassword} onChange={(event) => setDeleteAccountPassword(event.target.value)} autoComplete="current-password" placeholder="Senha da conta" />
+                </label>
+                <button className="quiet-button danger-button" type="button" onClick={() => void deletePersonalAccount()} disabled={busy || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword}>Excluir minha conta permanentemente</button>
               </div>
               <p className="helper-text">A exportação inclui metadados dos comprovantes; os arquivos podem ser abertos individualmente no histórico. A exclusão exige autenticação recente (últimos 15 minutos), remove comprovantes do Storage e apaga os dados vinculados à conta. Essa ação não pode ser desfeita.</p>
               </details>
@@ -2040,10 +2116,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   <label>Saldo inicial (R$)<input inputMode="decimal" value={openingBalance} onChange={(event)=>setOpeningBalance(formatBrlInput(event.target.value))} placeholder="0,00" required/></label>
   <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingAccountId?"Salvar alterações":"Adicionar conta"}</button>{editingAccountId&&<button className="quiet-button" type="button" onClick={()=>{setEditingAccountId(null);setAccountName("");setAccountInstitutionKey("");setOpeningBalance("0,00");if(accountDrawerRef.current)accountDrawerRef.current.open=false;}}>Cancelar</button>}</div>
  </form></details>
- {accounts.length===0?<EmptyState compact>Cadastre sua primeira conta para começar.</EmptyState>:<div className="finance-card-grid">{accounts.map((account)=>{const bank=findBank(account.institution_logo_key)??findBankByCode(account.institution_code);return <article className="finance-account-card" key={account.id}>
-  <div className="finance-card-top"><span className="finance-card-icon" aria-hidden="true">{bank?.logoPath ? <img className="brand-tile" src={bank.logoPath} alt="" /> : account.account_type === "cash" ? <Banknote size={20} strokeWidth={1.75} /> : account.account_type === "investment" ? <TrendingUp size={20} strokeWidth={1.75} /> : account.account_type === "savings" ? <Wallet size={20} strokeWidth={1.75} /> : <Landmark size={20} strokeWidth={1.75} />}</span><span className={account.is_primary?"finance-primary-tag":"finance-muted-tag"}>{account.is_primary?"Principal":account.account_type==="savings"?"Poupança":account.account_type==="cash"?"Dinheiro":account.account_type==="investment"?"Investimentos":"Conta"}</span></div>
-  <strong>{account.name}</strong><small className="finance-card-institution">{bank?.name||account.institution_name||"Instituição não informada"}</small><span className="finance-card-label">Saldo atual</span>
-  <b className="finance-card-balance">{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(accountBalances[account.id]??Number(account.opening_balance))}</b>
+ {accounts.length===0?<EmptyState compact>Cadastre sua primeira conta para começar.</EmptyState>:<div className="finance-card-grid">{accounts.map((account)=>{const bank=findBank(account.institution_logo_key)??findBankByCode(account.institution_code);return <article className="finance-account-card finance-credit-card" key={account.id}>
+  <div className="finance-card-top"><span className="finance-card-icon finance-account-bank-icon" aria-hidden="true">{bank?.logoPath ? <img className="finance-bank-logo" src={bank.logoPath} alt="" /> : account.account_type === "cash" ? <Banknote size={22} strokeWidth={1.8} /> : account.account_type === "investment" ? <TrendingUp size={22} strokeWidth={1.8} /> : account.account_type === "savings" ? <Wallet size={22} strokeWidth={1.8} /> : <Landmark size={22} strokeWidth={1.8} />}</span><span className={account.is_primary?"finance-account-type-pill is-primary":"finance-account-type-pill"}>{account.is_primary?"Principal":account.account_type==="savings"?"Poupança":account.account_type==="cash"?"Dinheiro":account.account_type==="investment"?"Investimentos":account.account_type==="checking"?"Conta corrente":"Outra conta"}</span></div>
+  <div className="finance-account-identity"><strong>{account.name}</strong><small>{bank?.name||account.institution_name||"Instituição não informada"}</small></div>
+  <div className="finance-account-balance"><span>Saldo atual</span><b>{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(accountBalances[account.id]??Number(account.opening_balance))}</b></div>
   <div className="finance-card-actions"><button className="quiet-button" type="button" disabled={busy} onClick={()=>beginAccountEdit(account)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={()=>void archiveAccount(account)}>Excluir</button></div>
  </article>;})}</div>}
 </section>
@@ -2051,27 +2127,18 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 <section className="subpanel finance-management" hidden={gastosView !== "contas"} id="gastos-cartoes" aria-labelledby="cards-title">
  <div className="transaction-heading finance-section-heading"><div><strong id="cards-title">Meus cartões</strong><span className="management-caption">{plural(cards.length, "cartão ativo", "cartões ativos")}</span></div><strong className="management-total">{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cards.reduce((sum,item)=>sum+Number(item.credit_limit),0))} em limites</strong></div>
  <details ref={cardDrawerRef} className="management-drawer"><summary>{editingCardId?<><Pencil size={18} strokeWidth={1.75} aria-hidden="true" /> Editar cartão</>:<><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar cartão</>}</summary><form className="finance-form" onSubmit={(event)=>void createCard(event)}>
-  <label>Nome do cartão<input value={cardName} onChange={(event)=>setCardName(event.target.value)} maxLength={100} placeholder="Ex.: Cartão principal" required/></label><label>Instituição<input value={cardInstitution} onChange={(event)=>setCardInstitution(event.target.value)} maxLength={120} placeholder="Banco ou instituição" required/></label>
+  <label>Nome do cartão<input value={cardName} onChange={(event)=>setCardName(event.target.value)} maxLength={100} placeholder="Ex.: Cartão principal" required/></label><label>Instituição<input list="card-institution-options" value={cardInstitution} onChange={(event)=>setCardInstitution(event.target.value)} maxLength={120} placeholder="Banco ou instituição (ex.: Itaú, DM)" required/><datalist id="card-institution-options">{BANK_CATALOG.map((bank)=><option key={bank.slug} value={bank.name}/>)}<option value="DM"/></datalist></label><label>Bandeira<select value={cardBrand} onChange={(event)=>setCardBrand(event.target.value)} required><option value="">Selecione a bandeira</option><option>Visa</option><option>Mastercard</option><option>Elo</option><option>American Express</option><option>Hipercard</option><option>Diners Club</option><option>Discover</option><option>JCB</option><option>UnionPay</option><option value="Sem bandeira">Sem bandeira</option></select></label>
   <label>Últimos 4 dígitos<input inputMode="numeric" autoComplete="off" value={cardLastFour} onChange={(event)=>setCardLastFour(event.target.value.replace(/\D/g,"").slice(0,4))} pattern="[0-9]{4}" maxLength={4} required/></label>
   <label>Limite (R$)<input inputMode="decimal" value={cardLimit} onChange={(event)=>setCardLimit(formatBrlInput(event.target.value))} required/></label><label>Fechamento<input type="number" min="1" max="31" value={cardClosingDay} onChange={(event)=>setCardClosingDay(event.target.value)} required/></label><label>Vencimento<input type="number" min="1" max="31" value={cardDueDay} onChange={(event)=>setCardDueDay(event.target.value)} required/></label>
-  <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</button>{editingCardId&&<button className="quiet-button" type="button" onClick={()=>{setEditingCardId(null);setCardName("");setCardInstitution("");setCardLastFour("");setCardLimit("0,00");setCardClosingDay("10");setCardDueDay("17");if(cardDrawerRef.current)cardDrawerRef.current.open=false;}}>Cancelar</button>}</div>
+  <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</button>{editingCardId&&<button className="quiet-button" type="button" onClick={()=>{setEditingCardId(null);setCardName("");setCardInstitution("");setCardLastFour("");setCardBrand("Visa");setCardLimit("0,00");setCardClosingDay("10");setCardDueDay("17");if(cardDrawerRef.current)cardDrawerRef.current.open=false;}}>Cancelar</button>}</div>
  </form></details>
- {cards.length===0?<EmptyState compact>Nenhum cartão cadastrado.</EmptyState>:<div className="finance-card-grid">{cards.map((card)=>{const used=cardCommittedAmounts[card.id]??0,total=Number(card.credit_limit),available=Math.max(0,total-used);return <article className="finance-credit-card" key={card.id}>
-  <div className="finance-card-top"><span className="finance-card-icon" aria-hidden="true">{(()=>{const issuer=findBankByName(card.institution_name)??findBankByName(card.name);return issuer?<img className="brand-tile" src={issuer.logoPath} alt="" />:<CreditCard size={20} strokeWidth={1.75} />;})()}</span><span className="finance-muted-tag">{card.brand||"Crédito"}</span></div><strong>{card.name}</strong><small className="finance-card-institution">{card.institution_name} · final {card.last_four}</small>
+ {cards.length===0?<EmptyState compact>Nenhum cartão cadastrado.</EmptyState>:<div className="finance-card-grid">{cards.map((card)=>{const used=cardCommittedAmounts[card.id]??0,total=Number(card.credit_limit),available=Math.max(0,total-used);const issuer=findBankByName(card.institution_name)??findBankByName(card.name);const isDmIssuer=/\bdm\b|dmcard/i.test(card.institution_name)||/\bdm\b|dmcard/i.test(card.name);const brandSlug=({"Visa":"visa","Mastercard":"mastercard","Elo":"elo","American Express":"amex","Hipercard":"hipercard","Diners Club":"dinersclub","Discover":"discover","JCB":"jcb","UnionPay":"unionpay"} as Record<string,string>)[card.brand??""];const invoicePaymentsForCard=invoicePayments.filter((item)=>item.card_id===card.id&&item.invoice_closing_date===invoiceClosingDate).map((item)=>({amountCents:Math.round(Number(item.amount)*100),date:item.payment_date,accountId:item.account_id}));const cardInvoice=calculateInvoice(card.id,card.closing_day,card.due_day,cardInvoiceEntries,invoiceClosingDate,invoicePaymentsForCard,todayInBrazil());return <article className="finance-credit-card" key={card.id}>
+  <div className="finance-card-top"><span className="finance-card-icon" aria-label={`Emissor: ${card.institution_name}`}>{isDmIssuer?<img className="finance-dm-app-icon" src="https://www.vocedm.com.br/portal/wp-content/uploads/2025/06/logo_main_white_small-1.svg" alt="DM" />:issuer?<img className="brand-tile" src={issuer.logoPath} alt={`Logo ${issuer.name}`} />:<span className="finance-issuer-fallback">{card.institution_name.slice(0,2).toUpperCase()}</span>}</span><span className={`finance-card-brand-mark is-${brandSlug??"generic"}`} aria-label={`Bandeira ${card.brand||"Crédito"}`}>{card.brand==="Mastercard"&&<span className="finance-network-symbol mastercard-symbol" aria-hidden="true"><i/><i/></span>}<span className="finance-network-word">{card.brand==="American Express"?"AMEX":card.brand==="Diners Club"?"DINERS":card.brand==="Sem bandeira"?"PRIVATE LABEL":card.brand||"CRÉDITO"}</span></span></div><strong>{card.name}</strong><small className="finance-card-institution">{card.institution_name} · final {card.last_four}</small>
   <span className="finance-card-label">Limite disponível</span><b className="finance-card-balance">{new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(available)}</b>
   <ProgressBar className="finance-limit-track" value={total>0?Math.min(100,used/total*100):0} label={`Limite usado do cartão ${card.name}`} tone={total>0&&used/total>=0.9?"negative":total>0&&used/total>=0.7?"warning":"accent"} /><div className="finance-card-meta"><span>Usado {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(used)}</span><span>Total {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(total)}</span></div><small className="finance-card-institution">Fecha dia {card.closing_day} · Vence dia {card.due_day}</small>
-  <div className="finance-card-actions"><button className="quiet-button" type="button" disabled={busy} onClick={()=>beginCardEdit(card)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={()=>void archiveCard(card)}>Excluir</button></div>
+  <div className="finance-card-invoice"><div className="finance-card-invoice-summary"><span>Fatura · fechamento {formatDateBR(invoiceClosingDate)}</span><strong>{formatBRL(cardInvoice.remainingCents/100)} <small>em aberto</small></strong></div><button className="primary-button finance-pay-invoice-button" type="button" disabled={busy||cardInvoice.remainingCents<=0||!accounts.some((account)=>account.account_type!=="investment")} onClick={()=>{setInvoicePaymentCardId(card.id);setInvoicePaymentOpenCardId((current)=>current===card.id?null:card.id);setInvoicePaymentAmount(formatBrlInput(String(cardInvoice.remainingCents/100)));}}>Pagar fatura</button>{invoicePaymentOpenCardId===card.id&&<form className="finance-form finance-inline-invoice-form" onSubmit={(event)=>void registerInvoicePayment(event)}><label>Fechamento da fatura<input type="date" value={invoiceClosingDate} onChange={(event)=>setInvoiceClosingDate(event.target.value)} required/></label><label>Conta para pagamento<select value={invoicePaymentAccountId} onChange={(event)=>setInvoicePaymentAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.filter((account)=>account.account_type!=="investment").map((account)=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label><label>Valor a pagar (R$)<input inputMode="decimal" value={invoicePaymentAmount} onChange={(event)=>setInvoicePaymentAmount(formatBrlInput(event.target.value))} placeholder="0,00" required/></label><label>Data do pagamento<input type="date" max={todayInBrazil()} value={invoicePaymentDate} onChange={(event)=>setInvoicePaymentDate(event.target.value)} required/></label><button className="primary-button" type="submit" disabled={busy||!invoicePaymentAccountId}>Confirmar pagamento</button><button className="quiet-button" type="button" onClick={()=>setInvoicePaymentOpenCardId(null)}>Cancelar</button></form>}</div><div className="finance-card-actions"><button className="quiet-button" type="button" disabled={busy} onClick={()=>beginCardEdit(card)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={()=>void archiveCard(card)}>Excluir</button></div>
  </article>;})}</div>}
-                <div className="transaction-heading"><strong>Pagamento de fatura</strong><span>Pagamentos totais ou parciais</span></div>
-                <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar pagamento de fatura</summary><form className="finance-form" onSubmit={(event) => void registerInvoicePayment(event)}>
-                  <label>Cartão<select value={invoicePaymentCardId} onChange={(event) => setInvoicePaymentCardId(event.target.value)} required><option value="">Selecione</option>{cards.map((card) => <option key={card.id} value={card.id}>{card.name} · final {card.last_four}</option>)}</select></label>
-                  <label>Data de fechamento da fatura<input type="date" value={invoiceClosingDate} onChange={(event) => setInvoiceClosingDate(event.target.value)} required /></label>
-                  <label>Conta usada no pagamento<select value={invoicePaymentAccountId} onChange={(event) => setInvoicePaymentAccountId(event.target.value)} required><option value="">Selecione</option>{accounts.filter((account) => account.account_type !== "investment").map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-                  <label>Valor pago (R$)<input inputMode="decimal" value={invoicePaymentAmount} onChange={(event) => setInvoicePaymentAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                  <label>Data do pagamento<input type="date" max={todayInBrazil()} value={invoicePaymentDate} onChange={(event) => setInvoicePaymentDate(event.target.value)} required /></label>
-                  <button className="primary-button" type="submit" disabled={busy || !cards.length || !accounts.some((account) => account.account_type !== "investment")}>Registrar pagamento</button>
-                </form></details>
-                <p className="helper-text">O pagamento reduz o saldo da conta escolhida e libera o limite correspondente. Não cria uma segunda despesa nos relatórios: as compras já foram contabilizadas no cartão.</p>
+                <p className="helper-text">Cada cartão possui sua própria ação de pagamento. O valor é baixado da conta escolhida e libera o limite correspondente, sem duplicar despesas nos relatórios.</p>
                 {invoicePayments.length > 0 && <ul className="account-list invoice-payment-list">{invoicePayments.slice(0,8).map((payment) => {
                   const card = cards.find((item) => item.id === payment.card_id);
                   const account = accounts.find((item) => item.id === payment.account_id);

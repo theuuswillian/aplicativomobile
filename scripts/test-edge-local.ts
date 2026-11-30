@@ -142,7 +142,7 @@ try {
   assert(exportA.response.ok && exportA.body?.data?.user?.id === userA.id &&
     Array.isArray(exportA.body?.data?.tables?.transactions) &&
     Array.isArray(exportA.body?.data?.tables?.receipt_files),
-    "Exportação deve retornar os dados próprios sob RLS e metadados de comprovantes.");
+    `Exportação deve retornar os dados próprios sob RLS e metadados de comprovantes (status=${exportA.response.status}; body=${JSON.stringify(exportA.body)}).`);
   const exportB = await invoke("exportar-dados", tokenB, { action: "exportar" });
   assert(exportB.response.ok && exportB.body?.data?.user?.id === userB.id,
     "Exportação deve permanecer isolada por usuário.");
