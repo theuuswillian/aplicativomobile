@@ -1,7 +1,9 @@
 /**
  * Estabelecimentos reconhecidos na descrição de lançamentos e importações (CSV/OFX).
- * Logos: simple-icons (CC0) em public/merchants/ e, para marcas brasileiras de varejo/benefícios,
- * os azulejos de react-bancos (MIT) em public/banks/. Todos no mesmo estilo quadrado.
+ * Logos: simple-icons (CC0) em public/merchants/, marcas brasileiras sem vetor nessas fontes a partir de
+ * originais de domínio público do Wikimedia Commons (Vivo, Claro, TIM, Smart Fit, Mercado Livre e GOL) e,
+ * para marcas brasileiras de varejo/benefícios, os azulejos de react-bancos (MIT) em public/banks/.
+ * Todos no mesmo estilo quadrado.
  * As marcas pertencem aos respectivos titulares; uso apenas identificativo.
  * A ordem importa: entradas mais específicas (Uber Eats) vêm antes das genéricas (Uber),
  * e intermediários (PayPal) ficam por último para não esconder o estabelecimento real.
@@ -55,6 +57,13 @@ export const MERCHANT_CATALOG: MerchantEntry[] = [
   { id: "decolar", name: "Decolar", logoPath: rb("decolar"), color: "#ffffff", patterns: [/\bDECOLAR\b/], categoryHint: "Viagens" },
   { id: "latam", name: "LATAM", logoPath: rb("latampass"), color: "#ffffff", patterns: [/\bLATAM\b/, /\bTAM\s*LINHAS\b/], categoryHint: "Viagens" },
   { id: "azul", name: "Azul", logoPath: rb("azul"), color: "#ffffff", patterns: [/\bAZUL\s*(LINHAS|VIAGENS|AIRLINES)\b/, /\bVOEAZUL\b/], categoryHint: "Viagens" },
+  { id: "gol", name: "GOL", logoPath: si("gol"), color: "#ff7020", patterns: [/\bGOL\s*LINHAS\b/, /\bGOLLINHAS\b/, /\bGOL\s*(TRANSPORTES\s*AEREOS|INTELIGENTES|AIRLINES)\b/, /\bVOEGOL\b/, /^GOL\s*\*/], categoryHint: "Viagens" },
+  // Operadoras: o nome sozinho ou seguido de termos típicos da fatura; "SHOW AO VIVO" ou "AZUL CLARO" não contam.
+  { id: "vivo", name: "Vivo", logoPath: si("vivo"), color: "#660099", patterns: [/^VIVO$/, /^VIVO\s*(\*|S\.?\s?A\b|FIXO|MOVEL|CELULAR|FIBRA|INTERNET|TV|EASY|CONTROLE|POS\b|PRE\b|PLAY|EMPRESAS)/, /\bTELEFONICA\s*BRASIL\b/, /\bTELEFONICA\s*(VIVO|DATA)\b/, /\bRECARGA\s*(CELULAR\s*)?VIVO\b/, /\*\s*VIVO\b/, /\bVIVO\.COM\b/], categoryHint: "Celular" },
+  { id: "claro", name: "Claro", logoPath: si("claro"), color: "#e30613", patterns: [/^CLARO$/, /^CLARO\s*(\*|S\.?\s?A\b|FLEX|MOVEL|CELULAR|FIXO|NET|TV|RESIDENCIAL|CONTROLE|POS\b|PRE\b|BOX|BRASIL|INTERNET|EMPRESAS)/, /\bRECARGA\s*(CELULAR\s*)?CLARO\b/, /\*\s*CLARO\b/, /\bCLARO\.COM\b/, /\bNET\s*SERVICOS\b/], categoryHint: "Celular" },
+  { id: "tim", name: "TIM", logoPath: si("tim"), color: "#ffffff", patterns: [/^TIM$/, /^TIM\s*(\*|S\.?\s?A\b|CELULAR|BRASIL|PRE\b|POS\b|CONTROLE|BETA|LIVE|FIBRA|BLACK|CHIP|EMPRESAS)/, /\bTIM\s*CELULAR\b/, /\bRECARGA\s*(CELULAR\s*)?TIM\b/, /\*\s*TIM\b/, /\bTIM\.COM\b/], categoryHint: "Celular" },
+  { id: "smartfit", name: "Smart Fit", logoPath: si("smartfit"), color: "#000000", patterns: [/\bSMART\s*\*?\s*FIT\b/, /\bSMARTFIT\b/], categoryHint: "Academia" },
+  { id: "mercadolivre", name: "Mercado Livre", logoPath: si("mercadolivre"), color: "#ffe600", patterns: [/\bMERCADO\s*LIVRE\b/, /\bMERCADOLIVRE\b/, /\bMERCADO\s*LIBRE\b/, /\bMERCADOLIBRE\b/] },
   { id: "shell", name: "Shell", logoPath: si("shell"), color: "#ffd500", patterns: [/\bSHELL\b/], categoryHint: "Combustível" },
   { id: "carrefour", name: "Carrefour", logoPath: rb("carrefour"), color: "#ffffff", patterns: [/\bCARREFOUR\b/], categoryHint: "Mercado" },
   { id: "atacadao", name: "Atacadão", logoPath: rb("atacadao"), color: "#ffffff", patterns: [/\bATACADAO\b/], categoryHint: "Mercado" },

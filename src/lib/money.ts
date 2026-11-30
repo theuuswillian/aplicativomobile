@@ -120,3 +120,17 @@ export function formatBRL(value: string | number | bigint | null | undefined): s
   if (typeof value === "bigint") return brlFormatter.format(Number(value) / 100);
   return brlFormatter.format(Number(decimalToCents(value)) / 100);
 }
+
+/**
+ * Converte o valor decimal extraído de um comprovante ("1234.5") para o formato de digitação
+ * brasileiro ("1.234,50"). Um valor ilegível vira vazio para o usuário digitar, nunca zero.
+ */
+export function receiptAmountToBrlInput(value: string | null | undefined): string {
+  if (value === null || value === undefined || !value.trim()) return "";
+  try {
+    const cents = decimalToCents(value.trim());
+    return cents > 0n ? decimalToBrlInput(value.trim()) : "";
+  } catch {
+    return "";
+  }
+}

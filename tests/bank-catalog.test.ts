@@ -57,6 +57,18 @@ describe("logos de estabelecimentos", () => {
     const readme = readPublic("/merchants/README.md");
     expect(readme).toMatch(/simple-icons/);
     expect(readme).toMatch(/CC0/);
+    expect(readme).toMatch(/Wikimedia Commons/);
+    expect(readme).toMatch(/PD-textlogo/);
+  });
+
+  it("azulejos do Wikimedia Commons seguem o padrão quadrado 100×100 e não usam recursos externos", () => {
+    for (const slug of ["vivo", "claro", "tim", "smartfit", "mercadolivre", "gol"]) {
+      const svg = readPublic(`/merchants/${slug}.svg`);
+      expect(svg, slug).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*viewBox="0 0 100 100"/);
+      expect(svg, slug).toMatch(/<rect width="100" height="100" fill="#[0-9a-f]{6}"\/>/);
+      expect(svg, slug).not.toMatch(/<script|foreignObject|onload=|href="http|sodipodi:|inkscape:/i);
+      expect(existsSync(resolve(process.cwd(), "scripts/brand-sources/commons", `${slug}.svg`)), slug).toBe(true);
+    }
   });
 
   it.each([
@@ -80,12 +92,30 @@ describe("logos de estabelecimentos", () => {
     ["Posto Shell Av Brasil", "shell"],
     ["SHOPEE*VENDEDOR", "shopee"],
     ["Supermercado Carrefour", "carrefour"],
+    ["VIVO", "vivo"],
+    ["TELEFONICA BRASIL S.A.", "vivo"],
+    ["Recarga Celular Vivo", "vivo"],
+    ["VIVO FIBRA 11/2026", "vivo"],
+    ["CLARO S.A.", "claro"],
+    ["Claro Flex", "claro"],
+    ["NET SERVICOS DE COMUNICACAO", "claro"],
+    ["TIM S A", "tim"],
+    ["TIM CELULAR S.A.", "tim"],
+    ["Recarga TIM", "tim"],
+    ["SMARTFIT ESCOLA DE GINASTICA", "smartfit"],
+    ["Smart Fit Paulista", "smartfit"],
+    ["MERCADOLIVRE*VENDEDOR", "mercadolivre"],
+    ["Mercado Livre", "mercadolivre"],
+    ["GOL LINHAS AEREAS", "gol"],
+    ["GOL*ABC123", "gol"],
+    ["VOEGOL.COM.BR", "gol"],
   ])("reconhece “%s”", (description, id) => {
     expect(detectMerchant(description)?.id).toBe(id);
   });
 
   it("não inventa estabelecimento em descrições comuns", () => {
-    for (const text of ["Mercado do bairro", "Aluguel", "PIX MARISA SILVA", "Parcela 99 de 120", "Conta de luz", ""]) {
+    for (const text of ["Mercado do bairro", "Aluguel", "PIX MARISA SILVA", "Parcela 99 de 120", "Conta de luz", "",
+      "Ingresso show ao vivo", "Tinta azul claro", "PIX TIM MAIA SILVA", "Pecas Gol 1.0 auto center", "Mercado Central"]) {
       expect(detectMerchant(text), text).toBeNull();
     }
   });

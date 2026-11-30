@@ -154,5 +154,41 @@
   "anthropic": {
     "title": "Anthropic",
     "hex": "#191919"
+  },
+  "vivo": {
+    "title": "Vivo",
+    "hex": "#660099",
+    "source": "https://commons.wikimedia.org/wiki/File:Vivo_(Brazil)_logo.svg",
+    "license": "Public domain (PD-textlogo), trademarked"
+  },
+  "claro": {
+    "title": "Claro",
+    "hex": "#e30613",
+    "source": "https://commons.wikimedia.org/wiki/File:Logo_de_Claro.svg",
+    "license": "Public domain (PD-textlogo), trademarked"
+  },
+  "tim": {
+    "title": "TIM",
+    "hex": "#ffffff",
+    "source": "https://commons.wikimedia.org/wiki/File:TIM_logo_(2016-present).svg",
+    "license": "Public domain (PD-textlogo), trademarked"
+  },
+  "smartfit": {
+    "title": "Smart Fit",
+    "hex": "#000000",
+    "source": "https://commons.wikimedia.org/wiki/File:Smart_Fit_logo.svg",
+    "license": "Public domain (PD-textlogo), trademarked"
+  },
+  "mercadolivre": {
+    "title": "Mercado Livre",
+    "hex": "#ffe600",
+    "source": "https://commons.wikimedia.org/wiki/File:Mercado_Livre_wordmark_(Portuguese_version).svg",
+    "license": "Public domain (PD-textlogo), trademarked"
+  },
+  "gol": {
+    "title": "GOL",
+    "hex": "#ff7020",
+    "source": "https://commons.wikimedia.org/wiki/File:Gol_Linhas_A%C3%A9reas_Inteligentes_logo_(2015,_without_the_slogan).svg",
+    "license": "Public domain (PD-textlogo), trademarked"
   }
 }

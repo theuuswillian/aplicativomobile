@@ -113,7 +113,7 @@ test("telas autenticadas não têm rolagem horizontal do celular ao desktop larg
   }
 });
 
-test("gaveta abre arrastando da borda esquerda e fecha arrastando para a esquerda ou tocando fora", async ({ page }) => {
+test("gaveta abre arrastando da esquerda para a direita (fora da borda do Safari) e fecha arrastando ou tocando fora", async ({ page }) => {
   test.skip(test.info().project.name === "chromium-desktop", "Gesto de gaveta é só do layout mobile.");
   test.skip(test.info().project.name.startsWith("webkit"), "O WebKit de desktop não permite construir Touch sintético; o gesto é coberto no perfil chromium-iphone.");
   await signIn(page, []);
@@ -134,9 +134,14 @@ test("gaveta abre arrastando da borda esquerda e fecha arrastando para a esquerd
     target.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [touchAt(endX)] }));
   }, [fromX, toX] as const);
 
-  // Fora da faixa de 24px da borda, nada acontece.
-  await swipe(120, 320);
+  // Da direita para a esquerda, nada acontece.
+  await swipe(320, 120);
   await expect(sidebar).toBeHidden();
+  // Longe da borda (onde o Safari usa o gesto de voltar), o arraste para a direita abre a gaveta.
+  await swipe(120, 320);
+  await expect(sidebar).toHaveClass(/is-open/);
+  await swipe(250, 20);
+  await expect(sidebar).not.toHaveClass(/is-open/);
   await swipe(4, 260);
   await expect(sidebar).toHaveClass(/is-open/);
   await expect(sidebar).toBeVisible();

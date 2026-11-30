@@ -7,6 +7,7 @@
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { writeCommonsTiles } from "./commons-merchant-tiles.mjs";
 
 const require = createRequire(import.meta.url);
 const root = process.cwd();
@@ -56,5 +57,8 @@ for (const slug of MERCHANT_SIMPLE_ICONS) {
   writeFileSync(join(merchantsDir, `${slug}.svg`), svg);
   merchantMeta[slug] = { title: icon.title, hex: `#${icon.hex}` };
 }
+// Marcas brasileiras sem vetor em simple-icons/react-bancos: originais de domínio público do Wikimedia Commons.
+const commonsMeta = writeCommonsTiles(root);
+Object.assign(merchantMeta, commonsMeta);
 writeFileSync(join(root, "scripts/brand-sources/merchants.json"), JSON.stringify(merchantMeta, null, 2) + "\n");
-console.log(`bancos: ${all.length} · estabelecimentos (simple-icons): ${MERCHANT_SIMPLE_ICONS.length}`);
+console.log(`bancos: ${all.length} · estabelecimentos: ${MERCHANT_SIMPLE_ICONS.length} (simple-icons) + ${Object.keys(commonsMeta).length} (Wikimedia Commons)`);

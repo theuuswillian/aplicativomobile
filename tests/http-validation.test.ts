@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isJsonRequest, readJsonObject } from "../supabase/functions/_shared/http";
+import { isJsonRequest, normalizeOrigin, parseAllowedOrigins, readJsonObject } from "../supabase/functions/_shared/http";
 
 describe("readJsonObject", () => {
   it("parses a bounded JSON object", async () => {
@@ -43,5 +43,22 @@ describe("isJsonRequest", () => {
       headers: { "Content-Type": "application/jsonp" },
     }))).toBe(false);
     expect(isJsonRequest(new Request("https://example.test"))).toBe(false);
+  });
+});
+
+describe("APP_ORIGIN", () => {
+  it("normaliza barra final, espaços, aspas e maiúsculas sem aceitar caminhos", () => {
+    expect(normalizeOrigin(" https://GranaViva-rust.vercel.app/ ")).toBe("https://granaviva-rust.vercel.app");
+    expect(normalizeOrigin('"https://granaviva-rust.vercel.app"')).toBe("https://granaviva-rust.vercel.app");
+    expect(normalizeOrigin("https://granaviva-rust.vercel.app/app")).toBeNull();
+    expect(normalizeOrigin("*")).toBeNull();
+    expect(normalizeOrigin("ftp://granaviva.example")).toBeNull();
+  });
+
+  it("aceita uma origem ou lista separada por vírgulas e ignora valores inválidos", () => {
+    expect(parseAllowedOrigins("https://granaviva-rust.vercel.app")).toEqual(["https://granaviva-rust.vercel.app"]);
+    expect(parseAllowedOrigins("https://granaviva-rust.vercel.app/, http://localhost:5173 ,*")).toEqual(["https://granaviva-rust.vercel.app", "http://localhost:5173"]);
+    expect(parseAllowedOrigins(undefined)).toEqual([]);
+    expect(parseAllowedOrigins("")).toEqual([]);
   });
 });
