@@ -326,7 +326,7 @@ progress.budget-progress {
 /* Seletor de classes de investimento: duas colunas estáveis em qualquer viewport.
    O modal tem largura limitada; duas colunas também preservam o comportamento desktop
    e evitam depender do viewport de layout do WebKit no iOS. */
-.modal .investment-kind-picker .investment-kind-grid {
+.investment-kind-picker .investment-kind-grid {
   display: grid !important;
   width: 100%;
   min-width: 0;
@@ -335,10 +335,21 @@ progress.budget-progress {
   align-items: stretch;
 }
 
-.modal .investment-kind-picker .investment-kind-option {
+.investment-kind-picker .investment-kind-grid > .investment-kind-option {
+  position: static;
   width: 100%;
   min-width: 0;
+  min-height: 0;
+  transform: none !important;
   overflow-wrap: anywhere;
+}
+
+.investment-kind-picker .investment-kind-grid > .investment-kind-option:nth-child(odd) {
+  grid-column: 1;
+}
+
+.investment-kind-picker .investment-kind-grid > .investment-kind-option:nth-child(even) {
+  grid-column: 2;
 }
 
 @media (min-width: 1024px) {
