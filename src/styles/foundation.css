@@ -323,13 +323,24 @@ progress.budget-progress {
 }
 
 
-/* Seletor de classes de investimento: duas colunas estáveis em qualquer viewport.
-   O modal tem largura limitada; duas colunas também preservam o comportamento desktop
-   e evitam depender do viewport de layout do WebKit no iOS. */
+/* Seletor de classes de investimento: o conteúdo do modal é um item flexível.
+   Fixamos o picker na largura disponível antes de distribuir os botões em duas colunas,
+   evitando que o WebKit calcule a grade pela largura intrínseca dos textos. */
+.investment-kind-picker {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 0 100%;
+  align-self: stretch;
+  box-sizing: border-box;
+}
+
 .investment-kind-picker .investment-kind-grid {
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  grid-auto-flow: row dense;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   gap: 8px;
@@ -339,7 +350,9 @@ progress.budget-progress {
 .investment-kind-picker .investment-kind-grid > .investment-kind-option {
   position: static;
   display: flex;
-  width: auto !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  width: 100% !important;
   min-width: 0;
   min-height: 0;
   transform: none !important;
