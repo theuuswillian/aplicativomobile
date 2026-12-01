@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Minus, Plus, TrendingUp, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
-import { Sparkline } from "../../components/ui/Sparkline";
+import { Sparkline } from "../../components/ui/sparkline";
 import { Skeleton } from "../../components/ui";
 import { formatBRL } from "../../lib/money";
 import { formatSignedPercent } from "../../lib/format";

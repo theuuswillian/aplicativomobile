@@ -1,0 +1,142 @@
+/*
+ * GranaViva — entrada de estilos (Tailwind CSS v4 + folha legada).
+ *
+ * Ordem das camadas: theme → base → legacy → components → utilities.
+ * - "legacy" é a folha antiga (app.css + tokens.css), intacta para as telas ainda não migradas.
+ *   Por estar numa camada anterior, qualquer utilitário do Tailwind vence uma regra legada,
+ *   sem precisar de !important nem de seletores mais fortes.
+ * - O preflight do Tailwind NÃO é importado: ele zeraria margens, listas, botões e títulos das
+ *   telas legadas. A base necessária (box-sizing, fonte herdada, foco visível, movimento reduzido)
+ *   já vem de tokens.css dentro de .app-shell. Componentes novos declaram fundo e borda explicitamente.
+ *
+ * Cores: só tokens. A paleta padrão do Tailwind é removida (--color-*: initial), então
+ * "bg-red-500" não existe; use bg-negative, text-muted-foreground, border-border etc.
+ * Os valores vêm das variáveis de tokens.css, por isso o tema claro ([data-theme="light"]) funciona
+ * sem variantes "dark:".
+ */
+@layer theme, base, legacy, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./app.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Tema claro opcional para ajustes pontuais: "light:bg-..." */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+@theme {
+  --color-*: initial;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Escala de títulos do app: 24 / 18 / 14 */
+  --text-title: 24px;
+  --text-title--line-height: 1.2;
+  --text-section: 18px;
+  --text-section--line-height: 1.3;
+  --text-body: 14px;
+  --text-body--line-height: 1.5;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.4;
+
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  --shadow-overlay: 0 24px 64px rgb(0 0 0 / 55%);
+  --ease-out-soft: cubic-bezier(.2, .8, .2, 1);
+
+  --animate-shimmer: gv-tw-shimmer 1.4s ease-in-out infinite;
+  --animate-fade-in: gv-tw-fade-in .15s ease both;
+  --animate-fade-out: gv-tw-fade-out .12s ease both;
+  --animate-pop-in: gv-tw-pop-in .16s var(--ease-out-soft) both;
+  --animate-pop-out: gv-tw-pop-out .1s ease both;
+  --animate-sheet-in: gv-tw-sheet-in .2s var(--ease-out-soft) both;
+  --animate-draw: gv-tw-draw 900ms var(--ease-out-soft) both;
+  --animate-bar-grow: gv-tw-grow .5s var(--ease-out-soft) both;
+
+  @keyframes gv-tw-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @keyframes gv-tw-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes gv-tw-fade-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes gv-tw-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes gv-tw-pop-out { from { opacity: 1; } to { opacity: 0; transform: scale(.98); } }
+  @keyframes gv-tw-draw { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
+  @keyframes gv-tw-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes gv-tw-sheet-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+}
+
+/* Tokens → nomes do shadcn/ui e do GranaViva. "inline" usa a variável de tokens.css diretamente,
+ * então a troca de tema em .app-shell[data-theme] reflete em todos os utilitários. */
+@theme inline {
+  /* Superfícies */
+  --color-background: var(--bg-app);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--bg-surface);
+  --color-card-foreground: var(--text-primary);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-sidebar: var(--bg-sidebar);
+  --color-header: var(--bg-header);
+  --color-overlay: var(--bg-overlay);
+  --color-popover: var(--bg-elevated);
+  --color-popover-foreground: var(--text-primary);
+  --color-input-background: var(--bg-input);
+
+  /* Ação principal (esmeralda) e secundária (índigo) */
+  --color-primary: var(--accent-primary);
+  --color-primary-hover: var(--accent-primary-hover);
+  --color-primary-foreground: var(--text-on-accent);
+  --color-primary-soft: var(--accent-primary-soft);
+  --color-primary-on-soft: var(--accent-on-soft);
+  --color-secondary: var(--accent-secondary);
+  --color-secondary-text: var(--accent-secondary-text);
+  --color-secondary-soft: var(--accent-secondary-soft);
+  /* shadcn: "secondary-foreground" é o texto do botão secundário (neutro, sobre bg-muted). */
+  --color-secondary-foreground: var(--text-primary);
+
+  /* Neutros */
+  --color-muted: var(--bg-elevated);
+  --color-muted-foreground: var(--text-secondary);
+  --color-subtle: var(--text-muted);
+  --color-accent: var(--bg-ghost-hover);
+  --color-accent-foreground: var(--text-primary);
+
+  /* Semânticas */
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-bg);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-bg);
+  --color-negative-on-soft: var(--negative-on-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-bg);
+  --color-destructive: var(--negative);
+  --color-destructive-foreground: var(--negative-on-soft);
+
+  /* Bordas e foco */
+  --color-border: var(--border-subtle);
+  --color-input: var(--border-subtle);
+  --color-ring: var(--border-focus);
+  --color-focus: var(--focus-ring);
+
+  /* Gráficos */
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+}
+
+/* Utilitários próprios */
+@utility skeleton-shimmer {
+  background: linear-gradient(90deg, var(--bg-elevated) 0%, var(--border-subtle) 50%, var(--bg-elevated) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+@utility safe-px {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}

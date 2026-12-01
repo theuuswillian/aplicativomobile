@@ -1,4 +1,7 @@
-import { normalizeSeries } from "../../lib/progress";
+import { normalizeSeries } from "@/lib/progress";
+import { cn } from "@/lib/utils";
+
+const TONE = { income: "text-positive", expense: "text-negative-on-soft", neutral: "text-secondary" } as const;
 
 /**
  * Minigráfico de linha (SVG), discreto: só o traço e um ponto no último mês, sem preenchimento.
@@ -13,8 +16,8 @@ export function Sparkline({ values, tone = "neutral", label, width = 88, height 
   const coords = points.map((value, index) => [index * step, height - pad - value * (height - pad * 2)] as const);
   const line = coords.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   const [lastX, lastY] = coords[coords.length - 1];
-  return <svg className={["sparkline", `is-${tone}`, className].filter(Boolean).join(" ")} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-    <path className="sparkline-line" d={line} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  return <svg className={cn("shrink-0 overflow-visible opacity-90", TONE[tone], className)} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+    <path className="animate-draw [stroke-dasharray:400]" d={line} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     <circle cx={lastX} cy={lastY} r="2" fill="currentColor" />
   </svg>;
 }
