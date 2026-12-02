@@ -63,7 +63,10 @@ test("não quebra com valores numéricos do PostgREST e formata saldo, emprésti
   await expect(page.locator(".receivables-summary")).toContainText("250,00");
   await openNav(page, "lancamentos");
   await page.locator(".transaction-list .transaction-main", { hasText: "Compra grande" }).click();
-  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  // Tocar na linha abre os detalhes; Editar/Excluir ficam no menu ⋯ da linha.
+  await expect(page.locator(".transaction-list li", { hasText: "Compra grande" }).locator(".transaction-details")).toBeVisible();
+  await page.getByRole("button", { name: "Ações do lançamento Compra grande" }).click();
+  await page.getByRole("menuitem", { name: "Editar" }).click();
   await expect(page.locator(".transaction-edit-form").getByLabel("Valor (R$)")).toHaveValue("1.234,50");
   expect(errors).toEqual([]);
 });
@@ -243,8 +246,8 @@ test("excluir lançamento é desfazível e só apaga no servidor quando o aviso 
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
   await openNav(page, "lancamentos");
   const row = page.locator(".transaction-list li", { hasText: "Compra grande" });
-  await row.locator(".transaction-main").click();
-  await row.getByRole("button", { name: "Excluir", exact: true }).click();
+  await row.getByRole("button", { name: "Ações do lançamento Compra grande" }).click();
+  await page.getByRole("menuitem", { name: "Excluir" }).click();
   await expect(page.locator(".transaction-list li", { hasText: "Compra grande" })).toHaveCount(0);
   const toast = page.getByRole("region", { name: /Notificações/ }).getByText("Lançamento excluído");
   await expect(toast).toBeVisible();
@@ -253,8 +256,8 @@ test("excluir lançamento é desfazível e só apaga no servidor quando o aviso 
   await page.waitForTimeout(600);
   expect(deletes).toHaveLength(0);
 
-  await page.locator(".transaction-list li", { hasText: "Compra grande" }).locator(".transaction-main").click();
-  await page.locator(".transaction-list li", { hasText: "Compra grande" }).getByRole("button", { name: "Excluir", exact: true }).click();
+  await page.locator(".transaction-list li", { hasText: "Compra grande" }).getByRole("button", { name: "Ações do lançamento Compra grande" }).click();
+  await page.getByRole("menuitem", { name: "Excluir" }).click();
   await expect.poll(() => deletes.length, { timeout: 9000 }).toBe(1);
   // No WebKit de Linux do Playwright a resposta interceptada falha no CORS; o app então devolve a linha (comportamento correto em erro).
   if (browserName !== "webkit") await expect(page.locator(".transaction-list li", { hasText: "Compra grande" })).toHaveCount(0);

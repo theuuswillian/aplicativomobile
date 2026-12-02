@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Banknote, BarChart3, ChevronRight, Landmark, LogOut, Palette, Pencil, Plug, Plus, ReceiptText, Target, Trash2, TrendingUp, Wallet, X } from "lucide-react";
+import { Banknote, BarChart3, ChevronRight, Landmark, LogOut, Palette, Pencil, Plug, Plus, Target, Trash2, TrendingUp, Wallet, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
 import { decimalToBrlInput, decimalToCents, formatBRL, formatBrlInput, parseBrlAmount, receiptAmountToBrlInput, toCents } from "./lib/money";
@@ -9,7 +9,6 @@ import { normalizeInvestmentQuantity } from "./lib/investment-input";
 import { errorMessage, authErrorMessage } from "./lib/errors";
 import { coreLoadMessage, optionalModuleHint, type CoreModule, type OptionalModule } from "./lib/load-status";
 import { formatCents, formatInvestmentCents } from "./lib/format";
-import { expensesByCategory } from "./lib/finance-metrics";
 import { BANK_CATALOG, findBank, findBankByCode, findBankByName } from "./data/bank-catalog";
 import { planDefaultCategorySync, suggestCategoryIcon, type CategoryKind } from "./data/default-categories";
 import { isKnownCategoryIcon } from "./components/categories/category-icons";
@@ -34,11 +33,10 @@ import { InvestmentForm, type InvestmentSubmit } from "./features/investments/In
 import { InvestmentAssetActions } from "./features/investments/InvestmentAssetActions";
 import { KIND_BY_ID, draftFromAsset, effectiveKind, isAssetClassCheckViolation, type InvestmentKind } from "./domain/investment-types";
 import { QuickEntryModal } from "./features/transactions/QuickEntryModal";
+import { TransactionsList, TransactionsSummary } from "./features/transactions/TransactionsScreen";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MobileHeader } from "./components/layout/MobileHeader";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
-import { DonutChart } from "./components/charts/DonutChart";
-import { CHART_PALETTE } from "./components/charts/palette";
 import { ActionsMenu, Button, DatePicker, EmptyState, FileField, GoalProgress, InfoTip, Modal, MonthPicker, ProgressBar, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
@@ -1856,6 +1854,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   }, { brl: 0, usd: 0 });
   const investedBrl = financialSummary?.investment_reference_brl == null ? investedTotals.brl : Number(financialSummary.investment_reference_brl);
   const investedUsd = financialSummary?.investment_reference_usd == null ? investedTotals.usd : Number(financialSummary.investment_reference_usd);
+  const receiptTransactionIds = useMemo(() => new Set(receiptFiles.map((file) => file.transaction_id)), [receiptFiles]);
   const navigate = (item: NavDestination) => { setDrawerOpen(false); goTo(item.tab, item.view ? { view: item.view } : {}); };
   const openInvestmentForm = (kind: InvestmentKind | null = null) => setInvestmentDialog({ mode: "create", kind });
   const openFixedIncomeForm = () => openInvestmentForm("fixed_income");
@@ -2138,20 +2137,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             </section>
             <section className="panel" id="gastos" hidden={activeTab !== "gastos"} aria-labelledby="accounts-title">
               <h2 id="accounts-title" className="sr-only">Gastos: lançamentos, contas, cartões e orçamentos</h2>
-              <div className="area-summary" hidden={gastosView !== "lancamentos"} aria-label="Resumo da área de gastos">
-                <article><span>Contas</span><strong>{accounts.length}</strong><small>{accounts.length === 1 ? "cadastrada" : "cadastradas"}</small></article>
-                <article><span>Cartões</span><strong>{cards.length}</strong><small>{cards.length === 1 ? "cadastrado" : "cadastrados"}</small></article>
-                <article><span>Despesas realizadas no mês</span><strong>{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(transactions.filter((item) => item.kind === "expense" && item.status === "paid" && item.transaction_date.startsWith(currentBudgetDate.slice(0, 7))).reduce((sum, item) => sum + Number(item.amount), 0))}</strong><small>com base nos lançamentos carregados</small></article>
-              </div>
-              <section className="expense-overview" hidden={gastosView !== "lancamentos"} aria-label="Resumo de despesas do mês">
-                <div className="transaction-heading"><strong>Gastos por categoria</strong><span>Despesas realizadas</span></div>
-                {(() => {
-                  const rows = expensesByCategory(transactions, categories, currentBudgetDate.slice(0, 7));
-                  const total = rows.reduce((sum,item) => sum+item.amount,0);
-                  const currency = (value: number, compact = false) => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",...(compact ? {notation:"compact" as const,maximumFractionDigits:1} : {})}).format(value);
-                  return total > 0 ? <div className="expense-chart-row"><DonutChart label={"Total de gastos " + currency(total)} centerValue={currency(total, true)} centerCaption="Total" segments={rows.map((item,index) => ({ key: item.id, value: item.amount, color: CHART_PALETTE[index%CHART_PALETTE.length] }))} /><ul className="expense-legend">{rows.map((item,index) => <li key={item.id}><i style={{background:CHART_PALETTE[index%CHART_PALETTE.length]}}/><span>{item.name}</span><strong>{Math.round(item.amount/total*100)}%</strong></li>)}</ul></div> : <EmptyState compact>As categorias aparecerão aqui quando houver despesas realizadas neste mês.</EmptyState>;
-                })()}
-              </section>
+              <TransactionsSummary hidden={gastosView !== "lancamentos"} loading={!dataLoaded} accountsCount={accounts.length} cardsCount={cards.length}
+                monthKey={currentBudgetDate.slice(0, 7)} transactions={transactions} categories={categories} />
               
 <section className="subpanel finance-management" hidden={gastosView !== "contas"} id="gastos-contas" aria-labelledby="my-accounts-title">
  <div className="transaction-heading finance-section-heading"><div><strong id="my-accounts-title">Minhas contas</strong><span className="management-caption">{plural(accounts.length, "conta ativa", "contas ativas")}</span></div><strong className="management-total">{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(accounts.reduce((sum,item)=>sum+(accountBalances[item.id]??Number(item.opening_balance)),0))}</strong></div>
@@ -2268,11 +2255,36 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 {recurrences.length === 0 ? <EmptyState compact>Cadastre uma regra para acompanhar despesas e receitas periódicas.</EmptyState> : <ul className="account-list">{recurrences.map((rule) => <li key={rule.id}><strong>{rule.name} · {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(rule.amount))}</strong><span>{rule.kind === "income" ? "Receita" : "Despesa"} · {({daily:"Diária",weekly:"Semanal",biweekly:"Quinzenal",monthly:"Mensal",yearly:"Anual",interval:"Por intervalo"})[rule.frequency]}</span><small>Próxima data: {new Date(`${rule.next_occurrence_on}T12:00:00`).toLocaleDateString("pt-BR")} · {rule.is_active ? "Ativa" : "Pausada"}<button className="quiet-button" type="button" disabled={busy} onClick={() => void toggleRecurrence(rule)}>{rule.is_active ? "Pausar" : "Reativar"}</button></small></li>)}</ul>}
                 <p className="helper-text">A regra agenda a próxima data; ainda não cria lançamentos sozinha.</p>
               </section>
-              <section className="subpanel transactions-section" id="gastos-lancamentos" hidden={gastosView !== "lancamentos"} aria-labelledby="transactions-title">
-              <div className="finance-section-heading transactions-heading"><div><strong id="transactions-title">Lançamentos</strong><span className="card-caption">{Math.min(transactionLimit, transactions.length)} de {transactions.length}</span></div><button type="button" className="primary-button" onClick={() => openTransactionForm("expense")}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Novo lançamento</button></div>
-              {transactions.length === 0 ? <EmptyState icon={ReceiptText} title="Nenhum lançamento ainda">Seus lançamentos aparecerão aqui.</EmptyState> : <ul className="transaction-list">{transactions.slice(0, transactionLimit).map((item) => { const category = categories.find((entry) => entry.id === item.category_id); const expanded = expandedTransactionId === item.id || editingTransactionId === item.id; return <li key={item.id} className={expanded ? "is-expanded" : ""}><button type="button" className="transaction-main" aria-expanded={expanded} onClick={() => setExpandedTransactionId(expanded ? null : item.id)}><TransactionGlyph kind={item.kind} description={item.description} category={category} /><span className="transaction-text"><strong>{item.description}</strong><small>{item.kind === "transfer" ? `${accounts.find((account) => account.id === item.transfer_from_account_id)?.name ?? "Origem"} → ${accounts.find((account) => account.id === item.transfer_to_account_id)?.name ?? "Destino"}` : category?.name ?? (item.kind === "income" ? "Receita" : "Despesa")}{item.card_id ? " · cartão" : ""} · {formatDateBR(item.transaction_date)}</small></span><span className="transaction-amount"><strong className={item.kind === "income" ? "amount-income" : item.kind === "transfer" ? "amount-neutral" : "amount-expense"}>{item.kind === "income" ? "+" : item.kind === "expense" ? "−" : ""}{formatBRL(item.amount)}</strong>{item.status !== "paid" && <small className={"badge status-pill " + (item.status === "planned" ? "badge-warning planned" : "badge-neutral cancelled")}>{item.status === "planned" ? "Previsto" : "Cancelado"}</small>}</span></button>{expanded && <div className="transaction-row-actions">{receiptFiles.some((file) => file.transaction_id === item.id) && <button className="quiet-button" type="button" disabled={busy} onClick={() => void openReceiptFile(item.id)}>Abrir comprovante</button>}<button className="quiet-button" type="button" disabled={busy} onClick={() => beginTransactionEdit(item)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={() => deleteTransaction(item)}>Excluir</button></div>}{editingTransactionId === item.id && <form className="transaction-edit-form" onSubmit={(event) => { event.preventDefault(); void saveTransactionEdit(item); }}><label>Descrição<input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={240} required /></label><label>Valor (R$)<input inputMode="decimal" value={editAmount} onChange={(event) => setEditAmount(formatBrlInput(event.target.value))} required /></label><DatePicker label="Data" value={editDate} onChange={(value) => setEditDate(value)} required /><label>Situação<select value={editStatus} onChange={(event) => setEditStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label><button className="primary-button" type="submit" disabled={busy}>Salvar alterações</button><button className="quiet-button" type="button" disabled={busy} onClick={() => setEditingTransactionId(null)}>Cancelar</button></form>}</li>; })}</ul>}
-              {transactions.length > transactionLimit && <button className="secondary-button load-more" type="button" onClick={() => setTransactionLimit((limit) => limit + TRANSACTION_PAGE_SIZE)}>Mostrar mais lançamentos</button>}
-              </section>
+              <TransactionsList
+                hidden={gastosView !== "lancamentos"}
+                loading={!dataLoaded}
+                today={todayInBrazil()}
+                transactions={transactions}
+                categories={categories}
+                accounts={accounts}
+                cards={cards}
+                receiptTransactionIds={receiptTransactionIds}
+                busy={busy}
+                limit={transactionLimit}
+                onShowMore={() => setTransactionLimit((limit) => limit + TRANSACTION_PAGE_SIZE)}
+                expandedId={expandedTransactionId}
+                onToggleExpanded={setExpandedTransactionId}
+                editingId={editingTransactionId}
+                renderEditForm={(item) => <form className="transaction-edit-form grid grid-cols-2 gap-3 rounded-card border border-border bg-card p-3 sm:p-4" onSubmit={(event) => { event.preventDefault(); void saveTransactionEdit(item); }}>
+                  <label className="col-span-2">Descrição<input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={240} required /></label>
+                  <label>Valor (R$)<input inputMode="decimal" className="tabular-nums" value={editAmount} onChange={(event) => setEditAmount(formatBrlInput(event.target.value))} required /></label>
+                  <DatePicker label="Data" value={editDate} onChange={(value) => setEditDate(value)} required />
+                  <label className="col-span-2 sm:col-span-1">Situação<select value={editStatus} onChange={(event) => setEditStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label>
+                  <div className="col-span-2 flex flex-wrap gap-2">
+                    <Button variant="primary" type="submit" className="min-h-11 flex-1 sm:flex-none lg:min-h-10" disabled={busy}>Salvar alterações</Button>
+                    <Button variant="quiet" className="min-h-11 lg:min-h-9" disabled={busy} onClick={() => setEditingTransactionId(null)}>Cancelar</Button>
+                  </div>
+                </form>}
+                onNew={() => openTransactionForm("expense")}
+                onEdit={(item) => { setExpandedTransactionId(item.id); beginTransactionEdit(item); }}
+                onDelete={deleteTransaction}
+                onOpenReceipt={(id) => void openReceiptFile(id)}
+              />
             </section>
 
 
