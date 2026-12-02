@@ -44,4 +44,17 @@ describe("guardas de regressão no código-fonte", () => {
   it("não usa cores fixas fora dos tokens nos componentes", () => {
     expect(components).not.toMatch(/["'`]#[0-9a-fA-F]{3,8}["'`]/);
   });
+
+  it("não usa hex em nenhum lugar dos componentes (nem em classes arbitrárias do Tailwind)", () => {
+    // Qualquer "#abc", "#a1b2c3" ou "#a1b2c3cc" solto no .tsx (âncoras como "#conta-assistente" não casam).
+    expect(components).not.toMatch(/(?<![&\w])#[0-9a-fA-F]{3,8}\b/);
+    expect(components).not.toMatch(/-\[#[0-9a-fA-F]{3,8}\]/);
+  });
+
+  it("não usa a paleta padrão do Tailwind (só tokens: bg-primary, text-muted-foreground…)", () => {
+    const palette = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+    const prefixes = "bg|text|border|border-[trblxy]|ring|ring-offset|fill|stroke|from|to|via|outline|divide|shadow|accent|caret|decoration|placeholder";
+    expect(components).not.toMatch(new RegExp(`(?<![\\w-])(?:${prefixes})-(?:${palette})-\\d{2,3}(?:\\/\\d+)?\\b`));
+    expect(components).not.toMatch(/(?<![\w-])(?:bg|text|border|ring|fill|stroke)-(?:white|black)\b/);
+  });
 });

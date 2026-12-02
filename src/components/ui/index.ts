@@ -17,3 +17,4 @@ export { Calendar } from "./calendar";
 export { DatePicker, MonthPicker } from "./date-picker";
 export { GoalProgress } from "./GoalProgress";
 export { FileField } from "./FileField";
+export { ActionsMenu, type ActionsMenuItem } from "./actions-menu";

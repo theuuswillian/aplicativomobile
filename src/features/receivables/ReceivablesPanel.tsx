@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayInBrazil } from "../../lib/date";
 import { decimalToCents, formatBrlInput, parseBrlAmount } from "../../lib/money";
+import { Plus } from "lucide-react";
+import { DatePicker } from "../../components/ui/date-picker";
 
 type AccountOption = { id: string; name: string; account_type: string };
 type LoanRow = {
@@ -239,15 +241,15 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
       <div className="receivables-grid">
         <section className="panel receivable-card">
           <div className="transaction-heading"><strong id="receivables-title">Emprestar dinheiro</strong><span>Não entra nos gastos pessoais</span></div>
-          <form className="finance-form" onSubmit={(event) => void createLoan(event)}>
+          <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar empréstimo</summary><form className="finance-form" onSubmit={(event) => void createLoan(event)}>
             <label>Nome da pessoa<input value={personName} onChange={(event) => setPersonName(event.target.value)} maxLength={120} required /></label>
             <label>Valor emprestado (R$)<input inputMode="decimal" value={loanAmount} onChange={(event) => setLoanAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
             <label>Conta de origem<select value={loanAccountId} onChange={(event) => setLoanAccountId(event.target.value)} required><option value="">Selecione</option>{liquidAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-            <label>Data do empréstimo<input type="date" value={loanDate} onChange={(event) => setLoanDate(event.target.value)} required /></label>
-            <label>Previsão de devolução<input type="date" min={loanDate} value={expectedDate} onChange={(event) => setExpectedDate(event.target.value)} /></label>
+            <DatePicker label="Data do empréstimo" value={loanDate} onChange={(value) => setLoanDate(value)} required />
+            <DatePicker label="Previsão de devolução" min={loanDate} value={expectedDate} onChange={(value) => setExpectedDate(value)} />
             <label className="wide-field">Observações<input value={loanNotes} onChange={(event) => setLoanNotes(event.target.value)} maxLength={500} /></label>
             <button className="primary-button" type="submit" disabled={!ready || saving || liquidAccounts.length===0}>Registrar empréstimo</button>
-          </form>
+          </form></details>
           {loans.length===0 ? <p className="empty-state">Nenhum valor emprestado em aberto.</p> : <ul className="account-list">{loans.map((loan) => {
             const outstanding = outstandingByLoan.get(loan.id) ?? 0n;
             const account = accounts.find((item) => item.id===loan.source_account_id);
@@ -256,37 +258,37 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
         </section>
 
         <section className="panel receivable-card">
-          <div className="transaction-heading"><strong>Registrar devolução</strong><span>Recebimento parcial ou total</span></div>
-          <form className="finance-form" onSubmit={(event) => void registerRepayment(event)}>
+          <div className="transaction-heading"><strong>Devoluções</strong><span>Recebimento parcial ou total</span></div>
+          <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar devolução</summary><form className="finance-form" onSubmit={(event) => void registerRepayment(event)}>
             <label>Empréstimo<select value={repaymentLoanId} onChange={(event) => setRepaymentLoanId(event.target.value)} required><option value="">Selecione</option>{loans.filter((loan) => (outstandingByLoan.get(loan.id) ?? 0n)>0n).map((loan) => <option key={loan.id} value={loan.id}>{loan.person_name} · {money(outstandingByLoan.get(loan.id) ?? 0n)}</option>)}</select></label>
             <label>Valor recebido (R$)<input inputMode="decimal" value={repaymentAmount} onChange={(event) => setRepaymentAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
             <label>Conta de destino<select value={repaymentAccountId} onChange={(event) => setRepaymentAccountId(event.target.value)} required><option value="">Selecione</option>{liquidAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-            <label>Data do recebimento<input type="date" value={repaymentDate} onChange={(event) => setRepaymentDate(event.target.value)} required /></label>
+            <DatePicker label="Data do recebimento" value={repaymentDate} onChange={(value) => setRepaymentDate(value)} required />
             <button className="primary-button" type="submit" disabled={!ready || saving}>Registrar devolução</button>
-          </form>
+          </form></details>
           <div className="transaction-heading"><strong>Histórico de devoluções</strong><span>{repayments.length}</span></div>
           {repayments.length===0 ? <p className="empty-state">As devoluções registradas aparecerão aqui.</p> : <ul className="account-list">{repayments.slice(0,8).map((repayment) => <li key={repayment.id}><strong>{loans.find((loan) => loan.id===repayment.loan_id)?.person_name ?? "Empréstimo"}</strong><span>{money(centsOf(repayment.amount))}</span><small>{new Date(repayment.received_date+"T12:00:00").toLocaleDateString("pt-BR")}</small></li>)}</ul>}
         </section>
 
         <section className="panel receivable-card">
           <div className="transaction-heading"><strong>Banco de horas extras</strong><span>Previsão, não saldo disponível</span></div>
-          <form className="finance-form" onSubmit={(event) => void recordOvertime(event)}>
-            <label>Data trabalhada<input type="date" value={workDate} onChange={(event) => setWorkDate(event.target.value)} required /></label>
+          <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar horas extras</summary><form className="finance-form" onSubmit={(event) => void recordOvertime(event)}>
+            <DatePicker label="Data trabalhada" value={workDate} onChange={(value) => setWorkDate(value)} required />
             <label>Horas extras<input inputMode="decimal" value={hours} onChange={(event) => setHours(event.target.value)} placeholder="Ex.: 2,5" required /></label>
             <label>Valor da hora (R$)<input inputMode="decimal" value={hourlyRate} onChange={(event) => setHourlyRate(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
             <label>Adicional (%)<select value={premiumPercent} onChange={(event) => setPremiumPercent(event.target.value)}><option value="0">Sem adicional</option><option value="50">+50%</option><option value="100">+100%</option><option value="150">+150%</option><option value="200">+200%</option></select></label>
             <label className="wide-field">Descrição (opcional)<input value={overtimeDescription} onChange={(event) => setOvertimeDescription(event.target.value)} maxLength={240} /></label>
             <button className="primary-button" type="submit" disabled={!ready || saving}>Registrar horas extras</button>
-          </form>
+          </form></details>
           {pendingOvertime.length===0 ? <p className="empty-state">Nenhuma hora extra pendente.</p> : <ul className="account-list">{pendingOvertime.map((entry) => <li key={entry.id}>
             <label className="overtime-select"><input type="checkbox" checked={selectedOvertimeIds.includes(entry.id)} onChange={(event) => setSelectedOvertimeIds((current) => event.target.checked ? [...current,entry.id] : current.filter((id) => id!==entry.id))} /><span><strong>{entry.description || "Horas extras"}</strong><small>{Number(entry.hours).toLocaleString("pt-BR")} h · +{Number(entry.premium_percent).toLocaleString("pt-BR")}% · {new Date(entry.work_date+"T12:00:00").toLocaleDateString("pt-BR")}</small></span></label>
             <strong>{money(centsOf(entry.expected_amount))}</strong>
           </li>)}</ul>}
-          <form className="finance-form overtime-convert" onSubmit={(event) => { event.preventDefault(); void convertOvertime(); }}>
+          {pendingOvertime.length > 0 && <form className="finance-form overtime-convert" onSubmit={(event) => { event.preventDefault(); void convertOvertime(); }}>
             <label>Receber na conta<select value={overtimeAccountId} onChange={(event) => setOvertimeAccountId(event.target.value)} required><option value="">Selecione</option>{liquidAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-            <label>Data do recebimento<input type="date" value={overtimeReceiptDate} onChange={(event) => setOvertimeReceiptDate(event.target.value)} required /></label>
+            <DatePicker label="Data do recebimento" value={overtimeReceiptDate} onChange={(value) => setOvertimeReceiptDate(value)} required />
             <button className="primary-button" type="submit" disabled={!ready || saving || selectedOvertimeIds.length===0}>Converter em recebimento</button>
-          </form>
+          </form>}
           {overtime.filter((entry) => entry.status==="converted").length>0 && <p className="helper-text">{overtime.filter((entry) => entry.status==="converted").length} registro(s) já convertido(s) em recebimento.</p>}
         </section>
       </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Banknote, BarChart3, ChevronRight, Landmark, LogOut, Palette, Pencil, Plug, Plus, ReceiptText, Target, TrendingUp, Wallet, X } from "lucide-react";
+import { Banknote, BarChart3, ChevronRight, Landmark, LogOut, Palette, Pencil, Plug, Plus, ReceiptText, Target, Trash2, TrendingUp, Wallet, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
 import { decimalToBrlInput, decimalToCents, formatBRL, formatBrlInput, parseBrlAmount, receiptAmountToBrlInput, toCents } from "./lib/money";
@@ -36,10 +36,10 @@ import { KIND_BY_ID, draftFromAsset, effectiveKind, isAssetClassCheckViolation, 
 import { QuickEntryModal } from "./features/transactions/QuickEntryModal";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MobileHeader } from "./components/layout/MobileHeader";
-import { GASTOS_VIEWS, screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
+import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
 import { DonutChart } from "./components/charts/DonutChart";
 import { CHART_PALETTE } from "./components/charts/palette";
-import { Button, EmptyState, FileField, GoalProgress, Modal, ProgressBar } from "./components/ui";
+import { ActionsMenu, Button, DatePicker, EmptyState, FileField, GoalProgress, InfoTip, Modal, MonthPicker, ProgressBar, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
 const TRANSACTION_PAGE_SIZE = 30;
@@ -633,6 +633,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
   async function handleSignOut() {
     if (!supabase) return;
+    flushPendingTransactionDeletes();
     setBusy(true);
     const userId = session?.user.id;
     const { error } = await supabase.auth.signOut();
@@ -1586,9 +1587,26 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     finally { setBusy(false); }
   }
 
-  async function deleteTransaction(item: TransactionRow) {
-    if (!supabase || !session || !window.confirm(`Excluir o lançamento "${item.description}"?`)) return;
-    setBusy(true); setNotice("");
+  /** Exclusões de lançamento aguardando a janela de "Desfazer" (id do lançamento → confirmação). */
+  const pendingTransactionDeletes = useRef(new Map<string, { toastId: string | number; commit: () => void }>());
+
+  /** Confirma agora todas as exclusões pendentes (ao sair da página ou da conta). */
+  const flushPendingTransactionDeletes = useCallback(() => {
+    for (const [id, pending] of [...pendingTransactionDeletes.current]) {
+      pendingTransactionDeletes.current.delete(id);
+      toast.dismiss(pending.toastId);
+      pending.commit();
+    }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("pagehide", flushPendingTransactionDeletes);
+    return () => { window.removeEventListener("pagehide", flushPendingTransactionDeletes); flushPendingTransactionDeletes(); };
+  }, [flushPendingTransactionDeletes]);
+
+  /** Remove o lançamento (e o comprovante) no servidor; em caso de erro, devolve a linha à lista. */
+  async function commitTransactionDelete(item: TransactionRow, restore: () => void) {
+    if (!supabase || !session) { restore(); return; }
     try {
       const receipt = receiptFiles.find((file) => file.transaction_id === item.id);
       if (receipt) {
@@ -1605,13 +1623,41 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         }
         throw error;
       }
-      setTransactions((current) => current.filter((row) => row.id !== item.id));
       setReceiptFiles((current) => current.filter((file) => file.transaction_id !== item.id));
-      if (editingTransactionId === item.id) setEditingTransactionId(null);
-      setNotice("Lançamento e comprovante excluídos.");
       await refreshBudgetSpend();
-    } catch (error) { setNotice(errorMessage(error)); }
-    finally { setBusy(false); }
+    } catch (error) {
+      restore();
+      setNotice(errorMessage(error));
+    }
+  }
+
+  /** Exclui com "Desfazer" (5 s): some da lista na hora e só é apagado no servidor quando o aviso expira. */
+  function deleteTransaction(item: TransactionRow) {
+    if (!supabase || !session || pendingTransactionDeletes.current.has(item.id)) return;
+    setNotice("");
+    const index = transactions.findIndex((row) => row.id === item.id);
+    const restore = () => setTransactions((current) => {
+      if (current.some((row) => row.id === item.id)) return current;
+      const next = [...current];
+      next.splice(Math.min(Math.max(index, 0), next.length), 0, item);
+      return next;
+    });
+    setTransactions((current) => current.filter((row) => row.id !== item.id));
+    if (editingTransactionId === item.id) setEditingTransactionId(null);
+    if (expandedTransactionId === item.id) setExpandedTransactionId(null);
+    const hasReceipt = receiptFiles.some((file) => file.transaction_id === item.id);
+    const commit = () => { void commitTransactionDelete(item, restore); };
+    const toastId = toastWithUndo({
+      message: hasReceipt ? "Lançamento e comprovante excluídos" : "Lançamento excluído",
+      description: item.description,
+      onUndo: () => { pendingTransactionDeletes.current.delete(item.id); restore(); },
+      onCommit: () => {
+        // Já confirmado pelo flush (pagehide/saída)? Não repete.
+        if (!pendingTransactionDeletes.current.delete(item.id)) return;
+        commit();
+      },
+    });
+    pendingTransactionDeletes.current.set(item.id, { toastId, commit });
   }
 
   function patchReceiptDraft<K extends keyof ReceiptDraft>(key: K, value: ReceiptDraft[K]) {
@@ -1841,7 +1887,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <label>Tipo de lançamento<select value={txKind} onChange={(event) => { const nextKind = event.target.value as "income" | "expense" | "transfer"; setTxKind(nextKind); setTxCategoryId(""); setTxCardId(""); setTxPaymentMethod("pix"); }}><option value="expense">Despesa</option><option value="income">Receita</option><option value="transfer">Transferência / aporte / resgate</option></select></label>
                 <label>Situação<select value={txStatus} onChange={(event) => setTxStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label>
                 <label>Valor (R$)<input inputMode="decimal" value={txAmount} onChange={(event) => setTxAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                <label>Data<input type="date" value={txDate} onChange={(event) => setTxDate(event.target.value)} required /></label>
+                <DatePicker label="Data" value={txDate} onChange={(value) => setTxDate(value)} required />
                 {txKind === "transfer" ? <>
                   <label>Conta de origem<select value={txTransferFromId} onChange={(event) => setTxTransferFromId(event.target.value)} required><option value="">Selecione</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
                   <label>Conta de destino<select value={txTransferToId} onChange={(event) => setTxTransferToId(event.target.value)} required><option value="">Selecione</option>{accounts.filter((account) => account.id !== txTransferFromId).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
@@ -1858,6 +1904,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
   return (
     <main className="app-shell" data-theme={theme} data-balances-hidden={balancesHidden ? "true" : "false"}>
+      <TooltipProvider delayDuration={200}>
       <div className={"app-frame" + (signedIn ? " is-authenticated" : "")}>
         {!signedIn ? (
           <WelcomeScreen
@@ -1879,7 +1926,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           />
         ) : (<>
           <Sidebar activeTab={activeTab} gastosView={gastosView} onNavigate={navigate} userName={userDisplayName} userEmail={session?.user.email} open={drawerOpen} onOpenChange={setDrawerOpen} />
-          <div className="app-main">
+          <div className="app-main min-w-0 lg:ml-(--sidebar-width)">
           <MobileHeader
             title={screenTitle(activeTab, gastosView)}
             subtitle={activeTab === "inicio" ? `${greeting}${firstName ? ", " + firstName : ""}` : undefined}
@@ -1893,7 +1940,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             menuOpen={drawerOpen}
             onOpenMenu={() => setDrawerOpen(true)}
           />
-          <section className="dashboard" aria-labelledby="screen-title">
+          <section className="dashboard grid min-w-0 gap-4 safe-px pt-4 pb-[calc(env(safe-area-inset-bottom,0px)+48px)] md:px-6 lg:mx-auto lg:w-full lg:max-w-[calc(var(--content-width)+64px)] lg:gap-5 lg:px-8 lg:pt-5 lg:pb-8" aria-labelledby="screen-title">
             {activeTab === "inicio" && <DashboardOverview
               loading={!dataLoaded}
               balancesHidden={balancesHidden}
@@ -1983,7 +2030,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   <label>{(() => { const selected = investmentAssets.find((item) => item.id === investmentAssetId); return selected && KIND_BY_ID[effectiveKind(selected)].mode === "amount" ? "Quantidade de títulos/cotas" : "Quantidade de cotas"; })()}<input inputMode="decimal" value={investmentQuantity} onChange={(event) => setInvestmentQuantity(event.target.value)} placeholder="Ex.: 10" required /></label>
                   <label>{(() => { const selected = investmentAssets.find((item) => item.id === investmentAssetId); return selected && KIND_BY_ID[effectiveKind(selected)].mode === "amount" ? "Preço unitário / PU" : "Preço por cota"; })()} ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentUnitPrice} onChange={(event) => setInvestmentUnitPrice(event.target.value)} placeholder="Informe o preço de referência" required /></label>
                   <label>Taxas ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentFees} onChange={(event) => setInvestmentFees(event.target.value)} required /></label>
-                  <label>Data<input type="date" value={investmentDate} onChange={(event) => setInvestmentDate(event.target.value)} required /></label>
+                  <DatePicker label="Data" value={investmentDate} onChange={(value) => setInvestmentDate(value)} required />
                   <p className="investment-total-preview" aria-live="polite">Total estimado da operação: <strong>{(() => { const q = Number(normalizeInvestmentQuantity(investmentQuantity)?.atoms ?? 0n) / 100_000_000; const p = Number(parseBrlAmount(investmentUnitPrice) ?? Number.NaN); const f = Number(parseBrlAmount(investmentFees, { allowZero: true }) ?? 0); const total = q * p + (investmentOperationType === "sell" ? -f : f); return Number.isFinite(total) && q > 0 && p > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL" }).format(total) : "—"; })()}</strong></p>
                   <button className="primary-button" type="submit" disabled={busy}>Registrar operação</button>
                 </form></details>}
@@ -1997,7 +2044,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                       <button className="quiet-button" type="submit" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Salvar referência</button>
                     </form></details>{assetActions(asset)}</li>;
                 })}</ul>}
-                <p className="helper-text">Preços informados manualmente são apenas referências e não alteram operações, saldos, custo médio ou resultado realizado, nem alimentam o Radar. Cotações automáticas da B3 permanecem desativadas até existir licença adequada. Cripto e renda fixa não têm feed automático.</p>
+                <p className="helper-text inline-flex items-center gap-1">Preços informados são referências manuais, não cotações automáticas.<InfoTip label="Sobre preços de referência">Não alteram operações, saldos, custo médio nem resultado, e não alimentam o Radar. Ações, FIIs, cripto e renda fixa ainda não têm cotação automática.</InfoTip></p>
               </section>
 
               <section className="subpanel radar-panel" aria-labelledby="radar-alerts-title">
@@ -2023,7 +2070,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               )}
               <div className="radar-fire-history">
                 <div className="transaction-heading"><strong>Últimos disparos</strong><span>{plural(radarFires.length, "registrado", "registrados")}</span></div>
-                {radarFires.length === 0 ? <EmptyState compact>Nenhum alerta foi disparado ainda. Os eventos serão registrados quando houver cotações recentes e uma condição for atingida.</EmptyState> : <ul className="account-list">{radarFires.slice(0, 20).map((fire) => {
+                {radarFires.length === 0 ? <EmptyState compact>Nenhum alerta disparado ainda.</EmptyState> : <ul className="account-list">{radarFires.slice(0, 20).map((fire) => {
                   const alertId = fire.alert_key.split(":")[0];
                   const alert = alerts.find((item) => item.id === alertId);
                   return <li key={fire.alert_key}><strong>{alert?.symbol ?? "Ativo"} · {alert?.condition_type === "daily_drop" ? "Queda diária" : alert?.condition_type === "above" ? "Preço acima" : "Preço abaixo"}</strong><span>Preço observado: {Number(fire.observed_price).toLocaleString("pt-BR", { maximumFractionDigits: 8 })}</span><small>Fonte: {fire.source ?? "não informada"} · Cotação de {fire.quote_observed_at ? new Date(fire.quote_observed_at).toLocaleString("pt-BR") : "horário indisponível"} · Alerta registrado {new Date(fire.fired_at).toLocaleString("pt-BR")}</small></li>;
@@ -2038,12 +2085,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                     <label>Ativo<select value={incomeAssetId} onChange={(event) => setIncomeAssetId(event.target.value)} required>{investmentAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.symbol} · {asset.name}</option>)}</select></label>
                     <label>Tipo<select value={incomeEventType} onChange={(event) => setIncomeEventType(event.target.value as IncomeEventRow["event_type"])}><option value="dividend">Dividendo</option><option value="jcp">Juros sobre capital próprio</option><option value="distribution">Distribuição</option><option value="coupon">Cupom</option><option value="interest">Juros</option><option value="amortization">Amortização</option><option value="other">Outro</option></select></label>
                     <label>Valor (R$)<input inputMode="decimal" value={incomeAmount} onChange={(event) => setIncomeAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                    <label>Data de referência<input type="date" value={incomeReferenceDate} onChange={(event) => setIncomeReferenceDate(event.target.value)} required /></label>
-                    <label>Data de pagamento<input type="date" min={incomeReferenceDate} value={incomePaymentDate} onChange={(event) => setIncomePaymentDate(event.target.value)} /></label>
+                    <DatePicker label="Data de referência" value={incomeReferenceDate} onChange={(value) => setIncomeReferenceDate(value)} required />
+                    <DatePicker label="Data de pagamento" min={incomeReferenceDate} value={incomePaymentDate} onChange={(value) => setIncomePaymentDate(value)} />
                     <label>Situação<select value={incomeStatus} onChange={(event) => { const next = event.target.value as IncomeEventRow["status"]; setIncomeStatus(next); if (next !== "received") setIncomeDestinationAccountId(""); }}><option value="announced">Anunciado</option><option value="planned">Previsto</option><option value="received" disabled={!incomeSettlementReady}>Recebido</option><option value="cancelled">Cancelado</option></select></label>
                     {incomeStatus === "received" && incomeSettlementReady && <label>Destino do provento<select value={incomeDestinationAccountId} onChange={(event) => setIncomeDestinationAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}{account.account_type === "investment" ? " · reinvestir no caixa da corretora" : " · receber na conta"}</option>)}</select></label>}
-                    {incomeStatus === "received" && !incomeSettlementReady && <p className="helper-text">A liquidação em conta será habilitada após a migration financeira ser ativada no Supabase.</p>}
-                    {incomeStatus === "received" && investmentAssets.find((asset) => asset.id === incomeAssetId)?.currency === "USD" && <p className="helper-text">Ativos em USD podem ter proventos previstos, mas o crédito em conta ficará bloqueado até existir conversão cambial explícita.</p>}
+                    {incomeStatus === "received" && !incomeSettlementReady && <p className="helper-text">O crédito em conta para proventos ainda não está disponível.</p>}
+                    {incomeStatus === "received" && investmentAssets.find((asset) => asset.id === incomeAssetId)?.currency === "USD" && <p className="helper-text">Proventos em USD não são creditados em conta (sem conversão de moeda).</p>}
                     <button className="primary-button" type="submit" disabled={busy}>Registrar provento</button>
                   </form></details>
                 </>}
@@ -2053,7 +2100,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   return <li key={item.id}><strong>{asset?.symbol ?? "Ativo"} · {item.event_type.toUpperCase()}</strong><span>{formatInvestmentCents(decimalToCents(amount), asset?.currency ?? "BRL")} · {item.status === "received" ? (item.settlement_state === "settled" ? "Recebido · lançado no saldo" : "Recebido · sem conciliação") : item.status === "cancelled" ? "Cancelado" : item.status === "planned" ? "Previsto" : "Anunciado"}</span><small>Referência: {formatDateBR(item.reference_date)}{item.payment_date ? ` · Pagamento: ${formatDateBR(item.payment_date)}` : ""}</small></li>;
                 })}</ul>}
                 <div className="income-calendar"><strong>Próximos pagamentos</strong>{incomeEvents.filter((item) => item.payment_date && item.payment_date >= todayInBrazil() && ["announced","planned"].includes(item.status)).sort((a,b) => (a.payment_date ?? "").localeCompare(b.payment_date ?? "")).slice(0,6).map((item) => { const asset = investmentAssets.find((entry) => entry.id === item.asset_id); return <div key={item.id}><span>{formatDateBR(item.payment_date)}</span><b>{asset?.symbol ?? "Ativo"}</b><strong>{formatInvestmentCents(decimalToCents(item.announced_amount), asset?.currency ?? "BRL")}</strong></div>; })}{!incomeEvents.some((item) => item.payment_date && item.payment_date >= todayInBrazil() && ["announced","planned"].includes(item.status)) && <EmptyState compact>Nenhum pagamento futuro cadastrado.</EmptyState>}</div>
-                <p className="helper-text">Os valores são lançados manualmente e não são previsões automáticas de mercado. Somente itens marcados como recebidos entram no total recebido; o histórico não altera automaticamente o saldo da conta.</p>
+                <p className="helper-text">Valores lançados por você. Só os recebidos entram no total.</p>
               </section>
             </section>
 
@@ -2066,7 +2113,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   <label>Nome da meta<input value={goalName} onChange={(event) => setGoalName(event.target.value)} maxLength={100} placeholder="Ex.: Reserva de emergência" required /></label>
                   <label>Valor desejado (R$)<input inputMode="decimal" value={goalTarget} onChange={(event) => setGoalTarget(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                   <label>Contribuição mensal planejada (R$)<input inputMode="decimal" value={goalMonthly} onChange={(event) => setGoalMonthly(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                  <label>Mês desejado (opcional)<input type="month" value={goalTargetMonth} onChange={(event) => setGoalTargetMonth(event.target.value)} /></label>
+                  <MonthPicker label="Mês desejado (opcional)" value={goalTargetMonth} onChange={(value) => setGoalTargetMonth(value)} />
                   <button className="primary-button" type="submit" disabled={busy}>Criar meta</button>
                 </form></details>
                 {goals.length === 0 ? <EmptyState compact>Crie uma meta e registre contribuições para acompanhar sua evolução.</EmptyState> : <ul className="account-list">{goals.map((goal) => {
@@ -2085,13 +2132,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                     </form></details>
                   </li>;
                 })}</ul>}
-                <p className="helper-text">As contribuições são registradas em histórico e atualizam o total de forma atômica. O valor planejado mensal não é contabilizado como dinheiro guardado.</p>
+                <p className="helper-text">O valor planejado por mês não conta como dinheiro guardado.</p>
               </section>
               {signedIn && supabase && session && <ReceivablesPanel client={supabase} userId={session.user.id} accounts={accounts} onNotice={setNotice} onLedgerChange={requestLedgerRefresh} />}
             </section>
             <section className="panel" id="gastos" hidden={activeTab !== "gastos"} aria-labelledby="accounts-title">
               <h2 id="accounts-title" className="sr-only">Gastos: lançamentos, contas, cartões e orçamentos</h2>
-              <div className="segmented" role="tablist" aria-label="Seções de gastos">{GASTOS_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={gastosView === view.id} className={gastosView === view.id ? "active" : ""} onClick={() => setGastosView(view.id)}>{view.label}</button>)}</div>
               <div className="area-summary" hidden={gastosView !== "lancamentos"} aria-label="Resumo da área de gastos">
                 <article><span>Contas</span><strong>{accounts.length}</strong><small>{accounts.length === 1 ? "cadastrada" : "cadastradas"}</small></article>
                 <article><span>Cartões</span><strong>{cards.length}</strong><small>{cards.length === 1 ? "cadastrado" : "cadastrados"}</small></article>
@@ -2118,10 +2164,9 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingAccountId?"Salvar alterações":"Adicionar conta"}</button>{editingAccountId&&<button className="quiet-button" type="button" onClick={()=>{setEditingAccountId(null);setAccountName("");setAccountInstitutionKey("");setOpeningBalance("0,00");if(accountDrawerRef.current)accountDrawerRef.current.open=false;}}>Cancelar</button>}</div>
  </form></details>
  {accounts.length===0?<EmptyState compact>Cadastre sua primeira conta para começar.</EmptyState>:<div className="finance-card-grid">{accounts.map((account)=>{const bank=findBank(account.institution_logo_key)??findBankByCode(account.institution_code);return <article className="finance-account-card finance-credit-card" key={account.id}>
-  <div className="finance-card-top"><span className="finance-card-icon finance-account-bank-icon" aria-hidden="true">{bank?.logoPath ? <img className="finance-bank-logo" src={bank.logoPath} alt="" /> : account.account_type === "cash" ? <Banknote size={22} strokeWidth={1.8} /> : account.account_type === "investment" ? <TrendingUp size={22} strokeWidth={1.8} /> : account.account_type === "savings" ? <Wallet size={22} strokeWidth={1.8} /> : <Landmark size={22} strokeWidth={1.8} />}</span><span className={account.is_primary?"finance-account-type-pill is-primary":"finance-account-type-pill"}>{account.is_primary?"Principal":account.account_type==="savings"?"Poupança":account.account_type==="cash"?"Dinheiro":account.account_type==="investment"?"Investimentos":account.account_type==="checking"?"Conta corrente":"Outra conta"}</span></div>
+  <div className="finance-card-top"><span className="finance-card-icon finance-account-bank-icon" aria-hidden="true">{bank?.logoPath ? <img className="finance-bank-logo" src={bank.logoPath} alt="" /> : account.account_type === "cash" ? <Banknote size={22} strokeWidth={1.8} /> : account.account_type === "investment" ? <TrendingUp size={22} strokeWidth={1.8} /> : account.account_type === "savings" ? <Wallet size={22} strokeWidth={1.8} /> : <Landmark size={22} strokeWidth={1.8} />}</span><span className="flex min-w-0 items-center gap-1"><span className={account.is_primary?"finance-account-type-pill is-primary":"finance-account-type-pill"}>{account.is_primary?"Principal":account.account_type==="savings"?"Poupança":account.account_type==="cash"?"Dinheiro":account.account_type==="investment"?"Investimentos":account.account_type==="checking"?"Conta corrente":"Outra conta"}</span><ActionsMenu label={`Ações da conta ${account.name}`} disabled={busy} items={[{ label: "Editar", icon: Pencil, onSelect: () => beginAccountEdit(account) }, { label: "Excluir", icon: Trash2, destructive: true, onSelect: () => void archiveAccount(account) }]} /></span></div>
   <div className="finance-account-identity"><strong>{account.name}</strong><small>{bank?.name||account.institution_name||"Instituição não informada"}</small></div>
   <div className="finance-account-balance"><span>Saldo atual</span><b>{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(accountBalances[account.id]??Number(account.opening_balance))}</b></div>
-  <div className="finance-card-actions"><button className="quiet-button" type="button" disabled={busy} onClick={()=>beginAccountEdit(account)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={()=>void archiveAccount(account)}>Excluir</button></div>
  </article>;})}</div>}
 </section>
 
@@ -2134,12 +2179,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</button>{editingCardId&&<button className="quiet-button" type="button" onClick={()=>{setEditingCardId(null);setCardName("");setCardInstitution("");setCardLastFour("");setCardBrand("Visa");setCardLimit("0,00");setCardClosingDay("10");setCardDueDay("17");if(cardDrawerRef.current)cardDrawerRef.current.open=false;}}>Cancelar</button>}</div>
  </form></details>
  {cards.length===0?<EmptyState compact>Nenhum cartão cadastrado.</EmptyState>:<div className="finance-card-grid">{cards.map((card)=>{const used=cardCommittedAmounts[card.id]??0,total=Number(card.credit_limit),available=Math.max(0,total-used);const issuer=findBankByName(card.institution_name)??findBankByName(card.name);const isDmIssuer=/\bdm\b|dmcard/i.test(card.institution_name)||/\bdm\b|dmcard/i.test(card.name);const brandSlug=({"Visa":"visa","Mastercard":"mastercard","Elo":"elo","American Express":"amex","Hipercard":"hipercard","Diners Club":"dinersclub","Discover":"discover","JCB":"jcb","UnionPay":"unionpay"} as Record<string,string>)[card.brand??""];const invoicePaymentsForCard=invoicePayments.filter((item)=>item.card_id===card.id&&item.invoice_closing_date===invoiceClosingDate).map((item)=>({amountCents:Math.round(Number(item.amount)*100),date:item.payment_date,accountId:item.account_id}));const cardInvoice=calculateInvoice(card.id,card.closing_day,card.due_day,cardInvoiceEntries,invoiceClosingDate,invoicePaymentsForCard,todayInBrazil());return <article className="finance-credit-card" key={card.id}>
-  <div className="finance-card-top"><span className="finance-card-icon" aria-label={`Emissor: ${card.institution_name}`}>{isDmIssuer?<img className="finance-dm-app-icon" src="https://www.vocedm.com.br/portal/wp-content/uploads/2025/06/logo_main_white_small-1.svg" alt="DM" />:issuer?<img className="brand-tile" src={issuer.logoPath} alt={`Logo ${issuer.name}`} />:<span className="finance-issuer-fallback">{card.institution_name.slice(0,2).toUpperCase()}</span>}</span><span className={`finance-card-brand-mark is-${brandSlug??"generic"}`} aria-label={`Bandeira ${card.brand||"Crédito"}`}>{card.brand==="Mastercard"&&<span className="finance-network-symbol mastercard-symbol" aria-hidden="true"><i/><i/></span>}<span className="finance-network-word">{card.brand==="American Express"?"AMEX":card.brand==="Diners Club"?"DINERS":card.brand==="Sem bandeira"?"PRIVATE LABEL":card.brand||"CRÉDITO"}</span></span></div><strong>{card.name}</strong><small className="finance-card-institution">{card.institution_name} · final {card.last_four}</small>
+  <div className="finance-card-top"><span className="finance-card-icon" aria-label={`Emissor: ${card.institution_name}`}>{isDmIssuer?<img className="finance-dm-app-icon" src="https://www.vocedm.com.br/portal/wp-content/uploads/2025/06/logo_main_white_small-1.svg" alt="DM" />:issuer?<img className="brand-tile" src={issuer.logoPath} alt={`Logo ${issuer.name}`} />:<span className="finance-issuer-fallback">{card.institution_name.slice(0,2).toUpperCase()}</span>}</span><span className="flex min-w-0 items-center justify-end gap-1"><span className={`finance-card-brand-mark is-${brandSlug??"generic"}`} aria-label={`Bandeira ${card.brand||"Crédito"}`}>{card.brand==="Mastercard"&&<span className="finance-network-symbol mastercard-symbol" aria-hidden="true"><i/><i/></span>}<span className="finance-network-word">{card.brand==="American Express"?"AMEX":card.brand==="Diners Club"?"DINERS":card.brand==="Sem bandeira"?"PRIVATE LABEL":card.brand||"CRÉDITO"}</span></span><ActionsMenu label={`Ações do cartão ${card.name}`} disabled={busy} items={[{ label: "Editar", icon: Pencil, onSelect: () => beginCardEdit(card) }, { label: "Excluir", icon: Trash2, destructive: true, onSelect: () => void archiveCard(card) }]} /></span></div><strong>{card.name}</strong><small className="finance-card-institution">{card.institution_name} · final {card.last_four}</small>
   <span className="finance-card-label">Limite disponível</span><b className="finance-card-balance">{new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(available)}</b>
   <ProgressBar className="finance-limit-track" value={total>0?Math.min(100,used/total*100):0} label={`Limite usado do cartão ${card.name}`} tone={total>0&&used/total>=0.9?"negative":total>0&&used/total>=0.7?"warning":"accent"} /><div className="finance-card-meta"><span>Usado {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(used)}</span><span>Total {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(total)}</span></div><small className="finance-card-institution">Fecha dia {card.closing_day} · Vence dia {card.due_day}</small>
-  <div className="finance-card-invoice"><div className="finance-card-invoice-summary"><span>Fatura · fechamento {formatDateBR(invoiceClosingDate)}</span><strong>{formatBRL(cardInvoice.remainingCents/100)} <small>em aberto</small></strong></div><button className="primary-button finance-pay-invoice-button" type="button" disabled={busy||cardInvoice.remainingCents<=0||!accounts.some((account)=>account.account_type!=="investment")} onClick={()=>{setInvoicePaymentCardId(card.id);setInvoicePaymentOpenCardId((current)=>current===card.id?null:card.id);setInvoicePaymentAmount(formatBrlInput(String(cardInvoice.remainingCents/100)));}}>Pagar fatura</button>{invoicePaymentOpenCardId===card.id&&<form className="finance-form finance-inline-invoice-form" onSubmit={(event)=>void registerInvoicePayment(event)}><label>Fechamento da fatura<input type="date" value={invoiceClosingDate} onChange={(event)=>setInvoiceClosingDate(event.target.value)} required/></label><label>Conta para pagamento<select value={invoicePaymentAccountId} onChange={(event)=>setInvoicePaymentAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.filter((account)=>account.account_type!=="investment").map((account)=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label><label>Valor a pagar (R$)<input inputMode="decimal" value={invoicePaymentAmount} onChange={(event)=>setInvoicePaymentAmount(formatBrlInput(event.target.value))} placeholder="0,00" required/></label><label>Data do pagamento<input type="date" max={todayInBrazil()} value={invoicePaymentDate} onChange={(event)=>setInvoicePaymentDate(event.target.value)} required/></label><button className="primary-button" type="submit" disabled={busy||!invoicePaymentAccountId}>Confirmar pagamento</button><button className="quiet-button" type="button" onClick={()=>setInvoicePaymentOpenCardId(null)}>Cancelar</button></form>}</div><div className="finance-card-actions"><button className="quiet-button" type="button" disabled={busy} onClick={()=>beginCardEdit(card)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={()=>void archiveCard(card)}>Excluir</button></div>
+  <div className="finance-card-invoice"><div className="finance-card-invoice-summary"><span>Fatura · fechamento {formatDateBR(invoiceClosingDate)}</span><strong>{formatBRL(cardInvoice.remainingCents/100)} <small>em aberto</small></strong></div><button className="primary-button finance-pay-invoice-button" type="button" disabled={busy||cardInvoice.remainingCents<=0||!accounts.some((account)=>account.account_type!=="investment")} onClick={()=>{setInvoicePaymentCardId(card.id);setInvoicePaymentOpenCardId((current)=>current===card.id?null:card.id);setInvoicePaymentAmount(formatBrlInput(String(cardInvoice.remainingCents/100)));}}>Pagar fatura</button>{invoicePaymentOpenCardId===card.id&&<form className="finance-form finance-inline-invoice-form" onSubmit={(event)=>void registerInvoicePayment(event)}><DatePicker label="Fechamento da fatura" value={invoiceClosingDate} onChange={(value) => { if (value) setInvoiceClosingDate(value); }} required /><label>Conta para pagamento<select value={invoicePaymentAccountId} onChange={(event)=>setInvoicePaymentAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.filter((account)=>account.account_type!=="investment").map((account)=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label><label>Valor a pagar (R$)<input inputMode="decimal" value={invoicePaymentAmount} onChange={(event)=>setInvoicePaymentAmount(formatBrlInput(event.target.value))} placeholder="0,00" required/></label><DatePicker label="Data do pagamento" max={todayInBrazil()} value={invoicePaymentDate} onChange={(value) => setInvoicePaymentDate(value)} required /><button className="primary-button" type="submit" disabled={busy||!invoicePaymentAccountId}>Confirmar pagamento</button><button className="quiet-button" type="button" onClick={()=>setInvoicePaymentOpenCardId(null)}>Cancelar</button></form>}</div>
  </article>;})}</div>}
-                <p className="helper-text">Cada cartão possui sua própria ação de pagamento. O valor é baixado da conta escolhida e libera o limite correspondente, sem duplicar despesas nos relatórios.</p>
+                <p className="helper-text">Pagar a fatura baixa o valor da conta escolhida e libera o limite, sem duplicar despesas.</p>
                 {invoicePayments.length > 0 && <ul className="account-list invoice-payment-list">{invoicePayments.slice(0,8).map((payment) => {
                   const card = cards.find((item) => item.id === payment.card_id);
                   const account = accounts.find((item) => item.id === payment.account_id);
@@ -2161,33 +2206,32 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   const exceeded = spent > limit;
                   return <li key={budget.id} className="budget-row"><strong className="budget-row-title">{category && <CategoryIcon category={category} size={28} />}{category?.name ?? "Categoria"}</strong><span>{formatCents(spent)} de {formatCents(limit)}</span><GoalProgress mode="budget" current={Number(spent)} target={Number(limit)} label={`Uso do orçamento de ${category?.name ?? "categoria"}`} format={(cents) => formatCents(BigInt(Math.round(cents)))} /><small>{exceeded ? "Limite ultrapassado" : percent > 80 ? "Perto do limite" : "Dentro do limite"}</small></li>;
                 })}</ul>}
-                <p className="helper-text">O gasto considera somente lançamentos de despesa com situação realizada e valor efetivamente liquidado no mês atual. Despesas previstas não entram no cálculo.</p>
+                <p className="helper-text">Conta só despesas realizadas neste mês; previstas ficam de fora.</p>
               </section>
               <section className="subpanel" hidden={gastosView !== "conexoes"} id="gastos-integracoes" aria-labelledby="whatsapp-title">
-                <div className="transaction-heading"><strong id="whatsapp-title">WhatsApp</strong><span>{moduleUnavailable("whatsapp") ? "Indisponível agora" : whatsappLink ? "Vinculado" : "Não vinculado"}</span></div>
+                <div className="transaction-heading"><strong id="whatsapp-title" className="inline-flex items-center gap-1">WhatsApp<InfoTip label="Sobre o WhatsApp">O envio e o recebimento de mensagens ainda não estão ativos. Nenhuma mensagem é enviada.</InfoTip></strong><span>{moduleUnavailable("whatsapp") ? "Indisponível agora" : whatsappLink ? "Vinculado" : "Não vinculado"}</span></div>
                 {moduleNotice("whatsapp")}
                 {whatsappLink ? <>
                   <p className="helper-text">Número vinculado: {whatsappLink.phone}</p>
                   <label className="inline-checkbox"><input type="checkbox" checked={whatsappSummaryEnabled} onChange={(event) => setWhatsappSummaryEnabled(event.target.checked)} /> Aceito receber um resumo financeiro semanal por WhatsApp.</label>
                   <div className="alert-actions"><button className="primary-button" type="button" onClick={() => void saveWhatsappSummaryPreference()} disabled={busy}>Salvar consentimento</button><button className="quiet-button danger-button" type="button" onClick={() => void unlinkWhatsapp()} disabled={busy}>Desvincular</button></div>
                 </> : <>
-                  <p className="helper-text">Gere um código temporário para vincular seu número quando o provedor oficial estiver configurado. Gerar o código não ativa resumos nem envia mensagens.</p>
+                  <p className="helper-text">Vincule seu número com um código temporário. Isso não ativa resumos.</p>
                   <button className="primary-button" type="button" onClick={() => void generateWhatsappLinkCode()} disabled={busy}>Gerar código de vinculação</button>
                   {whatsappLinkCode && <p className="notice" aria-live="polite">Código temporário: <strong>{whatsappLinkCode}</strong>. Expira em 10 minutos.</p>}
                 </>}
-                <p className="helper-text">O envio e o recebimento reais ainda não estão ativos: falta escolher/configurar o provedor e o número oficial. Nenhuma mensagem foi enviada.</p>
               </section>
               <section className="subpanel" hidden={gastosView !== "conexoes"} aria-labelledby="push-title">
                 <div className="transaction-heading"><strong id="push-title">Notificações neste dispositivo</strong><span>{moduleUnavailable("notificacoes") ? "Indisponível agora" : `${pushSubscriptions.length} ${pushSubscriptions.length === 1 ? "inscrição" : "inscrições"} na conta`}</span></div>
                 {moduleNotice("notificacoes")}
-                <p className="helper-text">Ative para receber avisos quando o serviço de envio Push estiver configurado no backend. A permissão é solicitada pelo navegador.</p>
+                <p className="helper-text inline-flex items-center gap-1">Receba avisos neste aparelho.<InfoTip label="Sobre as notificações">O navegador pede sua permissão. Os avisos chegam quando o serviço de envio estiver ativo.</InfoTip></p>
                 <button className="primary-button" type="button" onClick={() => void togglePushNotifications()} disabled={busy}>
                   {pushSubscriptions.length > 0 ? "Gerenciar notificações deste dispositivo" : "Ativar notificações"}
                 </button>
               </section>
               <section className="subpanel" hidden={gastosView !== "conexoes"} id="gastos-importacao" aria-labelledby="imports-title">
                 <div className="transaction-heading"><strong id="imports-title">Importar extrato bancário</strong><span>CSV / OFX</span></div>
-                <p className="helper-text">Selecione o destino e um arquivo de até 5 MB. A prévia identifica duplicados antes de criar lançamentos realizados.</p>
+                <p className="helper-text">Arquivo de até 5 MB. Você revisa a prévia, sem duplicados, antes de importar.</p>
                 <div className="finance-form">
                   <label>Destino<select value={importDestinationType} onChange={(event) => { const next = event.target.value as "account" | "card"; setImportDestinationType(next); setImportDestinationId(next === "account" ? accounts[0]?.id ?? "" : cards[0]?.id ?? ""); setImportPreview([]); setImportFileName(""); }}><option value="account">Conta</option><option value="card">Cartão</option></select></label>
                   <label>{importDestinationType === "account" ? "Conta" : "Cartão"}<select value={importDestinationId} onChange={(event) => { setImportDestinationId(event.target.value); setImportPreview([]); setImportFileName(""); }} required><option value="">Selecione</option>{(importDestinationType === "account" ? accounts : cards).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -2214,19 +2258,19 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   {recurrenceFrequency === "weekly" && <label>Dia da semana<select value={recurrenceWeekday} onChange={(event) => setRecurrenceWeekday(event.target.value)}>{["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"].map((day,index) => <option key={day} value={index}>{day}</option>)}</select></label>}
                   {(recurrenceFrequency === "monthly" || recurrenceFrequency === "yearly") && <label>Dia do mês<input type="number" min="1" max="31" value={recurrenceMonthDay} onChange={(event) => setRecurrenceMonthDay(event.target.value)} required /></label>}
                   {recurrenceFrequency === "yearly" && <label>Mês<select value={recurrenceMonth} onChange={(event) => setRecurrenceMonth(event.target.value)}>{["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"].map((month,index) => <option key={month} value={index+1}>{month}</option>)}</select></label>}
-                  <label>Começa em<input type="date" value={recurrenceStart} onChange={(event) => setRecurrenceStart(event.target.value)} required /></label>
-                  <label>Termina em (opcional)<input type="date" min={recurrenceStart} value={recurrenceEnd} onChange={(event) => setRecurrenceEnd(event.target.value)} /></label>
+                  <DatePicker label="Começa em" value={recurrenceStart} onChange={(value) => setRecurrenceStart(value)} required />
+                  <DatePicker label="Termina em (opcional)" min={recurrenceStart} value={recurrenceEnd} onChange={(value) => setRecurrenceEnd(value)} />
                   <CategoryCombobox {...categoryPickerProps} label="Categoria" kind={recurrenceKind} value={recurrenceCategoryId} onChange={setRecurrenceCategoryId} />
                   <label>Conta<select value={recurrenceAccountId} onChange={(event) => { setRecurrenceAccountId(event.target.value); if (event.target.value) setRecurrenceCardId(""); }}><option value="">Não vinculada</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
                   <label>Cartão<select value={recurrenceCardId} onChange={(event) => { setRecurrenceCardId(event.target.value); if (event.target.value) setRecurrenceAccountId(""); }} disabled={recurrenceKind !== "expense"}><option value="">Não vincular cartão</option>{cards.map((card) => <option key={card.id} value={card.id}>{card.name} · final {card.last_four}</option>)}</select></label>
                   <button className="primary-button" type="submit" disabled={busy}>Criar recorrência</button>
                 </form></details>
                 {recurrences.length === 0 ? <EmptyState compact>Cadastre uma regra para acompanhar despesas e receitas periódicas.</EmptyState> : <ul className="account-list">{recurrences.map((rule) => <li key={rule.id}><strong>{rule.name} · {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(rule.amount))}</strong><span>{rule.kind === "income" ? "Receita" : "Despesa"} · {({daily:"Diária",weekly:"Semanal",biweekly:"Quinzenal",monthly:"Mensal",yearly:"Anual",interval:"Por intervalo"})[rule.frequency]}</span><small>Próxima data: {new Date(`${rule.next_occurrence_on}T12:00:00`).toLocaleDateString("pt-BR")} · {rule.is_active ? "Ativa" : "Pausada"}<button className="quiet-button" type="button" disabled={busy} onClick={() => void toggleRecurrence(rule)}>{rule.is_active ? "Pausar" : "Reativar"}</button></small></li>)}</ul>}
-                <p className="helper-text">A regra apenas programa a próxima ocorrência. A geração de lançamentos será ativada com o processamento idempotente da agenda, sem marcar valores como realizados.</p>
+                <p className="helper-text">A regra agenda a próxima data; ainda não cria lançamentos sozinha.</p>
               </section>
               <section className="subpanel transactions-section" id="gastos-lancamentos" hidden={gastosView !== "lancamentos"} aria-labelledby="transactions-title">
               <div className="finance-section-heading transactions-heading"><div><strong id="transactions-title">Lançamentos</strong><span className="card-caption">{Math.min(transactionLimit, transactions.length)} de {transactions.length}</span></div><button type="button" className="primary-button" onClick={() => openTransactionForm("expense")}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Novo lançamento</button></div>
-              {transactions.length === 0 ? <EmptyState icon={ReceiptText} title="Nenhum lançamento ainda">Seus lançamentos aparecerão aqui.</EmptyState> : <ul className="transaction-list">{transactions.slice(0, transactionLimit).map((item) => { const category = categories.find((entry) => entry.id === item.category_id); const expanded = expandedTransactionId === item.id || editingTransactionId === item.id; return <li key={item.id} className={expanded ? "is-expanded" : ""}><button type="button" className="transaction-main" aria-expanded={expanded} onClick={() => setExpandedTransactionId(expanded ? null : item.id)}><TransactionGlyph kind={item.kind} description={item.description} category={category} /><span className="transaction-text"><strong>{item.description}</strong><small>{item.kind === "transfer" ? `${accounts.find((account) => account.id === item.transfer_from_account_id)?.name ?? "Origem"} → ${accounts.find((account) => account.id === item.transfer_to_account_id)?.name ?? "Destino"}` : category?.name ?? (item.kind === "income" ? "Receita" : "Despesa")}{item.card_id ? " · cartão" : ""} · {formatDateBR(item.transaction_date)}</small></span><span className="transaction-amount"><strong className={item.kind === "income" ? "amount-income" : item.kind === "transfer" ? "amount-neutral" : "amount-expense"}>{item.kind === "income" ? "+" : item.kind === "expense" ? "−" : ""}{formatBRL(item.amount)}</strong>{item.status !== "paid" && <small className={"badge status-pill " + (item.status === "planned" ? "badge-warning planned" : "badge-neutral cancelled")}>{item.status === "planned" ? "Previsto" : "Cancelado"}</small>}</span></button>{expanded && <div className="transaction-row-actions">{receiptFiles.some((file) => file.transaction_id === item.id) && <button className="quiet-button" type="button" disabled={busy} onClick={() => void openReceiptFile(item.id)}>Abrir comprovante</button>}<button className="quiet-button" type="button" disabled={busy} onClick={() => beginTransactionEdit(item)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={() => void deleteTransaction(item)}>Excluir</button></div>}{editingTransactionId === item.id && <form className="transaction-edit-form" onSubmit={(event) => { event.preventDefault(); void saveTransactionEdit(item); }}><label>Descrição<input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={240} required /></label><label>Valor (R$)<input inputMode="decimal" value={editAmount} onChange={(event) => setEditAmount(formatBrlInput(event.target.value))} required /></label><label>Data<input type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} required /></label><label>Situação<select value={editStatus} onChange={(event) => setEditStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label><button className="primary-button" type="submit" disabled={busy}>Salvar alterações</button><button className="quiet-button" type="button" disabled={busy} onClick={() => setEditingTransactionId(null)}>Cancelar</button></form>}</li>; })}</ul>}
+              {transactions.length === 0 ? <EmptyState icon={ReceiptText} title="Nenhum lançamento ainda">Seus lançamentos aparecerão aqui.</EmptyState> : <ul className="transaction-list">{transactions.slice(0, transactionLimit).map((item) => { const category = categories.find((entry) => entry.id === item.category_id); const expanded = expandedTransactionId === item.id || editingTransactionId === item.id; return <li key={item.id} className={expanded ? "is-expanded" : ""}><button type="button" className="transaction-main" aria-expanded={expanded} onClick={() => setExpandedTransactionId(expanded ? null : item.id)}><TransactionGlyph kind={item.kind} description={item.description} category={category} /><span className="transaction-text"><strong>{item.description}</strong><small>{item.kind === "transfer" ? `${accounts.find((account) => account.id === item.transfer_from_account_id)?.name ?? "Origem"} → ${accounts.find((account) => account.id === item.transfer_to_account_id)?.name ?? "Destino"}` : category?.name ?? (item.kind === "income" ? "Receita" : "Despesa")}{item.card_id ? " · cartão" : ""} · {formatDateBR(item.transaction_date)}</small></span><span className="transaction-amount"><strong className={item.kind === "income" ? "amount-income" : item.kind === "transfer" ? "amount-neutral" : "amount-expense"}>{item.kind === "income" ? "+" : item.kind === "expense" ? "−" : ""}{formatBRL(item.amount)}</strong>{item.status !== "paid" && <small className={"badge status-pill " + (item.status === "planned" ? "badge-warning planned" : "badge-neutral cancelled")}>{item.status === "planned" ? "Previsto" : "Cancelado"}</small>}</span></button>{expanded && <div className="transaction-row-actions">{receiptFiles.some((file) => file.transaction_id === item.id) && <button className="quiet-button" type="button" disabled={busy} onClick={() => void openReceiptFile(item.id)}>Abrir comprovante</button>}<button className="quiet-button" type="button" disabled={busy} onClick={() => beginTransactionEdit(item)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={() => deleteTransaction(item)}>Excluir</button></div>}{editingTransactionId === item.id && <form className="transaction-edit-form" onSubmit={(event) => { event.preventDefault(); void saveTransactionEdit(item); }}><label>Descrição<input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={240} required /></label><label>Valor (R$)<input inputMode="decimal" value={editAmount} onChange={(event) => setEditAmount(formatBrlInput(event.target.value))} required /></label><DatePicker label="Data" value={editDate} onChange={(value) => setEditDate(value)} required /><label>Situação<select value={editStatus} onChange={(event) => setEditStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label><button className="primary-button" type="submit" disabled={busy}>Salvar alterações</button><button className="quiet-button" type="button" disabled={busy} onClick={() => setEditingTransactionId(null)}>Cancelar</button></form>}</li>; })}</ul>}
               {transactions.length > transactionLimit && <button className="secondary-button load-more" type="button" onClick={() => setTransactionLimit((limit) => limit + TRANSACTION_PAGE_SIZE)}>Mostrar mais lançamentos</button>}
               </section>
             </section>
@@ -2260,7 +2304,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   <label>Descrição<input value={receiptDraft.description ?? ""} onChange={(event) => patchReceiptDraft("description", event.target.value)} maxLength={80} required /></label>
                   <label>Tipo<select value={receiptDraft.kind ?? "expense"} onChange={(event) => patchReceiptDraft("kind", event.target.value as "income" | "expense")}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
                   <label>Valor (R$)<input inputMode="decimal" value={receiptDraft.amount ?? ""} onChange={(event) => patchReceiptDraft("amount", formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                  <label>Data<input type="date" value={receiptDraft.date ?? ""} onChange={(event) => patchReceiptDraft("date", event.target.value)} required /></label>
+                  <DatePicker label="Data" value={receiptDraft.date ?? ""} onChange={(value) => patchReceiptDraft("date", value)} required />
                   <CategoryCombobox {...categoryPickerProps} label="Categoria" kind={receiptDraft.kind ?? "expense"} value={categories.find((category) => category.kind === (receiptDraft.kind ?? "expense") && category.name.toLowerCase() === (receiptDraft.category ?? "").trim().toLowerCase())?.id ?? ""} onChange={(id) => patchReceiptDraft("category", categories.find((category) => category.id === id)?.name ?? null)} />
                   <label>Forma de pagamento<input value={receiptDraft.payment_method ?? ""} onChange={(event) => patchReceiptDraft("payment_method", event.target.value || null)} maxLength={40} placeholder="Opcional" /></label>
                 </div>}
@@ -2296,6 +2340,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           <QuickEntryModal open={quickEntryOpen} step={quickEntryStep} kind={txKind} form={transactionForm} onBack={() => setQuickEntryStep("choose")} onClose={() => setQuickEntryOpen(false)} onSelect={openTransactionForm} onOpenPlanning={() => { setQuickEntryOpen(false); goTo("planejamento"); }} />
         </>)}
       </div>
+      <Toaster />
+      </TooltipProvider>
     </main>
   );
 }

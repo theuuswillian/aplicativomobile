@@ -16,8 +16,11 @@ const toIso = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}
 /* ===================== Campo ===================== */
 
 type BaseProps = {
-  /** Rótulo visível (associado ao campo de texto). */
-  label: ReactNode;
+  /** Rótulo visível (associado ao campo de texto). Omita quando o rótulo vem de fora (use `id` no <label htmlFor>). */
+  label?: ReactNode;
+  /** Ids de mensagens de erro/dica (aria-describedby) quando a validação é feita pelo formulário. */
+  describedBy?: string;
+  invalid?: boolean;
   required?: boolean;
   disabled?: boolean;
   min?: string;
@@ -56,7 +59,7 @@ const TRIGGER = "absolute top-1/2 right-1 inline-grid size-9 -translate-y-1/2 cu
  * Substitui o input type=date nativo (que segue o idioma do sistema e varia entre iOS/Android/desktop).
  * A validação (obrigatória, mínimo, máximo, data inexistente) usa a validação nativa do formulário.
  */
-export function DatePicker({ label, value, onChange, required, disabled, min, max, id, name, className }: DatePickerProps) {
+export function DatePicker({ label, value, onChange, required, disabled, min, max, id, name, className, describedBy, invalid }: DatePickerProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const [open, setOpen] = useState(false);
@@ -75,13 +78,14 @@ export function DatePicker({ label, value, onChange, required, disabled, min, ma
   const disabledDays = [min ? { before: fromIso(min) as Date } : null, max ? { after: fromIso(max) as Date } : null].filter((item): item is { before: Date } | { after: Date } => item !== null);
 
   return <div className={cn("grid min-w-0 gap-1.5", className)} data-slot="date-picker">
-    <label htmlFor={inputId}>{label}</label>
+    {label != null && <label htmlFor={inputId}>{label}</label>}
     <div className="relative min-w-0">
       <input ref={inputRef} id={inputId} name={name} className={FIELD_INPUT} value={text} onChange={handleChange}
-        inputMode="numeric" autoComplete="off" placeholder="dd/mm/aaaa" maxLength={10} required={required} disabled={disabled} />
+        inputMode="numeric" autoComplete="off" placeholder="dd/mm/aaaa" maxLength={10} required={required} disabled={disabled}
+        aria-describedby={describedBy} aria-invalid={invalid || undefined} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className={TRIGGER} disabled={disabled} aria-label={`Abrir calendário${typeof label === "string" ? ": " + label : ""}`}>
+          <button type="button" className={TRIGGER} disabled={disabled} aria-label="Abrir calendário" aria-describedby={inputId}>
             <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </PopoverTrigger>
@@ -117,7 +121,7 @@ const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "
 const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 /** Seletor de mês em português (mm/aaaa) com grade de meses; substitui o input type=month. */
-export function MonthPicker({ label, value, onChange, required, disabled, min, max, id, name, className }: MonthPickerProps) {
+export function MonthPicker({ label, value, onChange, required, disabled, min, max, id, name, className, describedBy, invalid }: MonthPickerProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const [open, setOpen] = useState(false);
@@ -135,13 +139,14 @@ export function MonthPicker({ label, value, onChange, required, disabled, min, m
   };
 
   return <div className={cn("grid min-w-0 gap-1.5", className)} data-slot="month-picker">
-    <label htmlFor={inputId}>{label}</label>
+    {label != null && <label htmlFor={inputId}>{label}</label>}
     <div className="relative min-w-0">
       <input ref={inputRef} id={inputId} name={name} className={FIELD_INPUT} value={text} onChange={handleChange}
-        inputMode="numeric" autoComplete="off" placeholder="mm/aaaa" maxLength={7} required={required} disabled={disabled} />
+        inputMode="numeric" autoComplete="off" placeholder="mm/aaaa" maxLength={7} required={required} disabled={disabled}
+        aria-describedby={describedBy} aria-invalid={invalid || undefined} />
       <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) setYear(Number(value.slice(0, 4)) || currentYear); }}>
         <PopoverTrigger asChild>
-          <button type="button" className={TRIGGER} disabled={disabled} aria-label={`Escolher mês${typeof label === "string" ? ": " + label : ""}`}>
+          <button type="button" className={TRIGGER} disabled={disabled} aria-label="Escolher mês" aria-describedby={inputId}>
             <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </PopoverTrigger>
