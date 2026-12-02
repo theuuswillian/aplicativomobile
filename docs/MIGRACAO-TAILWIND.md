@@ -1,6 +1,6 @@
 # Migração para Tailwind CSS v4 + shadcn/ui
 
-**Status:** Fase 1 concluída na branch `feat/tailwind-fase-1` (PR em rascunho). Fases 2 e 3 planejadas abaixo.
+**Status:** Fase 1 publicada (PR #33). Fase 2 em andamento na branch `feat/tailwind-fase-2` (PR em rascunho) — ver "Fase 2 (andamento)". Fase 3 planejada abaixo.
 
 ## Como está montado
 
@@ -68,7 +68,33 @@ Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-exp
 - Relatórios em Tailwind, valores sem quebra e com fonte fluida.
 - Regras antigas sem uso removidas de `app.css` (verificado por varredura de classes em `src/`, `index.html` e `tests/`).
 
-## Fase 2 (próxima)
+## Fase 2 (andamento)
+
+Feito na branch `feat/tailwind-fase-2`:
+
+- **Lançamentos** (`src/features/transactions/TransactionsScreen.tsx`, regras puras em `transaction-groups.ts`): lista agrupada por dia
+  com cabeçalho fixo (abaixo do cabeçalho de 56px no celular) e saldo do dia (receitas − despesas; transferências e cancelados fora),
+  filtros em pílulas (Todos, Despesas, Receitas, Transferências, Previstos) com contagem, linha toca → detalhes (data, situação,
+  conta/cartão, pagamento) e ações no menu ⋯ (Abrir comprovante, Editar, Excluir — o "Desfazer" continua), esqueleto no formato da lista,
+  estado vazio com ação e estado vazio do filtro. Resumo (contas, cartões, despesas do mês) e "Gastos por categoria" no mesmo arquivo.
+- **Contas e cartões** (`src/features/accounts/FinanceCards.tsx`): `AccountCard`, `CreditCardTile` e `CardBrandMark`. Superfícies,
+  brilho e sombras viraram tokens (`--finance-*` em `tokens.css`, tema escuro e claro) e as cores das bandeiras viraram
+  `--brand-*` / `text-brand-*` (com versões legíveis no tema claro). Limite disponível e fatura respeitam "ocultar saldos".
+  Pagamentos de fatura em lista com menu ⋯.
+- **Orçamentos/Recorrências**, **Conexões**, **Metas** (lista de metas), **Ajustes** e as seções do App em **Investimentos**
+  (Carteira, Radar, Proventos): `SectionHeader` com ícone, listas com valores `tabular-nums`, ações secundárias no menu ⋯
+  (pausar/reativar recorrência e alerta, excluir alerta), botões do design system com 44px no celular.
+- Regras antigas sem uso apagadas de `app.css` (varredura de classes em `src/`, `index.html` e `tests/`).
+
+Ainda na folha antiga (próximos passos da Fase 2):
+
+- Componentes de Investimentos: `FixedIncomeHub`, `IncomeGoalsPanel`, `PortfolioAllocation`, `InvestmentForm`, `InvestmentAssetActions`.
+- `ReceivablesPanel` (empréstimos, devoluções, horas extras).
+- `QuickEntryModal` + formulário de lançamento, `CategoryCombobox`, gráficos (`CashflowChart`, `DonutChart`), `GoalProgress`.
+- Formulários dentro de `<details className="management-drawer">` (classes `finance-form`, `primary-button`) e a lista genérica
+  `.account-list` — trocar pelo padrão único (Dialog/Sheet no celular) descrito abaixo.
+
+### Plano original da Fase 2
 
 - Migrar as telas restantes que ainda usam a folha antiga: Lançamentos (lista e edição), Contas e cartões (`.finance-*`),
   Orçamentos/Recorrências, Conexões, Investimentos (`FixedIncomeHub`, `PortfolioAllocation`, `InvestmentForm`, `IncomeGoalsPanel`),
