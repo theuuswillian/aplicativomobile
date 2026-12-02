@@ -132,6 +132,8 @@ test("tipos de investimento em duas colunas no celular", async ({ page }, testIn
   const dialog = page.getByRole("dialog", { name: "Adicionar investimento" });
   const options = dialog.locator(".investment-kind-option");
   await expect(options).toHaveCount(9);
+  // A folha entra deslizando (translateY): medir as duas opções no meio da animação dá alturas diferentes.
+  await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
   const first = await options.nth(0).boundingBox();
   const second = await options.nth(1).boundingBox();
   const viewport = page.viewportSize();
