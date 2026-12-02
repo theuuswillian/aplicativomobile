@@ -1,0 +1,87 @@
+# Migração para Tailwind CSS v4 + shadcn/ui
+
+**Status:** Fase 1 concluída na branch `feat/tailwind-fase-1` (PR em rascunho). Fases 2 e 3 planejadas abaixo.
+
+## Como está montado
+
+| Peça | Onde | Observação |
+|---|---|---|
+| Tailwind v4 | `@tailwindcss/vite` em `vite.config.ts` | Sem `tailwind.config.*`; tudo em CSS (`@theme`). |
+| Entrada de estilos | `src/styles/index.css` | Camadas `theme → base → legacy → components → utilities`. |
+| Folha antiga | `src/styles/app.css` (+ `tokens.css`) | Importada na camada `legacy`: qualquer utilitário vence uma regra antiga sem `!important`. |
+| Preflight | **não importado** | Zeraria margens/títulos/botões das telas antigas. Componentes novos declaram fundo e borda. |
+| Tokens | `tokens.css` (valores) → `@theme inline` em `index.css` (nomes) | Tema claro (`[data-theme="light"]`) funciona sem variantes `dark:`. |
+| Alias | `@/` → `src/` (`tsconfig*.json`, `vite.config.ts`) | Mesmo alias do shadcn. |
+| shadcn | `components.json` (style new-york, ícones lucide) | Primitivas em `src/components/ui/` com nomes minúsculos. |
+| `cn()` | `src/lib/utils.ts` | `clsx` + `tailwind-merge` já ensinado sobre `text-title/section/body/caption`, `rounded-card/control/pill`, `shadow-overlay`. |
+| Portais | `src/components/ui/portal.ts` | Diálogos, menus, popovers e dicas montam **dentro de `.app-shell`** para herdar tokens e tema. |
+
+### Primitivas disponíveis (`@/components/ui`)
+`Button`/`IconButton`, `Card` + `SectionHeader`, `Badge`, `Dialog`/`Modal`, `Skeleton`/`KpiSkeleton`/`ListSkeleton`, `ProgressBar`,
+`EmptyState`, `KpiCard`, `Sparkline`, `DropdownMenu`, `ActionsMenu` (botão ⋯), `Popover`, `Tooltip` + `InfoTip`, `Tabs` (pílula deslizante),
+`Toaster` + `toast` + `toastWithUndo`, `NumberTicker`, `Calendar` (pt-BR), `DatePicker`/`MonthPicker`.
+
+Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-export-components`): as variantes `cva` ficam em
+`button-variants.ts` / `badge-variants.ts` e `toast`/`toastWithUndo` em `toast.ts`. Importe tudo pelo índice `@/components/ui`.
+
+## Regras de tokens (obrigatórias)
+
+1. **Só tokens.** A paleta padrão do Tailwind foi removida (`--color-*: initial`): `bg-red-500`, `text-zinc-400`, `bg-white` não existem.
+   Use `bg-primary`, `bg-surface`, `bg-elevated`, `text-foreground`, `text-muted-foreground`, `text-positive`, `text-negative-on-soft`,
+   `border-border`, `ring-ring` etc. (lista completa em `@theme inline`, `src/styles/index.css`).
+2. **Nenhum hex em `.tsx`** — nem em string (`"#10b981"`), nem em classe arbitrária (`bg-[#10b981]`). Cor nova = variável nova em
+   `tokens.css` (tema escuro **e** claro) + nome em `@theme inline`. Os testes `tests/source-guards.test.ts` barram hex e paleta padrão.
+3. **Valores** sempre com `tabular-nums`; valores em destaque também com `whitespace-nowrap` e fonte fluida
+   (`text-[clamp(...cqi...)]` dentro de `@container`) em vez de quebrar "R$ 10.300," / "00".
+4. **Campos** com 16px abaixo de 1024px (evita zoom do iOS) — já garantido por `.app-shell input` em `app.css`.
+5. **Toque**: alvos de 44px (`min-h-11`, `size-11`) no celular.
+6. **Datas**: nunca `input type="date|month"`. Use `DatePicker`/`MonthPicker` (texto dd/mm/aaaa com máscara + calendário pt-BR;
+   o valor continua ISO `aaaa-mm-dd` / `aaaa-mm`). Conversões e validação em `src/lib/date-input.ts`.
+7. **Classes de teste**: ao migrar uma tela, mantenha as classes que os testes e2e procuram (ex.: `.overview-hero`,
+   `.overview-balance-value`, `.kpi-grid .kpi-card`, `.sidebar`, `.screen-header`) ao lado dos utilitários; depois apague a regra
+   antiga correspondente em `app.css`.
+
+## Como adicionar um componente do shadcn/ui ou do 21st.dev
+
+1. Copie o código do componente para `src/components/ui/<nome-minusculo>.tsx` (ou rode `npx shadcn@latest add <nome>` —
+   o `components.json` já aponta os aliases; revise o arquivo gerado antes de commitar).
+2. Instale a dependência Radix/terceira que ele usar com `npx -y npm@11.21.2 install <pacote>` (mantém o lockfile no formato do CI).
+3. Troque cores por tokens: `bg-background`/`bg-card`/`bg-popover`/`text-muted-foreground` já existem com os nomes do shadcn;
+   remova `dark:` (o tema vem das variáveis) e qualquer hex/`bg-zinc-*`.
+4. Se ele usa portal (Dialog, Popover, DropdownMenu, Tooltip, Select…), passe `container={portalContainer()}` ao `*.Portal`.
+5. Textos em português; rótulos acessíveis (`aria-label`) em botões só com ícone.
+6. Exporte em `src/components/ui/index.ts` e rode `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+7. Animações: use `animate-pop-in/out`, `animate-fade-in/out`, `animate-sheet-in` (definidas em `@theme`) e respeite
+   `prefers-reduced-motion` quando a animação for contínua.
+
+## Fase 1 (esta PR)
+
+- Base Tailwind v4, tokens mapeados (inclui nomes do shadcn e tema claro), `cn()`, alias `@/`, primitivas acima.
+- Sidebar e MobileHeader em Tailwind.
+- `App.tsx`: `.app-main`/`.dashboard` em Tailwind; `TooltipProvider` + `Toaster` montados; faixa de abas duplicada de Gastos
+  removida (a navegação é a gaveta); todas as datas viraram `DatePicker`/`MonthPicker` (App, ReceivablesPanel, InvestmentForm);
+  Editar/Excluir de contas e cartões no menu ⋯; exclusão de lançamento com "Desfazer" (5 s; confirma ao sair da página/conta);
+  textos de Conexões, Investimentos e Relatórios encurtados (detalhes em ⓘ); Metas com formulários de empréstimo, devolução e
+  horas extras atrás de botões.
+- Visão Geral (`DashboardOverview`, `OverviewHero`) em Tailwind, com `NumberTicker`, esqueletos no formato real, grade bento
+  ≥1024px, cartão de boas-vindas para conta nova, abas 6/12 meses no Fluxo mensal.
+- Relatórios em Tailwind, valores sem quebra e com fonte fluida.
+- Regras antigas sem uso removidas de `app.css` (verificado por varredura de classes em `src/`, `index.html` e `tests/`).
+
+## Fase 2 (próxima)
+
+- Migrar as telas restantes que ainda usam a folha antiga: Lançamentos (lista e edição), Contas e cartões (`.finance-*`),
+  Orçamentos/Recorrências, Conexões, Investimentos (`FixedIncomeHub`, `PortfolioAllocation`, `InvestmentForm`, `IncomeGoalsPanel`),
+  Metas/Recebíveis, Ajustes, `QuickEntryModal`, `CategoryCombobox`, gráficos (`CashflowChart`, `DonutChart`).
+- Trocar `<details className="management-drawer">` por um padrão único (Dialog/Sheet no celular, Popover/inline no desktop).
+- `Select` do shadcn no lugar dos `<select>` onde a busca ajudar (bancos, categorias).
+- Reduzir o pacote JS (a Fase 1 adicionou ~88 kB gz): avaliar trocar `react-day-picker` + `date-fns` por um calendário próprio
+  (a grade de mês já existe no `MonthPicker`), e medir o custo de `tailwind-merge`/`sonner`. Divisão de código continua
+  bloqueada enquanto `public/sw.js` só pré-carrega os assets do `index.html`.
+- Apagar de `app.css` cada bloco assim que a tela correspondente migrar.
+
+## Fase 3
+
+- Remover `app.css` e importar o preflight do Tailwind (com a base de `tokens.css` reduzida ao necessário).
+- Dividir `App.tsx` por tela (rotas/estado), sem mudar contratos com o Supabase.
+- Revisar o tema claro tela a tela e cobrir com testes visuais (capturas comparadas no CI).

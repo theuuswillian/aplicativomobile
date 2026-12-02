@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from
 import { ArrowLeft, Bitcoin, Building2, CandlestickChart, CheckCircle2, Globe, Landmark, Layers, PiggyBank, Shapes, Umbrella, type LucideIcon } from "lucide-react";
 import { INVESTMENT_CATALOG } from "../../data/investment-catalog";
 import { formatBrlInput } from "../../lib/money";
+import { DatePicker } from "../../components/ui/date-picker";
 import { normalizeInvestmentQuantity, parseDecimalInput } from "../../lib/investment-input";
 import {
   FIXED_INCOME_PRODUCTS, FUND_TYPES, INVESTMENT_KINDS, KIND_BY_ID, TREASURY_TITLES, effectiveIndexer, emptyDraft, formatCnpj, rateLabel,
@@ -241,12 +242,12 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
         <input {...inputProps("cotas")} inputMode="decimal" value={draft.cotas} placeholder="Ex.: 1.250,5" onChange={(event) => set("cotas", event.target.value)} />
       </Field>}
       {(creating || kind === "fixed_income") && <Field id={id("date")} label={dateLabel} error={errors.date}>
-        <input {...inputProps("date")} type="date" max={today} value={draft.date} onChange={(event) => set("date", event.target.value)} />
+        <DatePicker id={id("date")} describedBy={describedBy("date")} invalid={Boolean(errors.date)} max={today} value={draft.date} onChange={(value) => set("date", value)} />
       </Field>}
 
       {kind === "fixed_income" && <>
         <Field id={id("maturity")} label="Vencimento (se houver)" error={errors.maturity}>
-          <input {...inputProps("maturity")} type="date" min={draft.date || undefined} value={draft.maturity} onChange={(event) => set("maturity", event.target.value)} />
+          <DatePicker id={id("maturity")} describedBy={describedBy("maturity")} invalid={Boolean(errors.maturity)} min={draft.date || undefined} value={draft.maturity} onChange={(value) => set("maturity", value)} />
         </Field>
         <Field id={id("liquidity")} label="Liquidez">
           <select id={id("liquidity")} value={draft.liquidity} onChange={(event) => set("liquidity", event.target.value as InvestmentDraft["liquidity"])}><option value="unknown">Não informada</option><option value="daily">Diária</option><option value="at_maturity">Somente no vencimento</option><option value="grace_period">Após carência</option></select>
@@ -271,7 +272,7 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
           <input {...inputProps("ticker")} value={draft.ticker} maxLength={32} autoCapitalize="characters" onChange={(event) => set("ticker", event.target.value.toUpperCase())} />
         </Field>
         <Field id={id("nextYieldDate")} label="Próxima data de rendimento" error={errors.nextYieldDate}>
-          <input {...inputProps("nextYieldDate")} type="date" min={draft.date || undefined} max={draft.maturity || undefined} value={draft.nextYieldDate} onChange={(event) => set("nextYieldDate", event.target.value)} />
+          <DatePicker id={id("nextYieldDate")} describedBy={describedBy("nextYieldDate")} invalid={Boolean(errors.nextYieldDate)} min={draft.date || undefined} max={draft.maturity || undefined} value={draft.nextYieldDate} onChange={(value) => set("nextYieldDate", value)} />
         </Field>
         <Field id={id("frequency")} label="Periodicidade do rendimento">
           <select id={id("frequency")} value={draft.frequency} onChange={(event) => set("frequency", event.target.value as InvestmentDraft["frequency"])}><option value="daily">Diário (dias úteis)</option><option value="monthly">Mensal</option><option value="semiannual">Semestral</option><option value="at_maturity">No vencimento</option></select>

@@ -92,7 +92,9 @@ test("falha em dado essencial mostra aviso com Tentar novamente que recarrega", 
 });
 
 test("adiciona ação, renda fixa e fundo com campos por tipo, validação e fallback de classe", async ({ page, browserName }) => {
-  test.skip(browserName === "webkit", "input type=date sem suporte equivalente no WebKit de Linux");
+  // A data já é um campo pt-BR que funciona no WebKit; o motivo agora é o mock: no WebKit de Linux do
+  // Playwright, o POST interceptado com preflight CORS chega sem corpo (status -1), e o teste confere os corpos.
+  test.skip(browserName === "webkit", "POST interceptado sem corpo no WebKit de Linux do Playwright");
   const posts: Post[] = [];
   await signIn(page, posts, { rejectNewAssetClasses: true });
   await page.goto("/");

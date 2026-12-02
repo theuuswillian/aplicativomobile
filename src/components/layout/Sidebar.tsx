@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { ChartNoAxesColumn, X } from "lucide-react";
 import { SIDEBAR_GROUPS, isSidebarActive, type DashboardTab, type GastosView, type NavDestination } from "./navigation";
+import { cn } from "@/lib/utils";
+import { IconButton } from "../ui";
 import { decideDrawerSnap, drawerOffset, isDrawerSwipeBlocked, isInOpenZone, lockDrawerDirection } from "./drawer-gesture";
 
 type SidebarProps = {
@@ -16,19 +19,6 @@ type SidebarProps = {
 
 const MOBILE_QUERY = "(max-width: 1023.98px)";
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex='-1'])";
-
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia(query);
-    const update = () => setMatches(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, [query]);
-  return matches;
-}
 
 type Drag = {
   startX: number; startY: number; startT: number; lastX: number; lastT: number;
@@ -171,11 +161,22 @@ export function Sidebar({ activeTab, gastosView, onNavigate, userName, userEmail
   const hiddenDrawer = drawerMode && !open && !dragging;
 
   return <>
-    {drawerMode && <div ref={overlayRef} className={"sidebar-overlay" + (open ? " is-open" : "") + (dragging ? " is-dragging" : "")} aria-hidden="true" onClick={() => setOpen(false)} />}
+    {drawerMode && <div ref={overlayRef} aria-hidden="true" onClick={() => setOpen(false)}
+      className={cn("sidebar-overlay fixed inset-0 z-[65] bg-overlay",
+        open ? "visible opacity-100 [transition:opacity_260ms_ease,visibility_0s]" : "invisible opacity-0 [transition:opacity_260ms_ease,visibility_0s_linear_260ms]",
+        open && "is-open", dragging && "is-dragging visible [transition:none]")} />}
     <aside
       ref={asideRef}
       id="app-sidebar"
-      className={"sidebar" + (open ? " is-open" : "") + (dragging ? " is-dragging" : "")}
+      className={cn(
+        "sidebar fixed inset-y-0 left-0 flex flex-col overflow-y-auto overscroll-contain border-r border-border bg-sidebar",
+        // Gaveta (<1024px): fora da tela por transform; o gesto escreve o transform inline enquanto arrasta.
+        "z-[70] w-[min(86vw,300px)] pt-[max(16px,env(safe-area-inset-top,0px))] pr-3 pb-[max(16px,env(safe-area-inset-bottom,0px))] pl-[max(12px,env(safe-area-inset-left,0px))] shadow-overlay will-change-transform",
+        open ? "is-open visible [transform:translate3d(0,0,0)] [transition:transform_260ms_cubic-bezier(.2,.8,.2,1),visibility_0s]" : "invisible [transform:translate3d(-100%,0,0)] [transition:transform_260ms_cubic-bezier(.2,.8,.2,1),visibility_0s_linear_260ms]",
+        dragging && "is-dragging visible [transition:none]",
+        // Desktop (≥1024px): fixa, 240px, sempre visível.
+        "lg:visible lg:z-30 lg:w-60 lg:px-3 lg:pt-6 lg:pb-4 lg:shadow-none lg:will-change-auto lg:[transform:none] lg:[transition:none]",
+      )}
       data-dragging={dragging ? "true" : undefined}
       role={drawerMode ? "dialog" : undefined}
       aria-modal={drawerMode && open ? "true" : undefined}
@@ -183,29 +184,34 @@ export function Sidebar({ activeTab, gastosView, onNavigate, userName, userEmail
       aria-hidden={hiddenDrawer ? "true" : undefined}
       inert={hiddenDrawer || undefined}
     >
-      <div className="sidebar-top">
-        <a className="brand sidebar-brand" href="/" onClick={(event) => { event.preventDefault(); onNavigate(SIDEBAR_GROUPS[0].items[0]); }}>
-          <span className="brand-mark" aria-hidden="true"><ChartNoAxesColumn size={18} strokeWidth={2} /></span>
-          <span>Grana<span className="brand-accent">Viva</span></span>
+      <div className="mb-6 flex items-center justify-between gap-2">
+        <a className="brand mx-2 inline-flex items-center gap-2.5 rounded-lg text-base font-bold tracking-tight text-foreground no-underline" href="/" onClick={(event) => { event.preventDefault(); onNavigate(SIDEBAR_GROUPS[0].items[0]); }}>
+          <span className="grid size-[30px] place-items-center rounded-control bg-primary text-primary-foreground" aria-hidden="true"><ChartNoAxesColumn size={18} strokeWidth={2} /></span>
+          <span>Grana<span className="text-primary">Viva</span></span>
         </a>
-        {drawerMode && <button type="button" className="icon-button sidebar-close" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={18} strokeWidth={1.75} aria-hidden="true" /></button>}
+        {drawerMode && <IconButton icon={X} label="Fechar menu" onClick={() => setOpen(false)} />}
       </div>
-      <nav className="sidebar-nav" aria-label="Navegação principal">
-        {SIDEBAR_GROUPS.map((group) => <div className="sidebar-group" key={group.label}>
-          <span className="sidebar-group-label">{group.label}</span>
+      <nav className="grid gap-5" aria-label="Navegação principal">
+        {SIDEBAR_GROUPS.map((group) => <div className="grid gap-0.5" key={group.label}>
+          <span className="px-3 pb-2 text-caption font-medium tracking-[.04em] text-muted-foreground uppercase">{group.label}</span>
           {group.items.map((item) => {
             const active = isSidebarActive(item, activeTab, gastosView);
             const Icon = item.icon;
-            return <button key={item.id} type="button" data-nav={item.id} className={"sidebar-item" + (active ? " active" : "")} aria-current={active ? "page" : undefined} onClick={() => onNavigate(item)}>
+            return <button key={item.id} type="button" data-nav={item.id} aria-current={active ? "page" : undefined} onClick={() => onNavigate(item)}
+              className={cn("sidebar-item flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control border-0 px-3 text-left text-sm font-medium transition-colors duration-150 lg:min-h-10",
+                active ? "active bg-elevated text-foreground [&>svg]:text-primary" : "bg-transparent text-muted-foreground hover:bg-elevated hover:text-foreground")}>
               <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>{item.label}</span>
             </button>;
           })}
         </div>)}
       </nav>
-      <div className="sidebar-user">
-        <span className="account-avatar is-small" aria-hidden="true">{initials}</span>
-        <span className="sidebar-user-text"><strong>{userName || "Minha conta"}</strong>{userEmail && <small>{userEmail}</small>}</span>
+      <div className="mt-auto flex items-center gap-3 rounded-card border border-border p-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-caption font-bold text-primary-on-soft" aria-hidden="true">{initials}</span>
+        <span className="grid min-w-0">
+          <strong className="truncate text-sm font-semibold">{userName || "Minha conta"}</strong>
+          {userEmail && <small className="truncate text-caption text-muted-foreground">{userEmail}</small>}
+        </span>
       </div>
     </aside>
   </>;

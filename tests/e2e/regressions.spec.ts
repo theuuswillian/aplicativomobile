@@ -7,6 +7,7 @@ const ACCOUNT_ID = "40000000-0000-4000-8000-000000000001";
 const CARD_ID = "50000000-0000-4000-8000-000000000001";
 const today = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const br = (date: Date) => `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
 const monthStart = iso(new Date(today.getFullYear(), today.getMonth(), 1));
 
 const openNav = async (page: Page, id: string) => {
@@ -68,9 +69,10 @@ test("não quebra com valores numéricos do PostgREST e formata saldo, emprésti
 });
 
 test("cria meta com mês desejado e registra pagamento de fatura", async ({ page, browserName }) => {
-  // O WebKit de Linux usado no CI não implementa os seletores nativos de mês/data como o Safari do iPhone;
-  // o fluxo é validado no Chromium, e a validação de datas tem teste unitário em money-parsing.test.ts.
-  test.skip(browserName === "webkit", "input type=month/date sem suporte equivalente no WebKit de Linux");
+  // Datas e meses agora são campos de texto em pt-BR (dd/mm/aaaa, mm/aaaa) e funcionam no WebKit.
+  // Só a conferência do corpo dos POSTs fica no Chromium: no WebKit de Linux do Playwright, o POST
+  // interceptado com preflight CORS chega sem corpo (status -1), limitação do mock, não do app.
+  const checkPosts = browserName !== "webkit";
   const posts: Array<{ table: string; body: Record<string, unknown> }> = [];
   await signIn(page, posts);
   await page.goto("/");
@@ -79,26 +81,31 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
   await goalDrawer.locator("summary").click();
   await goalDrawer.getByLabel("Nome da meta").fill("Viagem");
   await goalDrawer.getByLabel("Valor desejado (R$)").fill("500000");
-  await goalDrawer.getByLabel("Mês desejado (opcional)").fill("2027-05");
+  await goalDrawer.getByLabel("Mês desejado (opcional)").fill("05/2027");
+  await expect(goalDrawer.getByLabel("Mês desejado (opcional)")).toHaveValue("05/2027");
   await goalDrawer.getByRole("button", { name: "Criar meta" }).click();
-  await expect.poll(() => posts.find((post) => post.table === "goals")?.body.target_month).toBe("2027-05-01");
-  expect(posts.find((post) => post.table === "goals")?.body.target_amount).toBe("5000.00");
+  if (checkPosts) {
+    await expect.poll(() => posts.find((post) => post.table === "goals")?.body.target_month).toBe("2027-05-01");
+    expect(posts.find((post) => post.table === "goals")?.body.target_amount).toBe("5000.00");
+  }
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await openNav(page, "cartoes");
-  await expect(page.getByRole("tab", { name: "Contas", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab")).toHaveCount(0);
   const testCard = page.locator("#gastos-cartoes .finance-credit-card", { hasText: "Cartão teste" });
   await expect(testCard).toBeVisible();
   await testCard.getByRole("button", { name: "Pagar fatura" }).click();
-  await testCard.getByLabel("Fechamento da fatura").fill(iso(today));
+  await testCard.getByLabel("Fechamento da fatura").fill(br(today));
+  await expect(testCard.getByLabel("Fechamento da fatura")).toHaveValue(br(today));
   await testCard.getByLabel("Valor a pagar (R$)").fill("30000");
   await testCard.getByRole("button", { name: "Confirmar pagamento" }).click();
+  if (!checkPosts) return;
   await expect.poll(() => posts.find((post) => post.table === "card_invoice_payments")?.body.amount).toBe("300.00");
   expect(posts.find((post) => post.table === "card_invoice_payments")?.body.card_id).toBe(CARD_ID);
 });
 
 test("telas autenticadas não têm rolagem horizontal do celular ao desktop largo", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000); // 25 navegações × 5 larguras; o WebKit em paralelo passa de 60 s.
   await signIn(page, []);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
@@ -226,4 +233,62 @@ test("Visão Geral: cartão de saldo compacto no celular, 4 KPIs no desktop, sem
     await page.getByRole("button", { name: "Ocultar saldos" }).click();
     await expect(page.locator(".kpi-grid")).not.toContainText(/\d,\d\d/);
   }
+});
+
+test("excluir lançamento é desfazível e só apaga no servidor quando o aviso expira", async ({ page, browserName }) => {
+  await signIn(page, []);
+  const deletes: string[] = [];
+  page.on("request", (request) => { if (request.method() === "DELETE" && request.url().includes("/rest/v1/transactions")) deletes.push(request.url()); });
+  await page.goto("/");
+  await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
+  await openNav(page, "lancamentos");
+  const row = page.locator(".transaction-list li", { hasText: "Compra grande" });
+  await row.locator(".transaction-main").click();
+  await row.getByRole("button", { name: "Excluir", exact: true }).click();
+  await expect(page.locator(".transaction-list li", { hasText: "Compra grande" })).toHaveCount(0);
+  const toast = page.getByRole("region", { name: /Notificações/ }).getByText("Lançamento excluído");
+  await expect(toast).toBeVisible();
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(page.locator(".transaction-list li", { hasText: "Compra grande" })).toHaveCount(1);
+  await page.waitForTimeout(600);
+  expect(deletes).toHaveLength(0);
+
+  await page.locator(".transaction-list li", { hasText: "Compra grande" }).locator(".transaction-main").click();
+  await page.locator(".transaction-list li", { hasText: "Compra grande" }).getByRole("button", { name: "Excluir", exact: true }).click();
+  await expect.poll(() => deletes.length, { timeout: 9000 }).toBe(1);
+  // No WebKit de Linux do Playwright a resposta interceptada falha no CORS; o app então devolve a linha (comportamento correto em erro).
+  if (browserName !== "webkit") await expect(page.locator(".transaction-list li", { hasText: "Compra grande" })).toHaveCount(0);
+});
+
+test("contas e cartões: Editar/Excluir ficam no menu ⋯ e a data aceita dd/mm/aaaa digitada", async ({ page }) => {
+  await signIn(page, []);
+  await page.goto("/");
+  await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
+  await openNav(page, "cartoes");
+  const account = page.locator("#gastos-contas .finance-account-card", { hasText: "Conta principal" });
+  await expect(account.getByRole("button", { name: "Editar", exact: true })).toHaveCount(0);
+  await account.getByRole("button", { name: "Ações da conta Conta principal" }).click();
+  await expect(page.getByRole("menuitem", { name: "Excluir" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Editar" }).click();
+  await expect(page.locator("#gastos-contas details.management-drawer").first()).toHaveAttribute("open", "");
+  await expect(page.locator("#gastos-contas").getByLabel("Nome da conta")).toHaveValue("Conta principal");
+
+  await page.locator("#gastos-cartoes .finance-credit-card", { hasText: "Cartão teste" }).getByRole("button", { name: "Ações do cartão Cartão teste" }).click();
+  await expect(page.getByRole("menuitem", { name: "Editar" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Campo de data em pt-BR: máscara ao digitar, validação de data inexistente e calendário.
+  await page.getByRole("button", { name: "Pagar fatura" }).click();
+  const closing = page.locator("#gastos-cartoes").getByLabel("Fechamento da fatura");
+  await closing.fill("");
+  await closing.pressSequentially("31022026");
+  await expect(closing).toHaveValue("31/02/2026");
+  expect(await closing.evaluate((element) => (element as HTMLInputElement).validationMessage)).toBe("Data inválida.");
+  await closing.fill("");
+  await closing.pressSequentially("10112026");
+  await expect(closing).toHaveValue("10/11/2026");
+  expect(await closing.evaluate((element) => (element as HTMLInputElement).validity.valid)).toBe(true);
+  await page.locator("#gastos-cartoes .finance-inline-invoice-form").getByRole("button", { name: "Abrir calendário" }).last().click();
+  await expect(page.getByRole("grid")).toBeVisible();
+  await page.keyboard.press("Escape");
 });

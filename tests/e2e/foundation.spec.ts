@@ -107,7 +107,9 @@ test("publishes PWA metadata and an iOS home-screen icon", async ({ page }) => {
 });
 
 test("renders authenticated sections with accessible navigation in dark and light themes", async ({ page }) => {
-  test.setTimeout(90_000);
+  // 16 varreduras axe (4 áreas × 2 temas) mais a gaveta: no WebKit com 2 workers em paralelo o teste
+  // passa de 90 s sem nenhuma falha funcional (sozinho leva ~45 s). A cobertura é a mesma.
+  test.setTimeout(180_000);
   const user = {
     id: "11111111-1111-4111-8111-111111111111",
     aud: "authenticated",
@@ -302,7 +304,8 @@ test("renders authenticated sections with accessible navigation in dark and ligh
       await openNav(tab.nav);
       await expect(page.locator(tab.selector)).toBeVisible();
       if (tab.nav === "lancamentos") {
-        await page.getByRole("tab", { name: "Contas", exact: true }).click();
+        // A faixa de abas duplicada saiu; contas e cartões abrem pelo menu lateral.
+        await openNav("cartoes");
         const drawer = page.locator("#gastos-contas details.management-drawer").first();
         await drawer.locator("summary").click();
         await drawer.getByLabel("Nome da conta").fill("Conta Nubank de teste");
@@ -325,8 +328,8 @@ test("renders authenticated sections with accessible navigation in dark and ligh
         } else {
           await drawer.locator("summary").click();
         }
-        // Volta para a sub-aba de lançamentos, que é o destino ativo esperado.
-        await page.getByRole("tab", { name: "Lançamentos", exact: true }).click();
+        // Volta para Lançamentos, que é o destino ativo esperado.
+        await openNav("lancamentos");
       }
       if (tab.nav === "inicio") await expect(page.locator(".overview-balance-value")).toContainText("123,45");
       if (tab.nav === "ajustes") await expect(page.locator(".account-profile-card")).toBeVisible();
