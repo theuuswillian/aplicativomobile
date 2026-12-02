@@ -36,7 +36,7 @@ const TRANSACTIONS = [
   tx(6, "expense", "Netflix", 55.9),
 ];
 
-type Options = { delayTransactionsMs?: number };
+type Options = { holdTransactions?: Promise<void> };
 
 async function signIn(page: Page, options: Options = {}) {
   const user = { id: USER_ID, aud: "authenticated", role: "authenticated", email: "ana@granaviva.invalid", app_metadata: { provider: "email" }, user_metadata: { name: "Ana Exemplo" }, created_at: "2025-12-31T21:00:00Z" };
@@ -77,7 +77,7 @@ async function signIn(page: Page, options: Options = {}) {
     if (url.pathname.startsWith("/rest/v1/rpc/")) return json({});
     const table = url.pathname.split("/").pop() ?? "";
     if (request.method() !== "GET") return json([], 201);
-    if (table === "transactions" && options.delayTransactionsMs) await new Promise((resolve) => setTimeout(resolve, options.delayTransactionsMs));
+    if (table === "transactions" && options.holdTransactions) await options.holdTransactions;
     return json(tables[table] ?? []);
   });
   await page.addInitScript(({ sessionUser, accessToken }) => {
@@ -154,12 +154,17 @@ test("lançamentos: grupos por dia com total, filtros, menu ⋯ e acessibilidade
 
 test("lançamentos: esqueleto no formato da lista enquanto os dados carregam", async ({ page }) => {
   test.setTimeout(45_000);
-  await signIn(page, { delayTransactionsMs: 6000 });
+  // A resposta de lançamentos fica retida até o teste liberar: o esqueleto é conferido sem depender de tempo.
+  let release: () => void = () => undefined;
+  const holdTransactions = new Promise<void>((resolve) => { release = resolve; });
+  await signIn(page, { holdTransactions });
   await page.goto("/");
   await navigate(page, "lancamentos");
   const section = page.locator("#gastos-lancamentos");
   await expect(section).toHaveAttribute("aria-busy", "true");
   await expect(section.locator("[data-slot=skeleton]").first()).toBeVisible();
+  await expect(section.locator(".transaction-day")).toHaveCount(0);
+  release();
   await expect(section).not.toHaveAttribute("aria-busy", "true", { timeout: 15_000 });
   await expect(section.locator(".transaction-day")).toHaveCount(4);
 });
