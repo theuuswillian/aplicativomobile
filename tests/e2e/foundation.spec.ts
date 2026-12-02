@@ -107,7 +107,9 @@ test("publishes PWA metadata and an iOS home-screen icon", async ({ page }) => {
 });
 
 test("renders authenticated sections with accessible navigation in dark and light themes", async ({ page }) => {
-  test.setTimeout(90_000);
+  // 16 varreduras axe (4 áreas × 2 temas) mais a gaveta: no WebKit com 2 workers em paralelo o teste
+  // passa de 90 s sem nenhuma falha funcional (sozinho leva ~45 s). A cobertura é a mesma.
+  test.setTimeout(180_000);
   const user = {
     id: "11111111-1111-4111-8111-111111111111",
     aud: "authenticated",
