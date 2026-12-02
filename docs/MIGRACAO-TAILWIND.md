@@ -21,6 +21,9 @@
 `EmptyState`, `KpiCard`, `Sparkline`, `DropdownMenu`, `ActionsMenu` (botão ⋯), `Popover`, `Tooltip` + `InfoTip`, `Tabs` (pílula deslizante),
 `Toaster` + `toast` + `toastWithUndo`, `NumberTicker`, `Calendar` (pt-BR), `DatePicker`/`MonthPicker`.
 
+Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-export-components`): as variantes `cva` ficam em
+`button-variants.ts` / `badge-variants.ts` e `toast`/`toastWithUndo` em `toast.ts`. Importe tudo pelo índice `@/components/ui`.
+
 ## Regras de tokens (obrigatórias)
 
 1. **Só tokens.** A paleta padrão do Tailwind foi removida (`--color-*: initial`): `bg-red-500`, `text-zinc-400`, `bg-white` não existem.
