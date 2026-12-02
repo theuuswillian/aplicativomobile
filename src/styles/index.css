@@ -128,6 +128,18 @@
   --color-chart-6: var(--chart-6);
   --color-chart-7: var(--chart-7);
   --color-chart-8: var(--chart-8);
+
+  /* Bandeiras de cartão (texto da marca) */
+  --color-brand-visa: var(--brand-visa);
+  --color-brand-mastercard-red: var(--brand-mastercard-red);
+  --color-brand-mastercard-orange: var(--brand-mastercard-orange);
+  --color-brand-elo: var(--brand-elo);
+  --color-brand-amex: var(--brand-amex);
+  --color-brand-hipercard: var(--brand-hipercard);
+  --color-brand-dinersclub: var(--brand-dinersclub);
+  --color-brand-discover: var(--brand-discover);
+  --color-brand-jcb: var(--brand-jcb);
+  --color-brand-unionpay: var(--brand-unionpay);
 }
 
 /* Utilitários próprios */

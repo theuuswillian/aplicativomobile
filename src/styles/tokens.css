@@ -95,6 +95,28 @@
   --text-kpi: clamp(26px, 2.2vw + 14px, 32px);
   --transition-fast: 150ms ease;
 
+  /* Contas e cartões: superfícies em camadas (brilho sutil) e cores das bandeiras. */
+  --finance-card-border: color-mix(in srgb, var(--border-subtle) 72%, #8c8ca8 28%);
+  --finance-card-bg: radial-gradient(120% 100% at 100% 0%, rgb(115 105 190 / 12%), transparent 48%), linear-gradient(145deg, color-mix(in srgb, var(--bg-app) 90%, #242338 10%), var(--bg-app) 62%);
+  --finance-account-bg: radial-gradient(100% 120% at 100% 0%, rgb(105 132 210 / 13%), transparent 58%), linear-gradient(145deg, color-mix(in srgb, var(--bg-app) 88%, #25283b 12%), var(--bg-app) 70%);
+  --finance-invoice-bg: radial-gradient(110% 120% at 100% 0%, rgb(120 110 190 / 10%), transparent 56%), color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+  --finance-sheen: linear-gradient(90deg, transparent, rgb(190 178 255 / 42%), transparent);
+  --finance-card-shadow: inset 0 1px 0 rgb(255 255 255 / 4.5%), 0 10px 30px rgb(0 0 0 / 10%);
+  --finance-card-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 7%), 0 16px 36px rgb(0 0 0 / 16%), 0 0 24px rgb(130 112 220 / 7%);
+  --finance-icon-border: rgb(255 255 255 / 9%);
+  --finance-icon-bg: linear-gradient(145deg, color-mix(in srgb, var(--bg-elevated) 80%, #ffffff 4%), var(--bg-elevated));
+  --finance-icon-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 8px 18px rgb(0 0 0 / 14%);
+  --brand-visa: #f4f5ff;
+  --brand-mastercard-red: #eb4b36;
+  --brand-mastercard-orange: #f4a340;
+  --brand-elo: #f6c84b;
+  --brand-amex: #8fc8ff;
+  --brand-hipercard: #f26a5c;
+  --brand-dinersclub: #a8d7ee;
+  --brand-discover: #f4b36a;
+  --brand-jcb: #b8d4ff;
+  --brand-unionpay: #e7c5c5;
+
   min-height: 100vh;
   color: var(--text-primary);
   background: var(--bg-app);
@@ -136,6 +158,24 @@
   --chart-expense: #6366f1;
   --chart-grid: #e4e4e7;
   --chart-8: #71717a;
+  --finance-card-border: var(--border-subtle);
+  --finance-card-bg: radial-gradient(120% 100% at 100% 0%, rgb(99 102 241 / 6%), transparent 48%), linear-gradient(145deg, var(--bg-surface), var(--bg-surface) 62%);
+  --finance-account-bg: radial-gradient(100% 120% at 100% 0%, rgb(59 130 246 / 6%), transparent 58%), linear-gradient(145deg, var(--bg-surface), var(--bg-surface) 70%);
+  --finance-invoice-bg: var(--bg-app);
+  --finance-sheen: linear-gradient(90deg, transparent, rgb(99 102 241 / 18%), transparent);
+  --finance-card-shadow: 0 1px 2px rgb(9 9 11 / 6%);
+  --finance-card-shadow-hover: 0 8px 24px rgb(9 9 11 / 10%);
+  --finance-icon-border: rgb(9 9 11 / 8%);
+  --finance-icon-bg: var(--bg-surface);
+  --finance-icon-shadow: 0 1px 2px rgb(9 9 11 / 8%);
+  --brand-visa: #1a1f71;
+  --brand-elo: #7a5c00;
+  --brand-amex: #0b5cab;
+  --brand-hipercard: #b3261e;
+  --brand-dinersclub: #0a5c86;
+  --brand-discover: #9a4a00;
+  --brand-jcb: #0b4ea2;
+  --brand-unionpay: #9f1239;
   --shadow-overlay: 0 24px 64px rgb(9 9 11 / 18%);
 }
 

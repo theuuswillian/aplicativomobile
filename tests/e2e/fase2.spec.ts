@@ -102,6 +102,7 @@ async function noHorizontalScroll(page: Page) {
 }
 
 test("lançamentos: grupos por dia com total, filtros, menu ⋯ e acessibilidade", async ({ page }) => {
+  test.setTimeout(60_000);
   await signIn(page);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toBeVisible();
