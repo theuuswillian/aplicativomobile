@@ -86,21 +86,21 @@ body { min-width: 320px; }
 }
 
 /* ===================== Botões ===================== */
-.primary-button, .secondary-button, .quiet-button {
+.primary-button, .quiet-button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: var(--button-height); padding: 0 var(--space-4);
   border-radius: var(--radius-control); font-size: var(--text-md); font-weight: 600; line-height: 1.2;
   padding-block: 8px; text-align: center; cursor: pointer; text-decoration: none;
   transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 }
-.primary-button svg, .secondary-button svg, .quiet-button svg, .link-button svg, .text-button svg { flex: 0 0 auto; }
+.primary-button svg, .quiet-button svg, .link-button svg, .text-button svg { flex: 0 0 auto; }
 .primary-button { border: 1px solid transparent; background: var(--accent-primary); color: var(--text-on-accent); }
 .primary-button:hover:not(:disabled) { background: var(--accent-primary-hover); }
-.secondary-button, .quiet-button { border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); }
+.quiet-button { border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); }
 .quiet-button { min-height: 36px; padding: 0 var(--space-3); font-size: var(--text-sm); font-weight: 500; }
-.secondary-button:hover:not(:disabled), .quiet-button:hover:not(:disabled) { border-color: var(--border-focus); }
+.quiet-button:hover:not(:disabled) { border-color: var(--border-focus); }
 .danger-button { color: var(--negative); }
-.primary-button:active:not(:disabled), .secondary-button:active:not(:disabled), .quiet-button:active:not(:disabled) { transform: scale(.98); }
+.primary-button:active:not(:disabled), .quiet-button:active:not(:disabled) { transform: scale(.98); }
 .app-shell button:disabled { cursor: not-allowed; opacity: .5; }
 .text-button, .link-button {
   display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 2px;
@@ -150,7 +150,7 @@ body { min-width: 320px; }
 .app-shell input[type="file"] { width: 100%; padding: 8px; border: 1px dashed var(--border-focus); border-radius: var(--radius-control); background: var(--bg-input); color: var(--text-secondary); font-size: var(--text-sm); }
 .app-shell input[type="file"]::file-selector-button { margin-right: 10px; padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-primary); font-weight: 600; cursor: pointer; }
 .app-shell input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 18px; margin: 1px 0 0; accent-color: var(--accent-primary); }
-.app-shell .inline-checkbox, .app-shell .consent-row, .app-shell .overtime-select {
+.app-shell .inline-checkbox, .app-shell .consent-row {
   display: flex; align-items: flex-start; gap: var(--space-3);
   padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-control);
   background: var(--bg-input); color: var(--text-secondary); font-size: var(--text-sm); font-weight: 400; line-height: 1.5;
@@ -163,20 +163,13 @@ body { min-width: 320px; }
 .management-form-actions > * { flex: 1 1 140px; }
 
 /* ===================== Superfícies ===================== */
-.card, .panel, .subpanel, .receivable-card {
+.card, .panel, .subpanel {
   display: grid; gap: var(--space-4); min-width: 0;
   padding: var(--space-5);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
   background: var(--bg-surface);
 }
 .card { align-content: start; }
-
-.transaction-heading {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--space-3); row-gap: 4px; min-width: 0;
-}
-
-.transaction-heading > strong { color: var(--text-primary); font-size: var(--text-lg); font-weight: 600; }
-.transaction-heading > span { color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; }
 
 /* Cabeçalho de seção dentro das telas */
 
@@ -201,7 +194,7 @@ body { min-width: 320px; }
 .empty-state.is-compact { padding: var(--space-5) var(--space-4); }
 .empty-state p { max-width: 42ch; color: var(--text-secondary); }
 
-.empty-state .primary-button, .empty-state .secondary-button { margin-top: var(--space-2); }
+.empty-state .primary-button { margin-top: var(--space-2); }
 
 /* Selos */
 .badge {
@@ -423,13 +416,20 @@ body { min-width: 320px; }
 /* Metas de rendimentos (features/income-goals) */
 
 /* ===================== Metas e valores a receber ===================== */
-.receivables-panel { display: grid; gap: var(--space-4); }
-.receivables-summary { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.receivables-summary article { display: grid; gap: 2px; padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-surface); }
-.receivables-summary span { color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; }
-.receivables-summary strong { font-size: var(--text-xl); font-weight: 700; }
-.receivables-grid { display: grid; gap: var(--space-4); }
-.overtime-convert { padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+
+/* ===================== Investimentos ===================== */
+
+/* ===================== Investimentos ===================== */
+
+/* ===================== Investimentos ===================== */
+
+/* ===================== Investimentos ===================== */
+
+/* Metas de rendimentos (features/income-goals) */
+
+/* Metas de rendimentos (features/income-goals) */
+
+/* ===================== Metas e valores a receber ===================== */
 
 /* ===================== Relatórios ===================== */
 
@@ -446,7 +446,7 @@ body { min-width: 320px; }
 
 /* ===================== Breakpoints ===================== */
 @media (min-width: 560px) {
-  .finance-form:not(.recovery-form):not(.overtime-convert) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-form:not(.recovery-form) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .finance-form > .primary-button, .finance-form > .management-form-actions, .finance-form > .bank-selected, .finance-form > .investment-total-preview, .finance-form > p { grid-column: 1 / -1; }
   .finance-form > .primary-button { justify-self: start; min-width: 200px; }
   .receipt-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -455,14 +455,6 @@ body { min-width: 320px; }
   .modal-backdrop { align-items: center; }
   .segmented { display: inline-grid; justify-self: start; grid-template-columns: repeat(4, auto); }
   .segmented button { padding: 0 var(--space-4); font-size: var(--text-sm); }
-}
-
-@media (min-width: 768px) {
-  
-  
-  .receivables-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  
-  
 }
 
 /* Desktop: sidebar fixa de 240px e área principal centralizada (máx. 1280px). */
@@ -482,9 +474,8 @@ body { min-width: 320px; }
   
   
   .segmented { position: static; }
-  .card, .panel, .subpanel, .receivable-card { padding: var(--space-6); }
+  .card, .panel, .subpanel { padding: var(--space-6); }
   .dashboard > #gastos, .dashboard > #patrimonio, .dashboard > #planejamento { padding: 0; gap: var(--space-5); }
-  .receivables-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .toast { left: auto; right: var(--space-6); bottom: var(--space-6); transform: none; animation-name: gv-toast-desktop; }
   @keyframes gv-toast-desktop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .welcome { grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); align-items: center; gap: 72px; }
