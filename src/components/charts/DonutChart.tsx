@@ -16,9 +16,9 @@ export function DonutChart({ segments, label, centerValue, centerCaption, size =
   const circumference = 2 * Math.PI * radius;
   const gap = segments.length > 1 ? Math.min(2, circumference * 0.01) : 0;
   let offset = 0;
-  return <div className="donut" style={{ width: size, height: size }} role="img" aria-label={label}>
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      <circle cx={size / 2} cy={size / 2} r={radius} className="donut-track" strokeWidth={thickness} fill="none" />
+  return <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={label}>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="block animate-donut-in motion-reduce:animate-none">
+      <circle cx={size / 2} cy={size / 2} r={radius} className="stroke-elevated" strokeWidth={thickness} fill="none" />
       {total > 0 && segments.map((segment) => {
         const length = (Math.max(0, segment.value) / total) * circumference;
         const dash = Math.max(0, length - gap);
@@ -29,7 +29,7 @@ export function DonutChart({ segments, label, centerValue, centerCaption, size =
         return element;
       })}
     </svg>
-    <span className="donut-center" aria-hidden="true"><strong>{centerValue}</strong>{centerCaption && <small>{centerCaption}</small>}</span>
+    <span className="absolute inset-0 grid place-content-center justify-items-center text-center" aria-hidden="true"><strong className="text-[13px] font-bold tabular-nums text-foreground">{centerValue}</strong>{centerCaption && <small className="text-[11px] text-muted-foreground">{centerCaption}</small>}</span>
   </div>;
 }
 

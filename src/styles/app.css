@@ -54,14 +54,6 @@ body { min-width: 320px; }
 
 .screen-title { overflow: hidden; font-size: 18px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Botões fantasma: 44px de área de toque, sem borda, fundo suave só no hover/toque. */
-
-/* Ação "+": círculo de 36px dentro de 44px de toque; vira pílula com rótulo a partir de 768px. */
-
-/* Barra lateral: gaveta off-canvas abaixo de 1024px; fixa no desktop */
-
-/* Enquanto o dedo arrasta, a gaveta segue o toque sem transição (transform/opacity inline). */
-
 /* Tela pública */
 .public-layout {
   width: min(100%, 1120px); margin: 0 auto; min-height: 100dvh;
@@ -172,8 +164,6 @@ body { min-width: 320px; }
 
 /* Cabeçalho de seção dentro das telas */
 
-/* Cabeçalho de seção dentro das telas */
-
 .panel > p { color: var(--text-secondary); font-size: var(--text-md); }
 .panel > h2 { font-size: var(--text-xl); font-weight: 700; letter-spacing: -.02em; }
 /* Telas compostas por várias seções: o contêiner não desenha cartão. */
@@ -190,7 +180,6 @@ body { min-width: 320px; }
   padding: var(--space-6) var(--space-4); border: 1px dashed var(--border-subtle); border-radius: var(--radius-card);
   color: var(--text-secondary); font-size: var(--text-sm); text-align: center;
 }
-.empty-state.is-compact { padding: var(--space-5) var(--space-4); }
 .empty-state p { max-width: 42ch; color: var(--text-secondary); }
 
 .empty-state .primary-button { margin-top: var(--space-2); }
@@ -214,8 +203,6 @@ body { min-width: 320px; }
   animation: gv-shimmer 1.4s ease-in-out infinite;
 }
 @keyframes gv-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-
-@keyframes gv-pulse { 50% { opacity: .55; } }
 
 /* Gavetas (details) para formulários */
 .management-drawer, .account-data-details {
@@ -320,42 +307,6 @@ body { min-width: 320px; }
 .tx-icon.is-income { background: var(--positive-bg); color: var(--positive); }
 .tx-icon.is-expense { background: var(--negative-bg); color: var(--negative-on-soft); }
 
-/* ===================== Gráficos ===================== */
-.chart { position: relative; width: 100%; min-width: 0; overflow: hidden; }
-.chart-svg { display: block; max-width: 100%; overflow: visible; }
-.chart-gridline { stroke: var(--chart-grid); stroke-width: 1; stroke-dasharray: 2 4; }
-.chart-baseline { stroke: var(--border-subtle); stroke-width: 1; }
-.chart-axis-label { fill: var(--text-secondary); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.chart-axis-label.is-month { text-transform: capitalize; }
-.chart-bar { transition: opacity var(--transition-fast); }
-.chart-bar.is-income { fill: var(--chart-income); }
-.chart-bar.is-expense { fill: var(--chart-expense); }
-.chart-hit { fill: transparent; }
-.chart-column { cursor: pointer; outline: none; }
-.chart-column.is-active .chart-hit { fill: var(--bg-elevated); }
-.chart-column:focus-visible .chart-hit { stroke: var(--focus-ring); stroke-width: 2; }
-.chart-tooltip {
-  position: absolute; top: 4px; z-index: 2; display: grid; gap: 4px; min-width: 168px; padding: 10px 12px;
-  border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-elevated);
-  box-shadow: var(--shadow-overlay); color: var(--text-secondary); font-size: var(--text-xs); pointer-events: none;
-  transform: translateX(-50%);
-}
-.chart-tooltip strong { color: var(--text-primary); font-size: var(--text-sm); text-transform: capitalize; }
-.chart-tooltip span { display: flex; align-items: center; gap: 6px; }
-.chart-tooltip b { margin-left: auto; color: var(--text-primary); font-weight: 600; }
-.chart-tooltip-net { padding-top: 4px; border-top: 1px solid var(--border-subtle); }
-.chart-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; }
-.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend-swatch { display: inline-block; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 3px; background: var(--chart-8); }
-.legend-swatch.is-income { background: var(--chart-income); }
-.legend-swatch.is-expense { background: var(--chart-expense); }
-.donut { position: relative; flex: 0 0 auto; }
-.donut svg { display: block; }
-.donut-track { stroke: var(--bg-elevated); }
-.donut-center { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; }
-.donut-center strong { color: var(--text-primary); font-size: var(--text-sm); font-weight: 700; }
-.donut-center small { color: var(--text-secondary); font-size: 11px; }
-
 /* ===================== Tela pública ===================== */
 .welcome { display: grid; flex: 1; align-content: center; gap: var(--space-8); padding: var(--space-6) 0 var(--space-8); }
 .welcome-copy { display: grid; gap: var(--space-4); }
@@ -375,12 +326,6 @@ body { min-width: 320px; }
 .auth-switch { justify-self: center; color: var(--text-secondary); font-weight: 500; }
 .auth-switch strong { margin-left: 4px; color: var(--accent-primary); }
 
-/* ===================== Visão Geral ===================== */
-
-/* ===================== Lançamentos e contas ===================== */
-
-/* ===================== Visão Geral ===================== */
-
 /* ===================== Lançamentos e contas ===================== */
 
 .bank-selected { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); font-size: var(--text-sm); }
@@ -388,40 +333,6 @@ body { min-width: 320px; }
 .wide-field { grid-column: 1 / -1; }
 .investment-total-preview { padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); color: var(--text-secondary); font-size: var(--text-sm); }
 .investment-total-preview strong { color: var(--text-primary); }
-
-/* ===================== Investimentos ===================== */
-
-/* ===================== Investimentos ===================== */
-
-/* ===================== Investimentos ===================== */
-
-/* ===================== Investimentos ===================== */
-
-/* Metas de rendimentos (features/income-goals) */
-
-/* Metas de rendimentos (features/income-goals) */
-
-/* ===================== Metas e valores a receber ===================== */
-
-/* ===================== Investimentos ===================== */
-
-/* ===================== Investimentos ===================== */
-
-/* ===================== Investimentos ===================== */
-
-/* ===================== Investimentos ===================== */
-
-/* Metas de rendimentos (features/income-goals) */
-
-/* Metas de rendimentos (features/income-goals) */
-
-/* ===================== Metas e valores a receber ===================== */
-
-/* ===================== Relatórios ===================== */
-
-/* ===================== Ajustes ===================== */
-
-/* ===================== Relatórios ===================== */
 
 /* ===================== Ajustes ===================== */
 
@@ -436,8 +347,7 @@ body { min-width: 320px; }
   .finance-form > .primary-button, .finance-form > .management-form-actions, .finance-form > .bank-selected, .finance-form > .investment-total-preview, .finance-form > p { grid-column: 1 / -1; }
   .finance-form > .primary-button { justify-self: start; min-width: 200px; }
   .receipt-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  
-  
+
   .modal-backdrop { align-items: center; }
   .segmented { display: inline-grid; justify-self: start; grid-template-columns: repeat(4, auto); }
   .segmented button { padding: 0 var(--space-4); font-size: var(--text-sm); }
@@ -447,18 +357,9 @@ body { min-width: 320px; }
 @media (min-width: 1024px) {
   .app-shell { font-size: var(--text-md); }
   .app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .app-shell select, .app-shell textarea { font-size: var(--text-md); }
-  
-  
-  
-  
-  
-  
-  
+
   .screen-title { font: var(--font-page-title); letter-spacing: -.02em; white-space: normal; }
-  
-  
-  
-  
+
   .segmented { position: static; }
   .card, .panel, .subpanel { padding: var(--space-6); }
   .dashboard > #gastos, .dashboard > #patrimonio, .dashboard > #planejamento { padding: 0; gap: var(--space-5); }
@@ -469,7 +370,6 @@ body { min-width: 320px; }
 }
 
 @media (min-width: 1360px) {
-  
   /* Telas largas: seções lado a lado em vez de uma coluna longa. */
   .dashboard > #patrimonio { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .dashboard > #patrimonio > * { grid-column: 1 / -1; }
@@ -483,130 +383,18 @@ body { min-width: 320px; }
   .dashboard > #conta { grid-row: span 3; }
 }
 
-/* ===================== Categorias ===================== */
-
-/* ===================== Categorias ===================== */
-
-
-/* ===================== Marcas (bancos e estabelecimentos) ===================== */
 /* Todos os azulejos de marca têm o mesmo raio e contorno sutil, para um visual unificado. */
 .brand-tile { display: block; flex: 0 0 auto; border-radius: 10px; object-fit: cover; box-shadow: inset 0 0 0 1px var(--border-subtle); background: var(--bg-elevated); }
 .bank-logo.brand-tile { border-radius: var(--radius-sm); }
 
-/* ===================== Novo lançamento (modal) ===================== */
-
-/* ===================== Novo lançamento (modal) ===================== */
-
-/* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
-
-/* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
-
-/* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
-
-/* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
-
 /* ===================== Progresso de metas e orçamentos ===================== */
-.goal-progress { display: grid; gap: 6px; min-width: 0; }
-.goal-progress-track { position: relative; height: 10px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-elevated); }
-.goal-progress.is-compact .goal-progress-track { height: 6px; }
-.goal-progress-fill {
-  position: absolute; inset: 0 auto 0 0; display: block; border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
-  transition: width 900ms cubic-bezier(.2,.8,.2,1), background-color 200ms ease;
-}
-.goal-progress.is-budget .goal-progress-fill { background: var(--accent-primary); }
-.goal-progress.is-warning .goal-progress-fill { background: var(--warning); }
-.goal-progress.is-over .goal-progress-fill { background: var(--negative); }
-.goal-progress.is-reached .goal-progress-fill { background: var(--accent-primary); box-shadow: 0 0 12px var(--accent-primary-soft); }
-.goal-progress-tick { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--border-subtle); }
-.goal-progress-tick.is-passed { background: rgb(255 255 255 / .35); }
-.goal-progress-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px var(--space-2); font-size: var(--text-xs); }
-.goal-progress-percent { display: inline-flex; align-items: center; gap: 4px; color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
-.goal-progress-caption { color: var(--text-secondary); }
-.goal-progress.is-reached .goal-progress-percent, .goal-progress.is-reached .goal-progress-caption { color: var(--accent-primary); }
-.goal-progress.is-warning .goal-progress-caption { color: var(--warning); }
-.goal-progress.is-over .goal-progress-caption { color: var(--negative-on-soft); }
-.goal-progress.is-reached .goal-progress-percent svg { animation: gv-celebrate 900ms ease-out 1; }
-@keyframes gv-celebrate { 0% { transform: scale(.6) rotate(-20deg); opacity: 0; } 60% { transform: scale(1.25) rotate(8deg); opacity: 1; } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .goal-progress-fill { transition: none; }
-  .goal-progress.is-reached .goal-progress-percent svg { animation: none; }
-}
 
 .sparkline { flex: 0 0 auto; overflow: visible; color: var(--accent-secondary); }
 .sparkline.is-income { color: var(--positive); }
 .sparkline.is-expense { color: var(--negative-on-soft); }
-/* Traço em unidades reais (não pathLength=1): dashes fracionários quebram a linha em telas 1x no Chromium. */
-
-@keyframes gv-draw { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
-
-/* ===================== Gráficos: animação de entrada e legendas interativas ===================== */
-.chart-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: gv-grow 700ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes gv-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-.donut svg { animation: gv-donut 800ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes gv-donut { from { opacity: 0; transform: rotate(-120deg) scale(.85); } to { opacity: 1; transform: none; } }
-.chart-legend-toggle {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 var(--space-2);
-  border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary);
-  font: inherit; font-size: var(--text-xs); cursor: pointer; transition: opacity var(--transition-fast), background-color var(--transition-fast);
-}
-.chart-legend-toggle:hover { background: var(--bg-elevated); }
-.chart-legend-toggle.is-off { text-decoration: line-through; }
-.chart-legend-toggle.is-off .legend-swatch { opacity: .25; }
-
-@media (prefers-reduced-motion: reduce) { .chart-bar, .donut svg { animation: none; } }
-
 /* ===================== Visão Geral: topo compacto no mobile (rodada 3) ===================== */
 
 .sparkline { opacity: .9; }
-
-/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
-   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
-   (e o indicador de início em PWA) não cobre o último cartão. */
-
-/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
-
-/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
-   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
-   (e o indicador de início em PWA) não cobre o último cartão. */
-
-/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
-
-/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
-   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
-   (e o indicador de início em PWA) não cobre o último cartão. */
-
-/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
-
-/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
-   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
-   (e o indicador de início em PWA) não cobre o último cartão. */
-
-/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
-
-/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
-   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
-   (e o indicador de início em PWA) não cobre o último cartão. */
-
-/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
-
-/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
-   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
-   (e o indicador de início em PWA) não cobre o último cartão. */
-
-/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
-
-/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
-   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
-   (e o indicador de início em PWA) não cobre o último cartão. */
-
-/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
-
-/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
-   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
-   (e o indicador de início em PWA) não cobre o último cartão. */
-
-/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
 
 /* ---------- Campo de arquivo com botão em português ---------- */
 .app-shell .file-field input[type="file"] {
