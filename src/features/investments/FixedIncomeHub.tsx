@@ -3,8 +3,23 @@ import { Droplets, Landmark, Plus, ShieldCheck } from "lucide-react";
 import type { IncomeEventRow, InvestmentAssetRow } from "../../types/app";
 import { addIsoDays, daysBetweenIsoDates, formatDateBR, isIsoDate, todayInBrazil } from "../../lib/date";
 import type { calculateInvestmentSummary } from "../../domain/investments";
-import { Badge, Button, EmptyState, ProgressBar } from "../../components/ui";
+import { Badge, Button, Card, Disclosure, EmptyState, ProgressBar } from "../../components/ui";
 import { effectiveKind } from "../../domain/investment-types";
+import { cn } from "@/lib/utils";
+
+const EYEBROW = "inline-flex items-center gap-2 text-caption font-medium uppercase tracking-[.04em] text-muted-foreground";
+const LABEL = "text-caption text-muted-foreground";
+const TILE = "grid gap-0.5 rounded-control bg-elevated p-3";
+const METRIC = "grid min-w-0 gap-0.5";
+const METRIC_VALUE = "text-[13px] font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]";
+const DETAIL_VALUE = "text-[13px] font-medium text-foreground";
+const TIMELINE_ROW = "flex flex-wrap justify-between gap-2 text-caption text-muted-foreground";
+const TAG = "inline-flex items-center gap-1.5 rounded-pill border border-border px-2.5 py-0.5 text-caption text-muted-foreground";
+const LEARNING = [
+  ["Prefixado", "Taxa definida na contratação. O valor combinado depende de manter o título até o vencimento."],
+  ["Pós-fixado", "Acompanha um indicador, como CDI ou Selic. O resultado varia conforme esse indicador ao longo do tempo."],
+  ["Híbrido", "Combina inflação (IPCA) com uma taxa adicional. Ajuda a proteger o poder de compra no longo prazo."],
+] as const;
 
 type FixedIncomeHubProps = {
   assets: readonly InvestmentAssetRow[];
@@ -29,18 +44,38 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
   const today = todayInBrazil();
   const thirtyDaysFromToday = addIsoDays(today, 30);
   const upcoming = maturityDates.filter((date) => isIsoDate(date) && date >= today && date <= thirtyDaysFromToday).length;
-  return <section className="fixed-income-hub" aria-labelledby="fixed-income-title">
-    <div className="fixed-income-heading">
-      <div><span className="fixed-income-eyebrow">RENDA FIXA · VISÃO INTELIGENTE</span><h3 id="fixed-income-title">Seu dinheiro em movimento</h3><p>Acompanhe prazos, taxas, capital aplicado e rendimentos sem confundir projeções com resultados reais.</p></div>
-      <span className="fixed-income-orbit" aria-hidden="true"><Landmark size={20} strokeWidth={1.75} /></span>
+  return <Card className="fixed-income-hub gap-4" aria-labelledby="fixed-income-title">
+    <header className="flex justify-between gap-3">
+      <div className="grid min-w-0 gap-1">
+        <span className={EYEBROW}>RENDA FIXA · VISÃO INTELIGENTE</span>
+        <h3 id="fixed-income-title" className="text-xl font-bold tracking-tight">Seu dinheiro em movimento</h3>
+        <p className="text-[13px] text-muted-foreground">Acompanhe prazos, taxas, capital aplicado e rendimentos sem confundir projeções com resultados reais.</p>
+      </div>
+      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Landmark size={20} strokeWidth={1.75} /></span>
+    </header>
+    <div className="@container grid gap-2 rounded-card border border-border bg-background p-4">
+      <div className="grid gap-0.5">
+        <span className={LABEL}>Capital aplicado</span>
+        <strong className="whitespace-nowrap text-[clamp(22px,9cqi,28px)] font-bold tracking-tight tabular-nums text-foreground">{money(totalInvested)}</strong>
+        <small className={LABEL}>{fixedIncomeAssets.length} {fixedIncomeAssets.length === 1 ? "título na carteira" : "títulos na carteira"}</small>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className={TILE}><span className={LABEL}>Rendimentos recebidos</span><strong className="text-body font-semibold tabular-nums text-foreground">{money(totalReceived)}</strong></div>
+        <div className={TILE}><span className={LABEL}>Vencimentos em 30 dias</span><strong className="text-body font-semibold tabular-nums text-foreground">{upcoming}</strong></div>
+      </div>
     </div>
-    <div className="fixed-income-overview">
-      <div className="fixed-income-total"><span>Capital aplicado</span><strong>{money(totalInvested)}</strong><small>{fixedIncomeAssets.length} {fixedIncomeAssets.length === 1 ? "título na carteira" : "títulos na carteira"}</small></div>
-      <div className="fixed-income-overview-stats"><div><span>Rendimentos recebidos</span><strong>{money(totalReceived)}</strong></div><div><span>Vencimentos em 30 dias</span><strong>{upcoming}</strong></div></div>
+    <Disclosure summary="Entenda a renda fixa sem complicação">
+      <p className="text-[13px] text-muted-foreground">Na renda fixa, você empresta recursos a um banco, ao governo ou a uma empresa e recebe conforme as condições do título. A previsibilidade depende do tipo de taxa e de respeitar as condições de resgate.</p>
+      <div className="grid gap-2 min-[560px]:grid-cols-3">
+        {LEARNING.map(([title, text]) => <div key={title} className="grid gap-0.5 rounded-control bg-surface p-3 text-[13px]"><strong className="text-foreground">{title}</strong><span className="text-muted-foreground">{text}</span></div>)}
+      </div>
+      <p className="text-[13px] text-muted-foreground">Resgatar antes do prazo pode mudar o resultado. Confira sempre liquidez, carência, emissor, taxas e tributação.</p>
+    </Disclosure>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="grid"><strong className="text-section font-semibold text-foreground">Seus títulos</strong><span className={LABEL}>{fixedIncomeAssets.length ? "Acompanhamento individual" : "Comece sua carteira"}</span></div>
+      <Button variant="secondary" icon={Plus} className="min-h-11 lg:min-h-10" onClick={onAddTitle}>Novo título</Button>
     </div>
-    <details className="fixed-income-learning"><summary>Entenda a renda fixa sem complicação</summary><p>Na renda fixa, você empresta recursos a um banco, ao governo ou a uma empresa e recebe conforme as condições do título. A previsibilidade depende do tipo de taxa e de respeitar as condições de resgate.</p><div className="fixed-income-learning-grid"><div><strong>Prefixado</strong><span>Taxa definida na contratação. O valor combinado depende de manter o título até o vencimento.</span></div><div><strong>Pós-fixado</strong><span>Acompanha um indicador, como CDI ou Selic. O resultado varia conforme esse indicador ao longo do tempo.</span></div><div><strong>Híbrido</strong><span>Combina inflação (IPCA) com uma taxa adicional. Ajuda a proteger o poder de compra no longo prazo.</span></div></div><p>Resgatar antes do prazo pode mudar o resultado. Confira sempre liquidez, carência, emissor, taxas e tributação.</p></details>
-    <div className="fixed-income-list-heading"><div><strong>Seus títulos</strong><span>{fixedIncomeAssets.length ? "Acompanhamento individual" : "Comece sua carteira"}</span></div><Button variant="secondary" icon={Plus} onClick={onAddTitle}>Novo título</Button></div>
-    {fixedIncomeAssets.length === 0 ? <EmptyState icon={Landmark} title="Sua renda fixa começa aqui" action={<Button variant="primary" onClick={onAddTitle}>Cadastrar primeiro título</Button>}>Cadastre CDB, LCI, LCA, Tesouro ou outros títulos e acompanhe cada etapa até o vencimento.</EmptyState> : <div className="fixed-income-cards">
+    {fixedIncomeAssets.length === 0 ? <EmptyState icon={Landmark} title="Sua renda fixa começa aqui" action={<Button variant="primary" className="min-h-11 lg:min-h-10" onClick={onAddTitle}>Cadastrar primeiro título</Button>}>Cadastre CDB, LCI, LCA, Tesouro ou outros títulos e acompanhe cada etapa até o vencimento.</EmptyState> : <div className="grid gap-3">
       {fixedIncomeAssets.map((asset) => {
         const metadata = (asset.metadata?.fixed_income ?? {}) as Record<string, unknown>;
         const summary = investmentSummary(asset.id);
@@ -66,24 +101,24 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
         const fgcEligible = ["CDB","LCI","LCA","LC","POUPANÇA"].includes(productKey);
         const hasPosition = summary.quantity > 0;
         const progressValue = maturity && daysLeft !== null && daysLeft < 0 ? 100 : progress;
-        return <article className="fixed-income-card" key={asset.id}>
-          <div className="fixed-income-card-top"><span className="fixed-income-product-icon" aria-hidden="true"><Landmark size={18} strokeWidth={1.75} /></span><div className="fixed-income-title-group"><strong>{asset.name}</strong><span>{product}{issuer ? " · " + issuer : ""}</span></div><Badge className="fixed-income-status" tone={!maturity && daysLeft === null ? "neutral" : !maturityValid ? "warning" : daysLeft !== null && daysLeft < 0 ? "negative" : daysLeft !== null && daysLeft <= 30 ? "warning" : "positive"}>{!maturity ? "Prazo aberto" : !maturityValid ? "Revisar vencimento" : daysLeft !== null && daysLeft < 0 ? "Vencido" : daysLeft !== null && daysLeft <= 30 ? "Próximo do vencimento" : "Em andamento"}</Badge></div>
-          <div className="fixed-income-rate"><strong>{rateLabel}</strong><span>{indexer === "CDI" ? "Acompanha o CDI; o percentual contratado não é uma taxa anual fixa" : indexer === "SELIC" ? "Acompanha a taxa Selic conforme a regra do título" : indexer === "IPCA" ? "Combina inflação medida pelo IPCA com uma taxa adicional" : indexer === "POUPANCA" ? "Segue a regra oficial da poupança (TR + 0,5% ao mês ou 70% da Selic)" : "Taxa definida na contratação, sujeita às condições de vencimento"}</span></div>
-          <div className="fixed-income-metrics"><div><span>Capital investido</span><strong>{money(invested)}</strong></div><div><span>Rendimentos recebidos</span><strong>{money(received)}</strong></div><div><span>Quantidade</span><strong>{summary.quantity.toLocaleString("pt-BR",{maximumFractionDigits:8})}</strong></div></div>
-          <div className="fixed-income-timeline">
-            <div className="fixed-income-timeline-label"><span>{maturityValid ? daysLeft !== null && daysLeft < 0 ? "Prazo encerrado" : "Prazo até o vencimento" : maturity ? "Data de vencimento inválida" : "Prazo de vencimento não cadastrado"}</span><strong>{maturityValid ? Math.round(progressValue) + "%" : "—"}</strong></div>
-            <ProgressBar className="fixed-income-progress" value={progressValue} label={"Prazo decorrido de " + asset.name} />
-            <div className="fixed-income-dates"><span>Início: {startValid ? formatDateBR(start) : "Não informado"}</span><strong>{maturityValid ? daysLeft !== null && daysLeft < 0 ? "Venceu em " + formatDateBR(maturity) : daysLeft + " dias restantes" : maturity ? "Revise a data cadastrada" : "Sem data definida"}</strong></div>
+        return <article className="grid min-w-0 gap-3 rounded-card border border-border bg-background p-4" key={asset.id}>
+          <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3"><span className="grid size-10 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Landmark size={18} strokeWidth={1.75} /></span><div className="grid min-w-0"><strong className="truncate text-foreground">{asset.name}</strong><span className={LABEL}>{product}{issuer ? " · " + issuer : ""}</span></div><Badge className="col-span-full justify-self-start" tone={!maturity && daysLeft === null ? "neutral" : !maturityValid ? "warning" : daysLeft !== null && daysLeft < 0 ? "negative" : daysLeft !== null && daysLeft <= 30 ? "warning" : "positive"}>{!maturity ? "Prazo aberto" : !maturityValid ? "Revisar vencimento" : daysLeft !== null && daysLeft < 0 ? "Vencido" : daysLeft !== null && daysLeft <= 30 ? "Próximo do vencimento" : "Em andamento"}</Badge></div>
+          <div className="grid gap-0.5 rounded-control bg-elevated p-3"><strong className="text-xl font-bold tabular-nums text-primary">{rateLabel}</strong><span className={LABEL}>{indexer === "CDI" ? "Acompanha o CDI; o percentual contratado não é uma taxa anual fixa" : indexer === "SELIC" ? "Acompanha a taxa Selic conforme a regra do título" : indexer === "IPCA" ? "Combina inflação medida pelo IPCA com uma taxa adicional" : indexer === "POUPANCA" ? "Segue a regra oficial da poupança (TR + 0,5% ao mês ou 70% da Selic)" : "Taxa definida na contratação, sujeita às condições de vencimento"}</span></div>
+          <div className="grid grid-cols-3 gap-2"><div className={METRIC}><span className={LABEL}>Capital investido</span><strong className={METRIC_VALUE}>{money(invested)}</strong></div><div className={METRIC}><span className={LABEL}>Rendimentos recebidos</span><strong className={METRIC_VALUE}>{money(received)}</strong></div><div className={METRIC}><span className={LABEL}>Quantidade</span><strong className={METRIC_VALUE}>{summary.quantity.toLocaleString("pt-BR",{maximumFractionDigits:8})}</strong></div></div>
+          <div className="grid gap-2">
+            <div className={TIMELINE_ROW}><span>{maturityValid ? daysLeft !== null && daysLeft < 0 ? "Prazo encerrado" : "Prazo até o vencimento" : maturity ? "Data de vencimento inválida" : "Prazo de vencimento não cadastrado"}</span><strong className="font-semibold tabular-nums text-foreground">{maturityValid ? Math.round(progressValue) + "%" : "—"}</strong></div>
+            <ProgressBar value={progressValue} label={"Prazo decorrido de " + asset.name} />
+            <div className={TIMELINE_ROW}><span className="tabular-nums">Início: {startValid ? formatDateBR(start) : "Não informado"}</span><strong className="font-semibold tabular-nums text-foreground">{maturityValid ? daysLeft !== null && daysLeft < 0 ? "Venceu em " + formatDateBR(maturity) : daysLeft + " dias restantes" : maturity ? "Revise a data cadastrada" : "Sem data definida"}</strong></div>
           </div>
-          <div className="fixed-income-tags"><span><ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />{fgcEligible ? "Pode ter cobertura FGC*" : "Sem cobertura FGC"}</span><span><Droplets size={14} strokeWidth={1.75} aria-hidden="true" />{String(metadata.liquidity ?? "unknown") === "daily" ? "Liquidez diária" : String(metadata.liquidity ?? "unknown") === "at_maturity" ? "Resgate no vencimento" : String(metadata.liquidity ?? "unknown") === "grace_period" ? "Após carência" + (metadata.grace_period_days ? " de " + metadata.grace_period_days + " dias" : "") : "Liquidez não informada"}</span></div>
-          <details className="fixed-income-details"><summary>Detalhes, impostos e atualização</summary><div className="fixed-income-detail-grid"><div><span>Indexador</span><strong>{indexer || "Não informado"}</strong></div><div><span>Periodicidade</span><strong>{frequency}</strong></div><div className="wide"><span>Tributação</span><strong>{taxLabel}</strong></div><div className="wide"><span>Garantia</span><strong>{fgcEligible ? "Verifique elegibilidade do emissor e limites do FGC (até R$ 250 mil por CPF e conglomerado)" : "Não é coberto pelo FGC"}</strong></div></div>
-            {hasPosition && <p className="fixed-income-note">A carteira registra {money(invested)} de custo investido. O rendimento acumulado só será apresentado quando houver dados suficientes para calculá-lo corretamente.</p>}
-            <form className="fixed-income-reference-form" onSubmit={(event) => onUpdateReference(event, asset)}><label>Valor unitário de referência informado manualmente<input inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => onManualPriceChange(asset.id, event.target.value)} placeholder="Ex.: 15.000,00" disabled={busy}/></label><button className="secondary-button" type="submit" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Atualizar referência</button></form>
-            <p className="fixed-income-footnote">*A cobertura do FGC depende do produto e da instituição, respeita o limite de R$ 250 mil por CPF por instituição ou conglomerado e o teto global de R$ 1 milhão em quatro anos. A barra mostra o tempo decorrido, não o rendimento.</p>
-          </details>
+          <div className="flex flex-wrap gap-2"><span className={TAG}><ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />{fgcEligible ? "Pode ter cobertura FGC*" : "Sem cobertura FGC"}</span><span className={TAG}><Droplets size={14} strokeWidth={1.75} aria-hidden="true" />{String(metadata.liquidity ?? "unknown") === "daily" ? "Liquidez diária" : String(metadata.liquidity ?? "unknown") === "at_maturity" ? "Resgate no vencimento" : String(metadata.liquidity ?? "unknown") === "grace_period" ? "Após carência" + (metadata.grace_period_days ? " de " + metadata.grace_period_days + " dias" : "") : "Liquidez não informada"}</span></div>
+          <Disclosure summary="Detalhes, impostos e atualização" className="bg-surface"><div className="grid grid-cols-2 gap-3"><div className={METRIC}><span className={LABEL}>Indexador</span><strong className={DETAIL_VALUE}>{indexer || "Não informado"}</strong></div><div className={METRIC}><span className={LABEL}>Periodicidade</span><strong className={DETAIL_VALUE}>{frequency}</strong></div><div className={cn(METRIC, "col-span-full")}><span className={LABEL}>Tributação</span><strong className={DETAIL_VALUE}>{taxLabel}</strong></div><div className={cn(METRIC, "col-span-full")}><span className={LABEL}>Garantia</span><strong className={DETAIL_VALUE}>{fgcEligible ? "Verifique elegibilidade do emissor e limites do FGC (até R$ 250 mil por CPF e conglomerado)" : "Não é coberto pelo FGC"}</strong></div></div>
+            {hasPosition && <p className="text-[13px] text-muted-foreground">A carteira registra {money(invested)} de custo investido. O rendimento acumulado só será apresentado quando houver dados suficientes para calculá-lo corretamente.</p>}
+            <form className="grid gap-2" onSubmit={(event) => onUpdateReference(event, asset)}><label>Valor unitário de referência informado manualmente<input className="tabular-nums" inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => onManualPriceChange(asset.id, event.target.value)} placeholder="Ex.: 15.000,00" disabled={busy}/></label><Button variant="secondary" type="submit" className="min-h-11 lg:min-h-10" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Atualizar referência</Button></form>
+            <p className="text-caption text-muted-foreground">*A cobertura do FGC depende do produto e da instituição, respeita o limite de R$ 250 mil por CPF por instituição ou conglomerado e o teto global de R$ 1 milhão em quatro anos. A barra mostra o tempo decorrido, não o rendimento.</p>
+          </Disclosure>
           {renderActions?.(asset)}
         </article>;
       })}
     </div>}
-  </section>;
+  </Card>;
 }

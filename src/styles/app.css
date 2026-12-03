@@ -76,12 +76,12 @@ body { min-width: 320px; }
 .brand-accent { color: var(--accent-primary); }
 
 /* ===================== Tipografia utilitária ===================== */
-.eyebrow, .principles-label, .fixed-income-eyebrow {
+.eyebrow {
   display: inline-flex; align-items: center; gap: var(--space-2);
   color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; letter-spacing: .04em; text-transform: uppercase;
 }
 .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-primary); }
-.helper-text, .muted-copy, .income-goals-disclaimer, .fixed-income-footnote {
+.helper-text, .muted-copy {
   color: var(--text-secondary); font-size: var(--text-xs); line-height: 1.55;
 }
 
@@ -163,7 +163,7 @@ body { min-width: 320px; }
 .management-form-actions > * { flex: 1 1 140px; }
 
 /* ===================== Superfícies ===================== */
-.card, .panel, .subpanel, .receivable-card, .fixed-income-hub, .income-goals-panel {
+.card, .panel, .subpanel, .receivable-card {
   display: grid; gap: var(--space-4); min-width: 0;
   padding: var(--space-5);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
@@ -171,11 +171,11 @@ body { min-width: 320px; }
 }
 .card { align-content: start; }
 
-.transaction-heading, .fixed-income-list-heading, .income-goals-list-heading {
+.transaction-heading {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--space-3); row-gap: 4px; min-width: 0;
 }
 
-.transaction-heading > strong, .fixed-income-list-heading strong, .income-goals-list-heading strong { color: var(--text-primary); font-size: var(--text-lg); font-weight: 600; }
+.transaction-heading > strong { color: var(--text-primary); font-size: var(--text-lg); font-weight: 600; }
 .transaction-heading > span { color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; }
 
 /* Cabeçalho de seção dentro das telas */
@@ -204,12 +204,10 @@ body { min-width: 320px; }
 .empty-state .primary-button, .empty-state .secondary-button { margin-top: var(--space-2); }
 
 /* Selos */
-.badge, .income-goals-live {
+.badge {
   display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 2px 8px; border-radius: var(--radius-pill);
   background: var(--bg-elevated); color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; line-height: 1.3; white-space: nowrap;
 }
-
-.income-goals-live { background: var(--accent-primary-soft); color: var(--accent-on-soft); }
 
 /* Progresso */
 
@@ -228,31 +226,31 @@ body { min-width: 320px; }
 @keyframes gv-pulse { 50% { opacity: .55; } }
 
 /* Gavetas (details) para formulários */
-.management-drawer, .account-data-details, .investment-reference-details, .fixed-income-details, .fixed-income-learning, .income-goals-create {
+.management-drawer, .account-data-details {
   min-width: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-app);
 }
-.management-drawer > summary, .account-data-details > summary, .investment-reference-details > summary, .fixed-income-details > summary, .fixed-income-learning > summary, .income-goals-create > summary {
+.management-drawer > summary, .account-data-details > summary {
   display: flex; align-items: center; gap: var(--space-2);
   min-height: 48px; padding: 0 var(--space-4);
   color: var(--text-primary); font-size: var(--text-md); font-weight: 600; cursor: pointer; list-style: none;
   border-radius: inherit;
   transition: background-color var(--transition-fast);
 }
-.management-drawer > summary:hover, .account-data-details > summary:hover, .investment-reference-details > summary:hover, .fixed-income-details > summary:hover, .fixed-income-learning > summary:hover, .income-goals-create > summary:hover { background: var(--bg-elevated); }
-.management-drawer > summary svg, .income-goals-create > summary svg { color: var(--accent-primary); }
-.management-drawer > summary::-webkit-details-marker, .account-data-details > summary::-webkit-details-marker, .investment-reference-details > summary::-webkit-details-marker, .fixed-income-details > summary::-webkit-details-marker, .fixed-income-learning > summary::-webkit-details-marker, .income-goals-create > summary::-webkit-details-marker { display: none; }
-.management-drawer > summary::after, .account-data-details > summary::after, .investment-reference-details > summary::after, .fixed-income-details > summary::after, .fixed-income-learning > summary::after, .income-goals-create > summary::after {
+.management-drawer > summary:hover, .account-data-details > summary:hover { background: var(--bg-elevated); }
+.management-drawer > summary svg { color: var(--accent-primary); }
+.management-drawer > summary::-webkit-details-marker, .account-data-details > summary::-webkit-details-marker { display: none; }
+.management-drawer > summary::after, .account-data-details > summary::after {
   content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin-left: auto; margin-right: 2px;
   border-right: 1.75px solid var(--text-secondary); border-bottom: 1.75px solid var(--text-secondary);
   transform: translateY(-2px) rotate(45deg); transition: transform var(--transition-fast);
 }
-.management-drawer[open] > summary::after, .account-data-details[open] > summary::after, .investment-reference-details[open] > summary::after, .fixed-income-details[open] > summary::after, .fixed-income-learning[open] > summary::after, .income-goals-create[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
-.management-drawer[open] > summary, .account-data-details[open] > summary, .investment-reference-details[open] > summary, .fixed-income-details[open] > summary, .fixed-income-learning[open] > summary, .income-goals-create[open] > summary { border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-control) var(--radius-control) 0 0; }
-.management-drawer > form, .account-data-details > div, .account-data-details > p, .investment-reference-details > form, .fixed-income-details > div, .fixed-income-details > p, .fixed-income-details > form, .fixed-income-learning > *:not(summary), .income-goals-create > form { padding: var(--space-4); }
+.management-drawer[open] > summary::after, .account-data-details[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.management-drawer[open] > summary, .account-data-details[open] > summary { border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-control) var(--radius-control) 0 0; }
+.management-drawer > form, .account-data-details > div, .account-data-details > p { padding: var(--space-4); }
 .account-data-details > p { padding-top: 0; }
 
 /* Listas genéricas */
-.account-list, .allocation-legend, .investment-suggestions, .welcome-points {
+.account-list, .welcome-points {
   display: grid; gap: 0; margin: 0; padding: 0; list-style: none; min-width: 0;
 }
 .account-list > li {
@@ -376,20 +374,6 @@ body { min-width: 320px; }
 .donut-center { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; }
 .donut-center strong { color: var(--text-primary); font-size: var(--text-sm); font-weight: 700; }
 .donut-center small { color: var(--text-secondary); font-size: 11px; }
-.allocation-chart-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-5); }
-.allocation-legend li {
-  display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
-  padding: 6px 0; border-top: 1px solid var(--border-subtle); font-size: var(--text-sm);
-}
-.allocation-legend li:first-child { border-top: 0; }
-.allocation-legend b { color: var(--text-primary); font-size: var(--text-sm); font-weight: 600; }
-.allocation-dot { width: 8px; height: 8px; border-radius: 3px; }
-.allocation-legend li > span:nth-child(2) { display: grid; min-width: 0; }
-.allocation-legend strong { overflow: hidden; font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
-.allocation-legend small { color: var(--text-secondary); font-size: var(--text-xs); }
-.allocation-currency { display: grid; gap: var(--space-5); }
-.allocation-group { display: grid; gap: var(--space-3); }
-.allocation-group > strong { color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; }
 
 /* ===================== Tela pública ===================== */
 .welcome { display: grid; flex: 1; align-content: center; gap: var(--space-8); padding: var(--space-6) 0 var(--space-8); }
@@ -423,102 +407,20 @@ body { min-width: 320px; }
 
 .transaction-form > label:first-child, .transaction-form .wide-field, .transaction-form > button { grid-column: 1 / -1; }
 .wide-field { grid-column: 1 / -1; }
-.investment-suggestions { gap: 4px; }
-.investment-suggestions button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-elevated); color: var(--text-primary); font-size: var(--text-sm); cursor: pointer; }
-.investment-suggestions small { color: var(--text-secondary); }
 .investment-total-preview { padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); color: var(--text-secondary); font-size: var(--text-sm); }
 .investment-total-preview strong { color: var(--text-primary); }
 
 /* ===================== Investimentos ===================== */
-.fixed-income-heading { display: flex; justify-content: space-between; gap: var(--space-3); }
-.fixed-income-heading h3 { margin-top: 4px; font-size: var(--text-xl); font-weight: 700; letter-spacing: -.02em; }
-.fixed-income-heading p { margin-top: 4px; color: var(--text-secondary); font-size: var(--text-sm); }
-.fixed-income-orbit { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: var(--radius-control); background: var(--accent-primary-soft); color: var(--accent-primary); }
-.fixed-income-overview, .income-goals-hero { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-app); }
-.fixed-income-total { display: grid; gap: 2px; }
-.fixed-income-total span, .fixed-income-overview-stats span { color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; }
-.fixed-income-total strong { color: var(--text-primary); font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
-.fixed-income-total small { color: var(--text-secondary); font-size: var(--text-xs); }
-.fixed-income-overview-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: var(--space-2); }
-.fixed-income-overview-stats > div { display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); }
-.fixed-income-overview-stats strong { color: var(--text-primary); font-size: var(--text-md); }
-.fixed-income-learning p { color: var(--text-secondary); font-size: var(--text-sm); }
-.fixed-income-learning-grid { display: grid; gap: var(--space-2); }
-.fixed-income-learning-grid > div { display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-surface); font-size: var(--text-sm); }
-.fixed-income-learning-grid span { color: var(--text-secondary); }
-.fixed-income-list-heading > div { display: grid; }
-.fixed-income-list-heading span { color: var(--text-secondary); font-size: var(--text-xs); }
-.fixed-income-cards { display: grid; gap: var(--space-3); }
-.fixed-income-card { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-app); }
-.fixed-income-card-top { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-3); align-items: center; }
-.fixed-income-card-top .fixed-income-status { grid-column: 1 / -1; justify-self: start; }
-.fixed-income-product-icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: var(--radius-control); background: var(--accent-primary-soft); color: var(--accent-primary); }
-.fixed-income-title-group { display: grid; min-width: 0; }
-.fixed-income-title-group strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fixed-income-title-group span { color: var(--text-secondary); font-size: var(--text-xs); }
-.fixed-income-rate { display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); }
-.fixed-income-rate strong { color: var(--accent-primary); font-size: var(--text-xl); font-weight: 700; }
-.fixed-income-rate span { color: var(--text-secondary); font-size: var(--text-xs); }
-.fixed-income-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-.fixed-income-metrics > div, .fixed-income-detail-grid > div { display: grid; gap: 2px; min-width: 0; }
-.fixed-income-metrics span, .fixed-income-detail-grid span { color: var(--text-secondary); font-size: var(--text-xs); }
-.fixed-income-metrics strong { font-size: var(--text-sm); overflow-wrap: anywhere; }
-.fixed-income-timeline { display: grid; gap: var(--space-2); }
-.fixed-income-timeline-label, .fixed-income-dates { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-xs); }
-.fixed-income-timeline-label strong, .fixed-income-dates strong { color: var(--text-primary); font-weight: 600; }
-.fixed-income-tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.fixed-income-tags span { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); color: var(--text-secondary); font-size: var(--text-xs); }
-.fixed-income-details { background: var(--bg-surface); }
-.fixed-income-details > summary { font-size: var(--text-sm); }
-.fixed-income-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.fixed-income-detail-grid .wide { grid-column: 1 / -1; }
-.fixed-income-detail-grid strong { font-size: var(--text-sm); font-weight: 500; }
-.fixed-income-note { color: var(--text-secondary); font-size: var(--text-sm); }
-.fixed-income-reference-form { display: grid; gap: var(--space-2); }
-.investment-allocation { display: grid; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-app); }
-.investment-asset-card { gap: 3px; }
-.account-list > li.investment-asset-card > span { color: var(--text-secondary); font-size: var(--text-xs); }
-.investment-reference-details { margin-top: var(--space-2); }
-.investment-reference-details > summary { min-height: 40px; font-size: var(--text-sm); }
+
+/* ===================== Investimentos ===================== */
+
+/* ===================== Investimentos ===================== */
+
+/* ===================== Investimentos ===================== */
 
 /* Metas de rendimentos (features/income-goals) */
-.income-goals-panel { scroll-margin-top: 72px; }
-.income-goals-heading { display: grid; gap: var(--space-2); }
-.income-goals-heading h3 { margin-top: 4px; font-size: var(--text-xl); font-weight: 700; letter-spacing: -.02em; }
-.income-goals-heading p { margin-top: 4px; color: var(--text-secondary); font-size: var(--text-sm); }
-.income-goals-live { justify-self: start; }
-.income-goals-hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-xs); }
-.income-goals-hero-top span { display: inline-flex; align-items: center; gap: 4px; }
-.income-goals-hero > strong { color: var(--text-primary); font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
-.income-goals-hero > small { color: var(--text-secondary); font-size: var(--text-xs); }
-.income-goals-breakdown { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: var(--space-2); }
-.income-goals-breakdown > div { display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); }
-.income-goals-breakdown span, .income-goals-breakdown small { color: var(--text-secondary); font-size: var(--text-xs); }
-.income-goals-breakdown b { color: var(--text-primary); font-size: var(--text-md); }
-.income-goals-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
-.income-goals-stats article { display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-app); }
-.income-goals-stats span, .income-goals-stats small { color: var(--text-secondary); font-size: var(--text-xs); }
-.income-goals-stats strong { font-size: var(--text-lg); }
-.income-goals-list-heading > div { display: flex; align-items: center; gap: var(--space-2); color: var(--accent-primary); }
-.income-goals-list-heading > span { color: var(--text-secondary); font-size: var(--text-xs); }
-.income-goals-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.income-goal-card { display: grid; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-app); }
-.income-goal-card.is-reached { border-color: var(--accent-primary); }
-.income-goal-card-top { display: flex; justify-content: space-between; align-items: center; }
-.income-goal-card-top button { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer; }
-.income-goal-card-top button:hover { background: var(--bg-elevated); color: var(--negative); }
-.income-goal-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: var(--radius-sm); background: var(--bg-elevated); font-size: 17px; }
-.income-goal-card > strong { font-size: var(--text-sm); }
-.income-goal-card > b { font-size: var(--text-sm); }
-.income-goal-card > b small { color: var(--text-secondary); font-weight: 400; }
-.income-goal-foot { display: grid; gap: 2px; color: var(--text-secondary); font-size: var(--text-xs); }
-.income-goal-foot span { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-primary); font-weight: 600; }
-.income-goals-empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-5); border: 1px dashed var(--border-subtle); border-radius: var(--radius-card); text-align: center; }
-.income-goals-empty-icon { font-size: 24px; }
-.income-goals-empty p { color: var(--text-secondary); font-size: var(--text-sm); }
-.income-goals-warning, .income-goals-note { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-control); background: var(--warning-bg); color: var(--text-primary); font-size: var(--text-sm); }
-.income-goals-warning svg, .income-goals-note svg { flex: 0 0 auto; margin-top: 2px; color: var(--warning); }
-.income-goal-icon-hint { color: var(--text-secondary); font-size: var(--text-xs); }
+
+/* Metas de rendimentos (features/income-goals) */
 
 /* ===================== Metas e valores a receber ===================== */
 .receivables-panel { display: grid; gap: var(--space-4); }
@@ -544,9 +446,8 @@ body { min-width: 320px; }
 
 /* ===================== Breakpoints ===================== */
 @media (min-width: 560px) {
-  .fixed-income-learning-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .finance-form:not(.recovery-form):not(.overtime-convert) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .finance-form > .primary-button, .finance-form > .management-form-actions, .finance-form > .bank-selected, .finance-form > .investment-total-preview, .finance-form > .investment-suggestions, .finance-form > p { grid-column: 1 / -1; }
+  .finance-form > .primary-button, .finance-form > .management-form-actions, .finance-form > .bank-selected, .finance-form > .investment-total-preview, .finance-form > p { grid-column: 1 / -1; }
   .finance-form > .primary-button { justify-self: start; min-width: 200px; }
   .receipt-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   
@@ -560,7 +461,6 @@ body { min-width: 320px; }
   
   
   .receivables-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .income-goals-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   
   
 }
@@ -582,10 +482,9 @@ body { min-width: 320px; }
   
   
   .segmented { position: static; }
-  .card, .panel, .subpanel, .receivable-card, .fixed-income-hub, .income-goals-panel { padding: var(--space-6); }
+  .card, .panel, .subpanel, .receivable-card { padding: var(--space-6); }
   .dashboard > #gastos, .dashboard > #patrimonio, .dashboard > #planejamento { padding: 0; gap: var(--space-5); }
   .receivables-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .income-goals-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .toast { left: auto; right: var(--space-6); bottom: var(--space-6); transform: none; animation-name: gv-toast-desktop; }
   @keyframes gv-toast-desktop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .welcome { grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); align-items: center; gap: 72px; }
@@ -743,74 +642,41 @@ body { min-width: 320px; }
 
 /* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
 
-.investment-kind-intro { margin-bottom: var(--space-3); color: var(--text-secondary); font-size: var(--text-sm); }
-.investment-kind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: var(--space-2); }
-/* Celular: duas colunas compactas (ícone em cima, descrição em até duas linhas) em vez de uma coluna longa. */
-@media (max-width: 559.98px) {
-  .investment-kind-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .investment-kind-grid .investment-kind-option { flex-direction: column; align-items: flex-start; gap: var(--space-2); min-height: 0; padding: var(--space-3); }
-  .investment-kind-grid .investment-kind-icon { width: 32px; height: 32px; }
-  .investment-kind-grid .investment-kind-option small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-}
-.investment-kind-option {
-  display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-3);
-  border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-elevated);
-  color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--transition-fast);
-}
-.investment-kind-option:hover, .investment-kind-option:focus-visible { border-color: var(--accent-primary); }
-.investment-kind-option > span:last-child { display: grid; min-width: 0; }
-.investment-kind-option strong { font-size: var(--text-sm); font-weight: 600; }
-.investment-kind-option small { color: var(--text-secondary); font-size: var(--text-xs); line-height: 1.35; }
-.investment-kind-icon {
-  display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-control);
-  background: var(--accent-primary-soft); color: var(--accent-on-soft);
-}
-.investment-form { display: grid; gap: var(--space-4); }
-.investment-form-kind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.investment-form-kind strong { flex: 1 1 auto; font-size: var(--text-md); }
-.investment-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.investment-form-grid > .wide-field, .investment-form-grid > .investment-suggestions { grid-column: 1 / -1; }
-@media (max-width: 479.98px) { .investment-form-grid { grid-template-columns: minmax(0, 1fr); } }
-.form-field { display: grid; align-content: start; gap: 6px; min-width: 0; }
-.form-field > label, .form-label { color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; }
-.form-field input, .form-field select { width: 100%; }
-.app-shell .form-field.has-error input:not([type="checkbox"]):not([type="radio"]), .app-shell .form-field.has-error select { border-color: var(--negative); }
-.field-error { color: var(--negative-on-soft); font-size: var(--text-xs); font-weight: 500; }
-.field-hint { color: var(--text-muted); font-size: var(--text-xs); }
-.form-error { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--negative-bg); font-size: var(--text-sm); }
-.choice-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.choice-chip {
-  min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-pill);
-  background: var(--bg-elevated); color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer;
-}
-.choice-chip:hover { color: var(--text-primary); }
-.choice-chip.is-selected { border-color: var(--accent-primary); background: var(--accent-primary-soft); color: var(--accent-on-soft); }
-.investment-more { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
-.investment-more > summary { margin-bottom: var(--space-3); color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
-.investment-form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.investment-form-actions .primary-button { flex: 1 1 200px; }
-.investment-success { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-4) 0; text-align: center; }
-.investment-success p { color: var(--text-secondary); font-size: var(--text-sm); }
-.investment-success .investment-form-actions { width: 100%; margin-top: var(--space-3); }
-.investment-success-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-primary-soft); color: var(--accent-on-soft); }
-.portfolio-total { display: grid; gap: 2px; padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-elevated); }
-.portfolio-total span, .portfolio-total small { color: var(--text-secondary); font-size: var(--text-sm); }
-.portfolio-total strong { font-size: var(--text-xl); font-weight: 700; letter-spacing: -.02em; }
-.portfolio-class-bars { display: grid; gap: var(--space-3); margin: var(--space-3) 0; padding: 0; list-style: none; }
-.portfolio-class-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--space-3); align-items: center; font-size: var(--text-sm); }
-.portfolio-class-bars b { font-weight: 600; }
-.portfolio-class-track { grid-column: 1 / 2; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-elevated); }
-.portfolio-class-track > span { display: block; height: 100%; border-radius: inherit; background: var(--class-color, var(--accent-primary)); }
-.portfolio-class-bars small { color: var(--text-secondary); text-align: right; }
-.investment-asset-actions { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
-.investment-asset-buttons, .investment-delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.investment-delete-confirm span { flex: 1 1 100%; color: var(--text-secondary); font-size: var(--text-sm); }
-.investment-history > summary { color: var(--text-secondary); font-size: var(--text-sm); cursor: pointer; }
-.investment-history ul { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
-.investment-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); font-size: var(--text-sm); }
-.investment-history li > span { display: grid; min-width: 0; }
-.investment-history li small { color: var(--text-secondary); }
-.investment-history .icon-button { width: 36px; height: 36px; }
+/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
+   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
+   (e o indicador de início em PWA) não cobre o último cartão. */
+
+/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
+
+/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
+   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
+   (e o indicador de início em PWA) não cobre o último cartão. */
+
+/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
+
+/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
+   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
+   (e o indicador de início em PWA) não cobre o último cartão. */
+
+/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
+
+/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
+   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
+   (e o indicador de início em PWA) não cobre o último cartão. */
+
+/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
+
+/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
+   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
+   (e o indicador de início em PWA) não cobre o último cartão. */
+
+/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
+
+/* Mobile/tablet: respiro menor entre e dentro dos cartões da Visão Geral; o primeiro
+   tela mostra o cartão de saldo e o começo do Fluxo mensal. A barra inferior do Safari
+   (e o indicador de início em PWA) não cobre o último cartão. */
+
+/* ---------- Investimentos: cadastro por tipo, carteira e ações ---------- */
 
 /* ---------- Campo de arquivo com botão em português ---------- */
 .app-shell .file-field input[type="file"] {

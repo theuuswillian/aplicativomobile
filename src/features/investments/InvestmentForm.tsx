@@ -2,7 +2,8 @@ import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from
 import { ArrowLeft, Bitcoin, Building2, CandlestickChart, CheckCircle2, Globe, Landmark, Layers, PiggyBank, Shapes, Umbrella, type LucideIcon } from "lucide-react";
 import { INVESTMENT_CATALOG } from "../../data/investment-catalog";
 import { formatBrlInput } from "../../lib/money";
-import { DatePicker } from "../../components/ui/date-picker";
+import { Button, DatePicker, Disclosure } from "../../components/ui";
+import { cn } from "@/lib/utils";
 import { normalizeInvestmentQuantity, parseDecimalInput } from "../../lib/investment-input";
 import {
   FIXED_INCOME_PRODUCTS, FUND_TYPES, INVESTMENT_KINDS, KIND_BY_ID, TREASURY_TITLES, effectiveIndexer, emptyDraft, formatCnpj, rateLabel,
@@ -30,13 +31,18 @@ type InvestmentFormProps = {
   onClose: () => void;
 };
 
+const GRID = "grid grid-cols-1 gap-3 min-[480px]:grid-cols-2";
+const ACTIONS = "flex flex-wrap gap-2";
+const KIND_ICON = "grid shrink-0 place-items-center rounded-control bg-primary-soft text-primary-on-soft";
+const FIELD_ERROR = "text-caption font-medium text-negative-on-soft";
+
 const catalogName = (ticker: string) => INVESTMENT_CATALOG[ticker]?.name;
 
 function Field({ id, label, error, hint, children, wide }: { id: string; label: string; error?: string; hint?: string; children: ReactNode; wide?: boolean }) {
-  return <div className={"form-field" + (wide ? " wide-field" : "") + (error ? " has-error" : "")}>
-    <label htmlFor={id}>{label}</label>
+  return <div className={cn("grid min-w-0 content-start gap-1.5", wide && "col-span-full", error && "[&_input]:border-negative [&_select]:border-negative")}>
+    <label htmlFor={id} className="text-[13px] font-medium text-muted-foreground">{label}</label>
     {children}
-    {error ? <span className="field-error" id={`${id}-error`} role="alert">{error}</span> : hint ? <span className="field-hint" id={`${id}-hint`}>{hint}</span> : null}
+    {error ? <span className={FIELD_ERROR} id={`${id}-error`} role="alert">{error}</span> : hint ? <span className="text-caption text-subtle" id={`${id}-hint`}>{hint}</span> : null}
   </div>;
 }
 
@@ -107,26 +113,26 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
   }
 
   if (success) {
-    return <div className="investment-success" role="status">
-      <span className="investment-success-icon" aria-hidden="true"><CheckCircle2 size={28} strokeWidth={1.75} /></span>
-      <strong>Investimento adicionado</strong>
-      <p>{success}</p>
-      <div className="investment-form-actions">
-        <button type="button" className="primary-button" onClick={onClose}>Ver carteira</button>
-        <button type="button" className="quiet-button" onClick={() => { setSuccess(null); setKind(null); setDraft(emptyDraft("stock", today)); setAttempted(false); }}>Adicionar outro</button>
+    return <div className="grid justify-items-center gap-2 py-4 text-center" role="status">
+      <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary-on-soft" aria-hidden="true"><CheckCircle2 size={28} strokeWidth={1.75} /></span>
+      <strong className="text-foreground">Investimento adicionado</strong>
+      <p className="text-[13px] text-muted-foreground">{success}</p>
+      <div className={cn(ACTIONS, "mt-3 w-full")}>
+        <Button variant="primary" size="lg" className="flex-[1_1_200px] lg:min-h-10" onClick={onClose}>Ver carteira</Button>
+        <Button variant="quiet" className="min-h-11 lg:min-h-10" onClick={() => { setSuccess(null); setKind(null); setDraft(emptyDraft("stock", today)); setAttempted(false); }}>Adicionar outro</Button>
       </div>
     </div>;
   }
 
   if (!kind || !info) {
-    return <div className="investment-kind-picker">
-      <p className="investment-kind-intro">Escolha o tipo de investimento. Os campos se ajustam ao que você escolher.</p>
-      <div className="investment-kind-grid" role="list">
+    return <div>
+      <p className="mb-3 text-[13px] text-muted-foreground">Escolha o tipo de investimento. Os campos se ajustam ao que você escolher.</p>
+      <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-[repeat(auto-fill,minmax(min(100%,190px),1fr))]" role="list">
         {INVESTMENT_KINDS.map((option) => {
           const Icon = KIND_ICONS[option.kind];
-          return <button key={option.kind} type="button" role="listitem" className="investment-kind-option" data-kind={option.kind} onClick={() => chooseKind(option.kind)}>
-            <span className="investment-kind-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>
-            <span><strong>{option.label}</strong><small>{option.hint}</small></span>
+          return <button key={option.kind} type="button" role="listitem" className="investment-kind-option flex cursor-pointer flex-col items-start gap-2 rounded-control border border-border bg-elevated p-3 text-left text-foreground transition-colors hover:border-primary focus-visible:border-primary min-[560px]:min-h-[60px] min-[560px]:flex-row min-[560px]:items-center min-[560px]:gap-3" data-kind={option.kind} onClick={() => chooseKind(option.kind)}>
+            <span className={cn(KIND_ICON, "size-8 min-[560px]:size-9")} aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>
+            <span className="grid min-w-0"><strong className="text-[13px] font-semibold">{option.label}</strong><small className="line-clamp-2 text-caption leading-snug text-muted-foreground min-[560px]:line-clamp-none">{option.hint}</small></span>
           </button>;
         })}
       </div>
@@ -139,14 +145,14 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
   const savings = draft.product === "Poupança";
   const dateLabel = info.mode === "market" ? "Data da compra" : kind === "fixed_income" ? "Data da aplicação" : "Data do aporte";
 
-  return <form ref={formRef} className="investment-form" noValidate onSubmit={(event) => void submit(event)} aria-label={creating ? `Adicionar ${info.singular}` : `Editar ${info.singular}`}>
-    <div className="investment-form-kind">
-      <span className="investment-kind-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>
-      <strong>{info.label}</strong>
-      {creating && <button type="button" className="link-button" onClick={() => setKind(null)}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Trocar tipo</button>}
+  return <form ref={formRef} className="grid gap-4" noValidate onSubmit={(event) => void submit(event)} aria-label={creating ? `Adicionar ${info.singular}` : `Editar ${info.singular}`}>
+    <div className="flex flex-wrap items-center gap-3">
+      <span className={cn(KIND_ICON, "size-9")} aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>
+      <strong className="flex-auto text-body font-semibold text-foreground">{info.label}</strong>
+      {creating && <Button variant="link" className="min-h-11" onClick={() => setKind(null)}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Trocar tipo</Button>}
     </div>
 
-    <div className="investment-form-grid">
+    <div className={GRID}>
       {info.mode === "market" && <>
         <Field id={id("ticker")} label={kind === "crypto" ? "Símbolo" : "Código (ticker)"} error={errors.ticker} hint={info.hint} wide>
           <input {...inputProps("ticker")} value={draft.ticker} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={32}
@@ -157,11 +163,11 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
               patch(match && !draft.name.trim() ? { ticker: value, name: match.name } : { ticker: value });
             }} />
         </Field>
-        {suggestions.length > 0 && <ul className="investment-suggestions wide-field" aria-label="Sugestões de ativos">{suggestions.map(([ticker, item]) => <li key={ticker}><button type="button" onClick={() => {
+        {suggestions.length > 0 && <ul className="col-span-full m-0 grid list-none gap-1 p-0" aria-label="Sugestões de ativos">{suggestions.map(([ticker, item]) => <li key={ticker}><button type="button" className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-control border border-border bg-elevated px-3 text-left text-[13px] text-foreground transition-colors hover:border-ring" onClick={() => {
           const nextKind: InvestmentKind = KIND_BY_ID[item.assetClass as InvestmentKind]?.mode === "market" ? item.assetClass as InvestmentKind : kind;
           setKind(nextKind);
           patch({ kind: nextKind, ticker, name: item.name });
-        }}>{item.name}<small>{ticker}</small></button></li>)}</ul>}
+        }}><span className="min-w-0 truncate">{item.name}</span><small className="shrink-0 text-muted-foreground">{ticker}</small></button></li>)}</ul>}
         <Field id={id("name")} label="Nome (opcional)" error={errors.name} wide>
           <input {...inputProps("name")} value={draft.name} maxLength={120} placeholder="Preenchido pelo código quando conhecido" onChange={(event) => set("name", event.target.value)} />
         </Field>
@@ -179,10 +185,10 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
       </>}
 
       {kind === "fixed_income" && <>
-        <div className="form-field wide-field">
-          <span className="form-label" id={id("product")}>Produto</span>
-          <div className="choice-chips" role="radiogroup" aria-labelledby={id("product")}>
-            {FIXED_INCOME_PRODUCTS.map((product) => <button key={product} type="button" role="radio" aria-checked={draft.product === product} className={"choice-chip" + (draft.product === product ? " is-selected" : "")} onClick={() => set("product", product)}>{product === "Debênture" ? "Debêntures" : product}</button>)}
+        <div className="col-span-full grid min-w-0 gap-1.5">
+          <span className="text-[13px] font-medium text-muted-foreground" id={id("product")}>Produto</span>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby={id("product")}>
+            {FIXED_INCOME_PRODUCTS.map((product) => <button key={product} type="button" role="radio" aria-checked={draft.product === product} className={cn("min-h-11 cursor-pointer rounded-pill border border-border bg-elevated px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground lg:min-h-9", draft.product === product && "border-primary bg-primary-soft text-primary-on-soft hover:text-primary-on-soft")} onClick={() => set("product", product)}>{product === "Debênture" ? "Debêntures" : product}</button>)}
           </div>
         </div>
         {treasury && <Field id={id("treasuryTitle")} label="Título do Tesouro">
@@ -215,10 +221,10 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
         <Field id={id("name")} label="Nome do plano" error={errors.name} wide>
           <input {...inputProps("name")} value={draft.name} maxLength={120} placeholder="Ex.: Previdência Exemplo" onChange={(event) => set("name", event.target.value)} />
         </Field>
-        <div className="form-field">
-          <span className="form-label" id={id("planType")}>Modalidade</span>
-          <div className="segmented" role="radiogroup" aria-labelledby={id("planType")}>
-            {(["PGBL", "VGBL"] as const).map((plan) => <button key={plan} type="button" role="radio" aria-checked={draft.planType === plan} className={draft.planType === plan ? "active" : ""} onClick={() => set("planType", plan)}>{plan}</button>)}
+        <div className="grid min-w-0 content-start gap-1.5">
+          <span className="text-[13px] font-medium text-muted-foreground" id={id("planType")}>Modalidade</span>
+          <div className="grid grid-cols-2 gap-0.5 rounded-control border border-border bg-surface p-[3px]" role="radiogroup" aria-labelledby={id("planType")}>
+            {(["PGBL", "VGBL"] as const).map((plan) => <button key={plan} type="button" role="radio" aria-checked={draft.planType === plan} className={cn("min-h-10 cursor-pointer rounded-lg border-0 bg-transparent px-4 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground", draft.planType === plan && "bg-elevated text-foreground")} onClick={() => set("planType", plan)}>{plan}</button>)}
           </div>
         </div>
         <Field id={id("institution")} label="Instituição (opcional)">
@@ -262,9 +268,8 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
       </Field>}
     </div>
 
-    {kind === "fixed_income" && <details className="investment-more">
-      <summary>Mais detalhes (opcional)</summary>
-      <div className="investment-form-grid">
+    {kind === "fixed_income" && <Disclosure variant="inline" className="border-t border-border pt-2" summary="Mais detalhes (opcional)">
+      <div className={GRID}>
         <Field id={id("name")} label="Apelido do título" error={errors.name}>
           <input {...inputProps("name")} value={draft.name} maxLength={120} placeholder="Gerado pelo produto e emissor" onChange={(event) => set("name", event.target.value)} />
         </Field>
@@ -278,14 +283,14 @@ export function InvestmentForm({ mode, initialKind = null, initialDraft, current
           <select id={id("frequency")} value={draft.frequency} onChange={(event) => set("frequency", event.target.value as InvestmentDraft["frequency"])}><option value="daily">Diário (dias úteis)</option><option value="monthly">Mensal</option><option value="semiannual">Semestral</option><option value="at_maturity">No vencimento</option></select>
         </Field>
       </div>
-    </details>}
+    </Disclosure>}
 
-    {marketTotal && creating && <p className="investment-total-preview" aria-live="polite">Total da posição: <strong>{marketTotal}</strong></p>}
-    {!creating && <p className="helper-text">Valores e quantidades mudam pelo histórico de operações (compra, venda ou posição inicial).</p>}
-    {submitError && <p className="field-error form-error" role="alert">{submitError}</p>}
-    <div className="investment-form-actions">
-      <button className="primary-button" type="submit" disabled={busy}>{busy ? "Salvando…" : creating ? "Adicionar investimento" : "Salvar alterações"}</button>
-      <button className="quiet-button" type="button" onClick={onClose} disabled={busy}>Cancelar</button>
+    {marketTotal && creating && <p className="rounded-control bg-elevated p-3 text-[13px] text-muted-foreground" aria-live="polite">Total da posição: <strong className="tabular-nums text-foreground">{marketTotal}</strong></p>}
+    {!creating && <p className="text-caption leading-relaxed text-muted-foreground">Valores e quantidades mudam pelo histórico de operações (compra, venda ou posição inicial).</p>}
+    {submitError && <p className={cn(FIELD_ERROR, "rounded-control bg-negative-soft px-3 py-2 text-[13px]")} role="alert">{submitError}</p>}
+    <div className={ACTIONS}>
+      <Button variant="primary" type="submit" size="lg" className="flex-[1_1_200px] lg:min-h-10" disabled={busy}>{busy ? "Salvando…" : creating ? "Adicionar investimento" : "Salvar alterações"}</Button>
+      <Button variant="quiet" className="min-h-11 lg:min-h-10" onClick={onClose} disabled={busy}>Cancelar</Button>
     </div>
   </form>;
 }
