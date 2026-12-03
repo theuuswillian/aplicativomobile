@@ -18,17 +18,17 @@ function AllocationGroup({ title, rows, currency }: { title: string; rows: Alloc
   const total = rows.reduce((sum, item) => sum + item.amount, 0);
   if (!total) return null;
   const colorByKey = new Map(rows.map((item, index) => [item.key, CHART_PALETTE[index % CHART_PALETTE.length]]));
-  return <div className="allocation-group">
-    <strong>{title} · {currency}</strong>
-    <div className="allocation-chart-row">
+  return <div className="grid gap-3">
+    <strong className="text-caption font-medium text-muted-foreground">{title} · {currency}</strong>
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-5">
       <DonutChart size={112} thickness={12}
         label={`Gráfico ${title}, total ${new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(total)}`}
         centerValue={new Intl.NumberFormat("pt-BR", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(total)}
         segments={rows.map((item) => ({ key: item.key, value: item.amount, color: colorByKey.get(item.key) ?? CHART_PALETTE[0] }))} />
-      <ul className="allocation-legend">{[...rows].sort((a, b) => b.amount - a.amount).map((item) => <li key={item.key}>
-        <span className="allocation-dot" style={{ background: colorByKey.get(item.key) }} />
-        <span><strong>{item.label}</strong>{item.hint && <small>{item.hint}</small>}</span>
-        <b>{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</b>
+      <ul className="m-0 grid min-w-0 list-none p-0">{[...rows].sort((a, b) => b.amount - a.amount).map((item) => <li key={item.key} className="grid grid-cols-[8px_minmax(0,1fr)_auto] items-center gap-2 border-t border-border py-1.5 text-[13px] first:border-t-0">
+        <span className="size-2 rounded-[3px]" style={{ background: colorByKey.get(item.key) }} aria-hidden="true" />
+        <span className="grid min-w-0"><strong className="truncate text-[13px] font-semibold text-foreground">{item.label}</strong>{item.hint && <small className="text-caption text-muted-foreground">{item.hint}</small>}</span>
+        <b className="text-[13px] font-semibold tabular-nums text-foreground">{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</b>
       </li>)}</ul>
     </div>
   </div>;
@@ -42,8 +42,8 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
     return { asset, amount: summary.quantity > 0 ? (manualValue > 0 ? manualValue : summary.costBasisCents / 100) : 0, estimated: asset.current_price == null };
   }).filter((item) => Number.isFinite(item.amount) && item.amount > 0);
 
-  return <div className="investment-allocation" aria-label="Distribuição da carteira">
-    <div className="transaction-heading"><strong>Alocação da carteira</strong><span>Por ativo e classe</span></div>
+  return <div className="grid gap-4 rounded-card border border-border bg-background p-4" aria-label="Distribuição da carteira">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-section font-semibold text-foreground">Alocação da carteira</strong><span className="text-caption font-medium text-muted-foreground">Por ativo e classe</span></div>
     {baseRows.length > 0 ? (["BRL", "USD"] as const).map((currency) => {
       const rows = baseRows.filter((item) => item.asset.currency === currency);
       if (!rows.length) return null;
@@ -53,24 +53,24 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
       const byClass = [...byClassMap.entries()].map(([key, amount]) => ({ key, label: KIND_BY_ID[key as keyof typeof KIND_BY_ID]?.label ?? key, amount }));
       const total = rows.reduce((sum, item) => sum + item.amount, 0);
       const format = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(value);
-      return <div className="allocation-currency" key={currency}>
-        <div className="portfolio-total">
-          <span>Total na carteira · {currency}</span>
-          <strong>{format(total)}</strong>
-          <small>{rows.length} {rows.length === 1 ? "investimento com posição" : "investimentos com posição"}</small>
+      return <div className="grid gap-5" key={currency}>
+        <div className="portfolio-total @container grid gap-0.5 rounded-card border border-border bg-elevated p-4">
+          <span className="text-[13px] text-muted-foreground">Total na carteira · {currency}</span>
+          <strong className="whitespace-nowrap text-[clamp(18px,8cqi,20px)] font-bold tracking-tight tabular-nums text-foreground">{format(total)}</strong>
+          <small className="text-[13px] text-muted-foreground">{rows.length} {rows.length === 1 ? "investimento com posição" : "investimentos com posição"}</small>
         </div>
-        <ul className="portfolio-class-bars" aria-label={`Distribuição por classe em ${currency}`}>
-          {[...byClass].sort((a, b) => b.amount - a.amount).map((item) => <li key={item.key} style={{ ["--class-color" as string]: CHART_PALETTE[byClass.findIndex((entry) => entry.key === item.key) % CHART_PALETTE.length] }}>
-            <span>{item.label}</span>
-            <b>{format(item.amount)}</b>
-            <span className="portfolio-class-track" aria-hidden="true"><span style={{ width: `${Math.max(2, item.amount / total * 100)}%` }} /></span>
-            <small>{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</small>
+        <ul className="portfolio-class-bars m-0 grid list-none gap-3 p-0" aria-label={`Distribuição por classe em ${currency}`}>
+          {[...byClass].sort((a, b) => b.amount - a.amount).map((item) => <li key={item.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]">
+            <span className="text-foreground">{item.label}</span>
+            <b className="font-semibold tabular-nums text-foreground">{format(item.amount)}</b>
+            <span className="h-1.5 overflow-hidden rounded-pill bg-elevated" aria-hidden="true"><span className="block h-full rounded-[inherit]" style={{ width: `${Math.max(2, item.amount / total * 100)}%`, background: CHART_PALETTE[byClass.findIndex((entry) => entry.key === item.key) % CHART_PALETTE.length] }} /></span>
+            <small className="text-right tabular-nums text-muted-foreground">{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</small>
           </li>)}
         </ul>
         <AllocationGroup title="Por classe" rows={byClass} currency={currency} />
         <AllocationGroup title="Por ativo" rows={byAsset} currency={currency} />
       </div>;
     }) : <EmptyState icon={PieChart} compact>Registre operações para visualizar a distribuição da carteira.</EmptyState>}
-    <p className="helper-text">A distribuição usa preço de referência manual quando disponível; nos demais ativos, usa o custo investido. Valores em BRL e USD são separados para não misturar moedas. Não representa cotação de mercado nem rentabilidade atual.</p>
+    <p className="text-caption leading-relaxed text-muted-foreground">A distribuição usa preço de referência manual quando disponível; nos demais ativos, usa o custo investido. Valores em BRL e USD são separados para não misturar moedas. Não representa cotação de mercado nem rentabilidade atual.</p>
   </div>;
 }

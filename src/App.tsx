@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Banknote, BarChart3, ChevronRight, Landmark, LogOut, Palette, Pencil, Plug, Plus, ReceiptText, Target, Trash2, TrendingUp, Wallet, X } from "lucide-react";
+import { BarChart3, Bell, ChevronRight, Coins, CreditCard, Download, Landmark, LogOut, MessageCircle, Palette, Pause, Pencil, PiggyBank, Play, Plug, Plus, Radar, Repeat, ShieldCheck, Target, Trash2, TrendingUp, Upload, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
 import { decimalToBrlInput, decimalToCents, formatBRL, formatBrlInput, parseBrlAmount, receiptAmountToBrlInput, toCents } from "./lib/money";
@@ -9,7 +9,6 @@ import { normalizeInvestmentQuantity } from "./lib/investment-input";
 import { errorMessage, authErrorMessage } from "./lib/errors";
 import { coreLoadMessage, optionalModuleHint, type CoreModule, type OptionalModule } from "./lib/load-status";
 import { formatCents, formatInvestmentCents } from "./lib/format";
-import { expensesByCategory } from "./lib/finance-metrics";
 import { BANK_CATALOG, findBank, findBankByCode, findBankByName } from "./data/bank-catalog";
 import { planDefaultCategorySync, suggestCategoryIcon, type CategoryKind } from "./data/default-categories";
 import { isKnownCategoryIcon } from "./components/categories/category-icons";
@@ -34,12 +33,12 @@ import { InvestmentForm, type InvestmentSubmit } from "./features/investments/In
 import { InvestmentAssetActions } from "./features/investments/InvestmentAssetActions";
 import { KIND_BY_ID, draftFromAsset, effectiveKind, isAssetClassCheckViolation, type InvestmentKind } from "./domain/investment-types";
 import { QuickEntryModal } from "./features/transactions/QuickEntryModal";
+import { TransactionsList, TransactionsSummary } from "./features/transactions/TransactionsScreen";
+import { AccountCard, CreditCardTile } from "./features/accounts/FinanceCards";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MobileHeader } from "./components/layout/MobileHeader";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
-import { DonutChart } from "./components/charts/DonutChart";
-import { CHART_PALETTE } from "./components/charts/palette";
-import { ActionsMenu, Button, DatePicker, EmptyState, FileField, GoalProgress, InfoTip, Modal, MonthPicker, ProgressBar, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
+import { ActionsMenu, Badge, Button, DatePicker, Disclosure, FormActions, FormGrid, FormSheet, FormSubmit, RowItem, RowList, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, MonthPicker, SectionHeader, Skeleton, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
 const TRANSACTION_PAGE_SIZE = 30;
@@ -64,7 +63,6 @@ export default function App() {
   const [drawerOpen,setDrawerOpen]=useState(false);
   const [editingAccountId,setEditingAccountId]=useState<string|null>(null);
   const [editingCardId,setEditingCardId]=useState<string|null>(null);
-  const cardDrawerRef=useRef<HTMLDetailsElement>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>("inicio");
   const [gastosView, setGastosView] = useState<GastosView>("lancamentos");
   const [transactionLimit, setTransactionLimit] = useState(TRANSACTION_PAGE_SIZE);
@@ -172,7 +170,9 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const currentBudgetMonthStart = `${currentBudgetYear}-${String(currentBudgetMonth).padStart(2, "0")}-01`;
   const nextBudgetMonthStart = new Date(Date.UTC(currentBudgetYear, currentBudgetMonth, 1)).toISOString().slice(0, 10);
   const [accountName, setAccountName] = useState("");
-  const accountDrawerRef = useRef<HTMLDetailsElement>(null);
+  /** Formulário de cadastro aberto na folha (um por vez): "account", "card", "goal", "contribution:<id>"… */
+  const [formSheet, setFormSheet] = useState<string | null>(null);
+  const sheet = (id: string) => ({ open: formSheet === id, onOpenChange: (open: boolean) => setFormSheet(open ? id : null) });
   const activeUserIdRef = useRef<string | null>(null);
   const [accountInstitutionKey, setAccountInstitutionKey] = useState("");
   const [accountType, setAccountType] = useState("checking");
@@ -656,9 +656,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
   function beginAccountEdit(account:AccountRow){
     setEditingAccountId(account.id);setAccountName(account.name);setAccountInstitutionKey(account.institution_logo_key??"");setAccountType(account.account_type);setOpeningBalance(decimalToBrlInput(account.opening_balance));
-    if(accountDrawerRef.current)accountDrawerRef.current.open=true;
     setGastosView("contas");
-    document.getElementById("gastos-contas")?.scrollIntoView({behavior:"smooth",block:"start"});
+    setFormSheet("account");
+  }
+  function closeAccountForm(){
+    setFormSheet(null);
+    if(editingAccountId){setEditingAccountId(null);setAccountName("");setAccountInstitutionKey("");setOpeningBalance("0,00");}
   }
   async function archiveAccount(account:AccountRow){
     if(!supabase||!session||!window.confirm("Excluir a conta "+account.name+" da lista? O histórico financeiro será preservado."))return;
@@ -714,7 +717,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setAccountName("");
       setAccountInstitutionKey("");
       setOpeningBalance("0,00");
-      if (accountDrawerRef.current) accountDrawerRef.current.open = false;
+      setFormSheet(null);
     } catch (error) {
       setNotice(`Não foi possível adicionar a conta. ${errorMessage(error)}${error && typeof error === "object" && "code" in error && typeof (error as { code?: unknown }).code === "string" ? ` (código ${(error as { code: string }).code})` : ""}`);
     } finally {
@@ -724,9 +727,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
   function beginCardEdit(card:CardRow){
     setEditingCardId(card.id);setCardName(card.name);setCardInstitution(card.institution_name);setCardLastFour(card.last_four);setCardBrand(card.brand ?? "");setCardLimit(decimalToBrlInput(card.credit_limit));setCardClosingDay(String(card.closing_day));setCardDueDay(String(card.due_day));
-    if(cardDrawerRef.current)cardDrawerRef.current.open=true;
     setGastosView("contas");
-    document.getElementById("gastos-cartoes")?.scrollIntoView({behavior:"smooth",block:"start"});
+    setFormSheet("card");
+  }
+  function closeCardForm(){
+    setFormSheet(null);
+    if(editingCardId){setEditingCardId(null);setCardName("");setCardInstitution("");setCardLastFour("");setCardBrand("Visa");setCardLimit("0,00");setCardClosingDay("10");setCardDueDay("17");}
   }
   async function createCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -749,7 +755,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         const {data,error}=await supabase.from("cards").insert({user_id:session.user.id,name:cardName.trim(),institution_name:cardInstitution.trim(),last_four:cardLastFour,brand:cardBrand || null,credit_limit:limit,closing_day:closing,due_day:due}).select("id,name,institution_name,last_four,brand,credit_limit,closing_day,due_day,is_archived").single();
         if(error)throw error;setCards(current=>[...current,data as CardRow]);setNotice("Cartão cadastrado.");
       }
-      setEditingCardId(null);setCardName(""); setCardInstitution(""); setCardLastFour(""); setCardBrand("Visa"); setCardLimit("0,00");if(cardDrawerRef.current)cardDrawerRef.current.open=false;
+      setEditingCardId(null);setCardName(""); setCardInstitution(""); setCardLastFour(""); setCardBrand("Visa"); setCardLimit("0,00");setFormSheet(null);
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -843,7 +849,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setBudgets((current) => [...current.filter((item) => item.category_id !== category.id), data as BudgetRow]
         .sort((a,b) => a.category_id.localeCompare(b.category_id)));
       setBudgetLimit("");
-      setNotice("Limite mensal salvo. O acompanhamento considera apenas despesas realizadas.");
+      setFormSheet(null); setNotice("Limite mensal salvo. O acompanhamento considera apenas despesas realizadas.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1124,7 +1130,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setIncomeEvents((current) => [{ ...(data as IncomeEventRow), settlement_state: (data as IncomeEventRow).settlement_state ?? "unsettled" }, ...current]);
       setIncomeAmount(""); setIncomePaymentDate(""); setIncomeDestinationAccountId("");
-      setNotice("Provento registrado no histórico da carteira.");
+      setFormSheet(null); setNotice("Provento registrado no histórico da carteira.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1308,7 +1314,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setInvestmentOperations((current) => [...current, data as InvestmentOperationRow]);
       setInvestmentQuantity(""); setInvestmentUnitPrice(""); setInvestmentFees("0,00");
-      setNotice("Operação registrada no histórico da carteira.");
+      setFormSheet(null); setNotice("Operação registrada no histórico da carteira.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1342,7 +1348,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setGoals((current) => [...current, data as GoalRow]);
       setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth("");
-      setNotice("Meta criada. Registre contribuições para acompanhar o progresso.");
+      setFormSheet(null); setNotice("Meta criada. Registre contribuições para acompanhar o progresso.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1364,7 +1370,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         ? { ...item, current_amount: String(result.current_amount) } : item));
       setGoalContributions((current) => [{ id: result.contribution_id, goal_id: goal.id, amount, contribution_date: todayInBrazil(), source: "manual", created_at: new Date().toISOString() }, ...current].slice(0, 100));
       setGoalContributionAmounts((current) => ({ ...current, [goal.id]: "" }));
-      setNotice("Contribuição registrada no histórico da meta.");
+      setFormSheet(null); setNotice("Contribuição registrada no histórico da meta.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1416,7 +1422,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setRecurrences((current) => [...current, data as RecurrenceRow].sort((a,b) => a.next_occurrence_on.localeCompare(b.next_occurrence_on)));
       setRecurrenceName(""); setRecurrenceAmount(""); setRecurrenceEnd(""); setRecurrenceCategoryId("");
-      setNotice("Regra de recorrência cadastrada. Nenhum lançamento foi criado automaticamente.");
+      setFormSheet(null); setNotice("Regra de recorrência cadastrada. Nenhum lançamento foi criado automaticamente.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1817,7 +1823,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setAlerts((current) => [data.data as RadarAlert, ...current]);
       setSymbol(""); setThreshold("");
-      setNotice("Alerta criado.");
+      setFormSheet(null); setNotice("Alerta criado.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1856,6 +1862,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   }, { brl: 0, usd: 0 });
   const investedBrl = financialSummary?.investment_reference_brl == null ? investedTotals.brl : Number(financialSummary.investment_reference_brl);
   const investedUsd = financialSummary?.investment_reference_usd == null ? investedTotals.usd : Number(financialSummary.investment_reference_usd);
+  const receiptTransactionIds = useMemo(() => new Set(receiptFiles.map((file) => file.transaction_id)), [receiptFiles]);
   const navigate = (item: NavDestination) => { setDrawerOpen(false); goTo(item.tab, item.view ? { view: item.view } : {}); };
   const openInvestmentForm = (kind: InvestmentKind | null = null) => setInvestmentDialog({ mode: "create", kind });
   const openFixedIncomeForm = () => openInvestmentForm("fixed_income");
@@ -1874,19 +1881,19 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const txMerchant = txKind === "transfer" ? null : detectMerchant(txDescription);
   const txSuggestedCategory = txMerchant?.categoryHint ? categories.find((category) => category.kind === txKind && category.name === txMerchant.categoryHint) ?? null : null;
   const transactionForm = (
-              <form className="finance-form transaction-form" onSubmit={(event) => void createTransaction(event)}>
-                <div className="wide-field tx-description-field">
+              <FormGrid className="transaction-form" onSubmit={(event) => void createTransaction(event)}>
+                <div className="wide-field grid min-w-0 gap-1.5">
                   <label htmlFor="tx-description">Descrição</label>
-                  <div className={"tx-description-control" + (txMerchant ? " has-merchant" : "")}>
-                    {txMerchant && <img className="brand-tile merchant-logo" src={txMerchant.logoPath} alt="" aria-hidden="true" width={28} height={28} />}
-                    <input id="tx-description" value={txDescription} onChange={(event) => setTxDescription(event.target.value)} maxLength={240} placeholder="Ex.: Uber, iFood, Mercado" autoComplete="off" required aria-describedby={txMerchant ? "tx-merchant-hint" : undefined} />
+                  <div className="tx-description-control relative flex items-center">
+                    {txMerchant && <img className="brand-tile merchant-logo absolute left-2 animate-pop-in motion-reduce:animate-none" src={txMerchant.logoPath} alt="" aria-hidden="true" width={28} height={28} />}
+                    <input id="tx-description" className={txMerchant ? "pl-[46px]" : undefined} value={txDescription} onChange={(event) => setTxDescription(event.target.value)} maxLength={240} placeholder="Ex.: Uber, iFood, Mercado" autoComplete="off" required aria-describedby={txMerchant ? "tx-merchant-hint" : undefined} />
                   </div>
-                  {txMerchant && <p className="tx-merchant-hint" id="tx-merchant-hint" role="status"><span>Reconhecido: <strong>{txMerchant.name}</strong></span>{txSuggestedCategory && txSuggestedCategory.id !== txCategoryId && <button type="button" className="link-button" onClick={() => setTxCategoryId(txSuggestedCategory.id)}>Usar categoria “{txSuggestedCategory.name}”</button>}</p>}
+                  {txMerchant && <p className="tx-merchant-hint flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground" id="tx-merchant-hint" role="status"><span>Reconhecido: <strong className="text-foreground">{txMerchant.name}</strong></span>{txSuggestedCategory && txSuggestedCategory.id !== txCategoryId && <Button variant="link" className="min-h-11" onClick={() => setTxCategoryId(txSuggestedCategory.id)}>Usar categoria “{txSuggestedCategory.name}”</Button>}</p>}
                 </div>
 
                 <label>Tipo de lançamento<select value={txKind} onChange={(event) => { const nextKind = event.target.value as "income" | "expense" | "transfer"; setTxKind(nextKind); setTxCategoryId(""); setTxCardId(""); setTxPaymentMethod("pix"); }}><option value="expense">Despesa</option><option value="income">Receita</option><option value="transfer">Transferência / aporte / resgate</option></select></label>
                 <label>Situação<select value={txStatus} onChange={(event) => setTxStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label>
-                <label>Valor (R$)<input inputMode="decimal" value={txAmount} onChange={(event) => setTxAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
+                <label>Valor (R$)<input className="tabular-nums" inputMode="decimal" value={txAmount} onChange={(event) => setTxAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                 <DatePicker label="Data" value={txDate} onChange={(value) => setTxDate(value)} required />
                 {txKind === "transfer" ? <>
                   <label>Conta de origem<select value={txTransferFromId} onChange={(event) => setTxTransferFromId(event.target.value)} required><option value="">Selecione</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
@@ -1896,10 +1903,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   {!(txKind === "expense" && txPaymentMethod === "credit") && <label>Conta<select value={txAccountId} onChange={(event) => setTxAccountId(event.target.value)}><option value="">Selecione a conta</option>{accounts.filter((account) => account.account_type !== "investment" && (txKind !== "expense" || (txPaymentMethod === "cash" ? account.account_type === "cash" : account.account_type !== "cash"))).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
                   {txKind === "expense" && txPaymentMethod === "credit" && <label>Cartão de crédito<select value={txCardId} onChange={(event) => setTxCardId(event.target.value)} required><option value="">Selecione o cartão</option>{cards.map((card) => <option key={card.id} value={card.id}>{card.name} · final {card.last_four}</option>)}</select></label>}
                   {txKind === "expense" && txPaymentMethod === "credit" && txCardId && <label>Parcelamento<select value={txInstallmentCount} onChange={(event) => setTxInstallmentCount(event.target.value)}>{Array.from({ length: 48 }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count === 1 ? "À vista" : `${count}x`}</option>)}</select></label>}
-                  <CategoryCombobox {...categoryPickerProps} label="Categoria" kind={txKind === "income" ? "income" : "expense"} value={txCategoryId} onChange={setTxCategoryId} />
+                  <CategoryCombobox {...categoryPickerProps} className="wide-field" label="Categoria" kind={txKind === "income" ? "income" : "expense"} value={txCategoryId} onChange={setTxCategoryId} />
                 </>}
-                <button className="primary-button" type="submit" disabled={busy || (txKind === "expense" && txPaymentMethod === "credit" ? cards.length === 0 : txKind === "transfer" ? accounts.length < 2 : !accounts.some((account) => account.account_type !== "investment"))}>Salvar lançamento</button>
-              </form>
+                <FormSubmit disabled={busy || (txKind === "expense" && txPaymentMethod === "credit" ? cards.length === 0 : txKind === "transfer" ? accounts.length < 2 : !accounts.some((account) => account.account_type !== "investment"))}>Salvar lançamento</FormSubmit>
+              </FormGrid>
   );
 
   return (
@@ -1964,35 +1971,34 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               onOpenGoals={() => goTo("planejamento")}
               onOpenReports={() => goTo("relatorios")}
             />}
-            <section className="panel privacy-panel" hidden={activeTab !== "conta"} id="conta" aria-labelledby="privacy-title">
-              <div className="panel-heading"><div><span className="principles-label">Privacidade e controle</span><h2 id="privacy-title">Seus dados e sua conta</h2><p>Exporte uma cópia dos seus dados ou solicite a exclusão permanente da conta e dos comprovantes privados.</p></div></div>
-              <div className="account-profile-card">
-                <span className="account-avatar">{(profile?.display_name || session?.user.email || "GV").split(/\s+/).map((part) => part[0]).join("").slice(0,2).toUpperCase()}</span>
-                <span><strong>{profile?.display_name || "Minha conta"}</strong><small>{session?.user.email}</small></span>
+            <section className="panel privacy-panel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={activeTab !== "conta"} id="conta" aria-labelledby="privacy-title">
+              <header className="grid gap-1"><span className="text-caption font-semibold tracking-wide text-primary uppercase">Privacidade e controle</span><h2 id="privacy-title" className="m-0 text-section font-semibold tracking-tight text-foreground">Seus dados e sua conta</h2><p className="m-0 text-[13px] text-muted-foreground">Exporte uma cópia dos seus dados ou solicite a exclusão permanente da conta e dos comprovantes privados.</p></header>
+              <div className="account-profile-card flex min-w-0 items-center gap-3 rounded-card border border-border bg-background p-4">
+                <span className="account-avatar grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-base font-bold text-primary-on-soft" aria-hidden="true">{(profile?.display_name || session?.user.email || "GV").split(/\s+/).map((part) => part[0]).join("").slice(0,2).toUpperCase()}</span>
+                <span className="grid min-w-0 gap-0.5"><strong className="truncate text-body font-semibold text-foreground">{profile?.display_name || "Minha conta"}</strong><small className="truncate text-caption text-muted-foreground">{session?.user.email}</small></span>
               </div>
-              <div className="account-menu-list">
-                <button type="button" onClick={() => goTo("gastos", { view: "conexoes" })}><span className="account-menu-icon green" aria-hidden="true"><Plug size={18} strokeWidth={1.75} /></span><span><strong>Conexões</strong><small>WhatsApp e notificações, quando configurados</small></span><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
-                <button type="button" onClick={() => void toggleTheme()}><span className="account-menu-icon purple" aria-hidden="true"><Palette size={18} strokeWidth={1.75} /></span><span><strong>Personalização</strong><small>Tema {theme === "dark" ? "escuro" : "claro"} · tocar para trocar</small></span><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
-                <button type="button" onClick={() => goTo("planejamento")}><span className="account-menu-icon blue" aria-hidden="true"><Target size={18} strokeWidth={1.75} /></span><span><strong>Metas e planejamento</strong><small>Objetivos e valores a receber</small></span><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
-                <button type="button" onClick={() => goTo("relatorios")}><span className="account-menu-icon green" aria-hidden="true"><BarChart3 size={18} strokeWidth={1.75} /></span><span><strong>Relatórios</strong><small>Acompanhamento financeiro</small></span><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+              <div className="account-menu-list grid overflow-hidden rounded-card border border-border bg-background">
+                <button type="button" className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 border-t border-border bg-transparent px-4 py-3 text-left text-inherit transition-colors duration-150 first:border-t-0 hover:bg-accent" onClick={() => goTo("gastos", { view: "conexoes" })}><span className="account-menu-icon grid size-9 shrink-0 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Plug size={18} strokeWidth={1.75} /></span><span className="grid min-w-0 flex-1 gap-0.5"><strong className="truncate text-body font-medium text-foreground">Conexões</strong><small className="truncate text-caption text-muted-foreground">WhatsApp e notificações, quando configurados</small></span><ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-subtle" aria-hidden="true" /></button>
+                <button type="button" className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 border-t border-border bg-transparent px-4 py-3 text-left text-inherit transition-colors duration-150 first:border-t-0 hover:bg-accent" onClick={() => void toggleTheme()}><span className="account-menu-icon grid size-9 shrink-0 place-items-center rounded-control bg-secondary-soft text-secondary-text" aria-hidden="true"><Palette size={18} strokeWidth={1.75} /></span><span className="grid min-w-0 flex-1 gap-0.5"><strong className="truncate text-body font-medium text-foreground">Personalização</strong><small className="truncate text-caption text-muted-foreground">Tema {theme === "dark" ? "escuro" : "claro"} · tocar para trocar</small></span><ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-subtle" aria-hidden="true" /></button>
+                <button type="button" className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 border-t border-border bg-transparent px-4 py-3 text-left text-inherit transition-colors duration-150 first:border-t-0 hover:bg-accent" onClick={() => goTo("planejamento")}><span className="account-menu-icon grid size-9 shrink-0 place-items-center rounded-control bg-secondary-soft text-secondary-text" aria-hidden="true"><Target size={18} strokeWidth={1.75} /></span><span className="grid min-w-0 flex-1 gap-0.5"><strong className="truncate text-body font-medium text-foreground">Metas e planejamento</strong><small className="truncate text-caption text-muted-foreground">Objetivos e valores a receber</small></span><ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-subtle" aria-hidden="true" /></button>
+                <button type="button" className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 border-t border-border bg-transparent px-4 py-3 text-left text-inherit transition-colors duration-150 first:border-t-0 hover:bg-accent" onClick={() => goTo("relatorios")}><span className="account-menu-icon grid size-9 shrink-0 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><BarChart3 size={18} strokeWidth={1.75} /></span><span className="grid min-w-0 flex-1 gap-0.5"><strong className="truncate text-body font-medium text-foreground">Relatórios</strong><small className="truncate text-caption text-muted-foreground">Acompanhamento financeiro</small></span><ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-subtle" aria-hidden="true" /></button>
               </div>
-              {recoveryMode && <form className="finance-form recovery-form" onSubmit={(event) => void updatePassword(event)}><strong>Defina sua nova senha</strong><label>Nova senha<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} autoComplete="new-password" required /></label><button className="primary-button" type="submit" disabled={busy}>Salvar nova senha</button></form>}
-              <nav className="section-jump" aria-label="Atalhos da área da conta"><a href="#conta-assistente">Assistente</a><a href="#conta-comprovante">Ler comprovante</a><a href="#conta-proximos-passos">Próximos recursos</a></nav>
-              <details className="account-data-details">
-                <summary>Dados, backup e privacidade</summary>
-              <div className="privacy-actions">
-                <button className="primary-button" type="button" onClick={() => void exportPersonalData()} disabled={busy}>Exportar meus dados (JSON)</button>
+              {recoveryMode && <form className="recovery-form grid gap-3 rounded-card border border-primary/40 bg-primary-soft/40 p-4" onSubmit={(event) => void updatePassword(event)}><strong className="text-body font-semibold text-foreground">Defina sua nova senha</strong><label>Nova senha<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} autoComplete="new-password" required /></label><Button variant="primary" type="submit" className="min-h-11 justify-self-start lg:min-h-10" disabled={busy}>Salvar nova senha</Button></form>}
+              <nav className="section-jump -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] lg:mx-0 lg:px-0 [&>a]:inline-flex [&>a]:min-h-9 [&>a]:shrink-0 [&>a]:items-center [&>a]:rounded-pill [&>a]:border [&>a]:border-border [&>a]:bg-card [&>a]:px-3.5 [&>a]:text-[13px] [&>a]:font-medium [&>a]:whitespace-nowrap [&>a]:text-muted-foreground [&>a]:no-underline [&>a]:transition-colors [&>a:hover]:border-ring [&>a:hover]:text-foreground" aria-label="Atalhos da área da conta"><a href="#conta-assistente">Assistente</a><a href="#conta-comprovante">Ler comprovante</a><a href="#conta-proximos-passos">Próximos recursos</a></nav>
+              <Disclosure className="account-data-details" summary={<><ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" /> Dados, backup e privacidade</>}>
+              <div className="privacy-actions grid gap-3 sm:max-w-md">
+                <Button variant="secondary" icon={Download} className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void exportPersonalData()} disabled={busy}>Exportar meus dados (JSON)</Button>
                 <label>Para excluir, digite EXCLUIR_CONTA
                   <input value={deleteConfirmText} onChange={(event) => setDeleteConfirmText(event.target.value)} autoComplete="off" spellCheck={false} placeholder="EXCLUIR_CONTA" />
                 </label>
                 <label>Confirme sua senha atual
                   <input type="password" value={deleteAccountPassword} onChange={(event) => setDeleteAccountPassword(event.target.value)} autoComplete="current-password" placeholder="Senha da conta" />
                 </label>
-                <button className="quiet-button danger-button" type="button" onClick={() => void deletePersonalAccount()} disabled={busy || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword}>Excluir minha conta permanentemente</button>
+                <Button variant="destructive" icon={Trash2} className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void deletePersonalAccount()} disabled={busy || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword}>Excluir minha conta permanentemente</Button>
               </div>
-              <p className="helper-text">A exportação inclui metadados dos comprovantes; os arquivos podem ser abertos individualmente no histórico. A exclusão exige autenticação recente (últimos 15 minutos), remove comprovantes do Storage e apaga os dados vinculados à conta. Essa ação não pode ser desfeita.</p>
-              </details>
-              <button className="account-signout-button" type="button" onClick={() => void handleSignOut()} disabled={busy}><LogOut size={18} strokeWidth={1.75} aria-hidden="true" /> Sair da conta</button>
+              <p className="helper-text m-0">A exportação inclui metadados dos comprovantes; os arquivos podem ser abertos individualmente no histórico. A exclusão exige autenticação recente (últimos 15 minutos), remove comprovantes do Storage e apaga os dados vinculados à conta. Essa ação não pode ser desfeita.</p>
+              </Disclosure>
+              <Button variant="danger" icon={LogOut} className="account-signout-button min-h-11 w-full lg:min-h-10" onClick={() => void handleSignOut()} disabled={busy}>Sair da conta</Button>
             </section>
             <section className="panel" id="patrimonio" hidden={activeTab !== "patrimonio"} aria-labelledby="radar-title">
               <h2 id="radar-title" className="sr-only">Patrimônio e investimentos</h2>
@@ -2015,73 +2021,68 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 events={incomeEvents}
                 today={todayInBrazil()}
               />}
-              <nav className="section-jump" aria-label="Atalhos do patrimônio">
+              <nav className="section-jump -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] lg:mx-0 lg:px-0 [&>a]:inline-flex [&>a]:min-h-9 [&>a]:shrink-0 [&>a]:items-center [&>a]:rounded-pill [&>a]:border [&>a]:border-border [&>a]:bg-card [&>a]:px-3.5 [&>a]:text-[13px] [&>a]:font-medium [&>a]:whitespace-nowrap [&>a]:text-muted-foreground [&>a]:no-underline [&>a]:transition-colors [&>a:hover]:border-ring [&>a:hover]:text-foreground" aria-label="Atalhos do patrimônio">
                 <a href="#metas-rendimentos">Metas de renda</a><a href="#patrimonio-radar">Radar</a><a href="#patrimonio-investimentos">Carteira</a><a href="#patrimonio-proventos">Proventos</a>
               </nav>
-              <section className="subpanel" id="patrimonio-investimentos" aria-labelledby="investments-title">
-                <div className="transaction-heading"><strong id="investments-title">Carteira de investimentos</strong><span>{investmentAssets.length} {investmentAssets.length === 1 ? "investimento" : "investimentos"}</span></div>
-                <div className="investment-add-row">
-                  <button className="primary-button" type="button" onClick={() => openInvestmentForm()}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar investimento</button>
-                </div>
+              <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" id="patrimonio-investimentos" aria-labelledby="investments-title">
+                <SectionHeader title={<><span className="sm:hidden">Carteira</span><span className="hidden sm:inline">Carteira de investimentos</span></>} titleId="investments-title" icon={TrendingUp} caption={`${investmentAssets.length} ${investmentAssets.length === 1 ? "investimento" : "investimentos"}`}
+                  action={<Button variant="primary" icon={Plus} aria-label="Adicionar investimento" className="min-h-11 lg:min-h-10" onClick={() => openInvestmentForm()}><span className="sm:hidden" aria-hidden="true">Adicionar</span><span className="hidden sm:inline">Adicionar investimento</span></Button>} />
                 {investmentAssets.length > 0 && <PortfolioAllocation assets={investmentAssets} investmentSummary={investmentSummary} />}
-                {investmentAssets.length > 0 && <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar operação</summary><form className="finance-form" onSubmit={(event) => void createInvestmentOperation(event)}>
+                {investmentAssets.length > 0 && <FormSheet {...sheet("operation")} label="Registrar operação" title="Registrar operação"><FormGrid onSubmit={(event) => void createInvestmentOperation(event)}>
                   <label>Ativo<select value={investmentAssetId} onChange={(event) => { const id = event.target.value; setInvestmentAssetId(id); const selected = investmentAssets.find((asset) => asset.id === id); if (selected?.current_price != null) setInvestmentUnitPrice(decimalToBrlInput(selected.current_price)); }} required>{investmentAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.symbol} · {asset.name}</option>)}</select></label>
                   <label>Operação<select value={investmentOperationType} onChange={(event) => setInvestmentOperationType(event.target.value as "opening" | "buy" | "sell")}><option value="buy">Compra</option><option value="sell">Venda</option><option value="opening">Posição inicial</option></select></label>
                   <label>{(() => { const selected = investmentAssets.find((item) => item.id === investmentAssetId); return selected && KIND_BY_ID[effectiveKind(selected)].mode === "amount" ? "Quantidade de títulos/cotas" : "Quantidade de cotas"; })()}<input inputMode="decimal" value={investmentQuantity} onChange={(event) => setInvestmentQuantity(event.target.value)} placeholder="Ex.: 10" required /></label>
                   <label>{(() => { const selected = investmentAssets.find((item) => item.id === investmentAssetId); return selected && KIND_BY_ID[effectiveKind(selected)].mode === "amount" ? "Preço unitário / PU" : "Preço por cota"; })()} ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentUnitPrice} onChange={(event) => setInvestmentUnitPrice(event.target.value)} placeholder="Informe o preço de referência" required /></label>
                   <label>Taxas ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentFees} onChange={(event) => setInvestmentFees(event.target.value)} required /></label>
                   <DatePicker label="Data" value={investmentDate} onChange={(value) => setInvestmentDate(value)} required />
-                  <p className="investment-total-preview" aria-live="polite">Total estimado da operação: <strong>{(() => { const q = Number(normalizeInvestmentQuantity(investmentQuantity)?.atoms ?? 0n) / 100_000_000; const p = Number(parseBrlAmount(investmentUnitPrice) ?? Number.NaN); const f = Number(parseBrlAmount(investmentFees, { allowZero: true }) ?? 0); const total = q * p + (investmentOperationType === "sell" ? -f : f); return Number.isFinite(total) && q > 0 && p > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL" }).format(total) : "—"; })()}</strong></p>
-                  <button className="primary-button" type="submit" disabled={busy}>Registrar operação</button>
-                </form></details>}
-                {investmentAssets.length === 0 ? <EmptyState icon={TrendingUp} title="Sua carteira começa aqui" action={<Button variant="primary" onClick={() => openInvestmentForm()}>Adicionar primeiro investimento</Button>}>Cadastre ações, FIIs, fundos, renda fixa, cripto ou previdência e veja o total e a distribuição por classe.</EmptyState> : investmentAssets.every((asset) => effectiveKind(asset) === "fixed_income") ? <EmptyState compact>Seus títulos de renda fixa aparecem no painel acima. Adicione ações, FIIs, fundos ou outros investimentos para vê-los aqui.</EmptyState> : <ul className="account-list">{investmentAssets.filter((asset) => effectiveKind(asset) !== "fixed_income").map((asset) => {
+                  <p className="rounded-control bg-elevated p-3 text-[13px] text-muted-foreground" aria-live="polite">Total estimado da operação: <strong className="tabular-nums text-foreground">{(() => { const q = Number(normalizeInvestmentQuantity(investmentQuantity)?.atoms ?? 0n) / 100_000_000; const p = Number(parseBrlAmount(investmentUnitPrice) ?? Number.NaN); const f = Number(parseBrlAmount(investmentFees, { allowZero: true }) ?? 0); const total = q * p + (investmentOperationType === "sell" ? -f : f); return Number.isFinite(total) && q > 0 && p > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL" }).format(total) : "—"; })()}</strong></p>
+                  <FormSubmit disabled={busy}>Registrar operação</FormSubmit>
+                </FormGrid></FormSheet>}
+                {investmentAssets.length === 0 ? <EmptyState icon={TrendingUp} title="Sua carteira começa aqui" action={<Button variant="primary" onClick={() => openInvestmentForm()}>Adicionar primeiro investimento</Button>}>Cadastre ações, FIIs, fundos, renda fixa, cripto ou previdência e veja o total e a distribuição por classe.</EmptyState> : investmentAssets.every((asset) => effectiveKind(asset) === "fixed_income") ? <EmptyState compact>Seus títulos de renda fixa aparecem no painel acima. Adicione ações, FIIs, fundos ou outros investimentos para vê-los aqui.</EmptyState> : <ul className="investment-asset-list m-0 grid list-none gap-3 p-0 md:grid-cols-2">{investmentAssets.filter((asset) => effectiveKind(asset) !== "fixed_income").map((asset) => {
                   const summary = investmentSummary(asset.id);
                   const receivedCents = incomeEvents.filter((item) => item.asset_id === asset.id && item.status === "received")
                     .reduce((total, item) => total + decimalToCents(item.received_amount), 0n);
-                  return <li className="investment-asset-card" key={asset.id}><strong>{KIND_BY_ID[effectiveKind(asset)].mode === "market" ? `${asset.symbol} · ${asset.name}` : asset.name}</strong><span>{KIND_BY_ID[effectiveKind(asset)].singular} · {asset.currency}</span><small>Quantidade: {summary.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 8 })} · Custo: {formatInvestmentCents(BigInt(summary.costBasisCents), asset.currency)} · Custo médio: {formatInvestmentCents(BigInt(summary.averageCostCents), asset.currency)}</small><small>Resultado realizado: {formatInvestmentCents(BigInt(summary.realizedProfitCents), asset.currency)}{summary.error ? ` · ${summary.error}` : ""}</small><small>Proventos recebidos: {formatInvestmentCents(receivedCents, asset.currency)}</small>{asset.current_price != null && asset.price_as_of ? <small>Preço de referência: {new Intl.NumberFormat("pt-BR", { style: "currency", currency: asset.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(asset.current_price))} · Fonte: {asset.price_source === "brapi.dev" ? "brapi.dev" : asset.price_source === "manual" ? "informado manualmente" : "origem não identificada"}{asset.price_source === "brapi.dev" ? " · atraso de origem aproximado de 30 min" : " · não é cotação automática"}{asset.price_source === "brapi.dev" && Date.now() - Date.parse(asset.price_as_of) > 45 * 60_000 ? " · cotação possivelmente desatualizada" : ""} · registrado em {new Date(asset.price_as_of).toLocaleString("pt-BR")}</small> : <small>Sem preço de referência cadastrado.</small>}
-                    <details className="investment-reference-details"><summary>Atualizar preço de referência manual</summary><form className="finance-form" onSubmit={(event) => void updateManualInvestmentPrice(event, asset)}>
-                      <label>Preço informado ({asset.currency})<input inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => setManualPriceInputs((current) => ({ ...current, [asset.id]: event.target.value }))} placeholder="Ex.: 32,45" disabled={busy} /></label>
-                      <button className="quiet-button" type="submit" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Salvar referência</button>
-                    </form></details>{assetActions(asset)}</li>;
+                  return <li className="investment-asset-card grid min-w-0 gap-1 rounded-card border border-border bg-background p-4" key={asset.id}><strong className="text-body font-semibold text-foreground [overflow-wrap:anywhere]">{KIND_BY_ID[effectiveKind(asset)].mode === "market" ? `${asset.symbol} · ${asset.name}` : asset.name}</strong><span className="text-caption text-muted-foreground">{KIND_BY_ID[effectiveKind(asset)].singular} · {asset.currency}</span><small className="text-caption text-muted-foreground tabular-nums">Quantidade: {summary.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 8 })} · Custo: {formatInvestmentCents(BigInt(summary.costBasisCents), asset.currency)} · Custo médio: {formatInvestmentCents(BigInt(summary.averageCostCents), asset.currency)}</small><small className="text-caption text-muted-foreground tabular-nums">Resultado realizado: {formatInvestmentCents(BigInt(summary.realizedProfitCents), asset.currency)}{summary.error ? ` · ${summary.error}` : ""}</small><small className="text-caption text-muted-foreground tabular-nums">Proventos recebidos: {formatInvestmentCents(receivedCents, asset.currency)}</small>{asset.current_price != null && asset.price_as_of ? <small className="text-caption text-muted-foreground tabular-nums">Preço de referência: {new Intl.NumberFormat("pt-BR", { style: "currency", currency: asset.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(asset.current_price))} · Fonte: {asset.price_source === "brapi.dev" ? "brapi.dev" : asset.price_source === "manual" ? "informado manualmente" : "origem não identificada"}{asset.price_source === "brapi.dev" ? " · atraso de origem aproximado de 30 min" : " · não é cotação automática"}{asset.price_source === "brapi.dev" && Date.now() - Date.parse(asset.price_as_of) > 45 * 60_000 ? " · cotação possivelmente desatualizada" : ""} · registrado em {new Date(asset.price_as_of).toLocaleString("pt-BR")}</small> : <small className="text-caption text-muted-foreground tabular-nums">Sem preço de referência cadastrado.</small>}
+                    <Disclosure variant="inline" className="mt-1" summary="Atualizar preço de referência manual"><form className="grid gap-3 min-[560px]:grid-cols-[minmax(0,1fr)_auto] min-[560px]:items-end" onSubmit={(event) => void updateManualInvestmentPrice(event, asset)}>
+                      <label>Preço informado ({asset.currency})<input className="tabular-nums" inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => setManualPriceInputs((current) => ({ ...current, [asset.id]: event.target.value }))} placeholder="Ex.: 32,45" disabled={busy} /></label>
+                      <Button variant="quiet" type="submit" className="min-h-11 lg:min-h-10" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Salvar referência</Button>
+                    </form></Disclosure>{assetActions(asset)}</li>;
                 })}</ul>}
-                <p className="helper-text inline-flex items-center gap-1">Preços informados são referências manuais, não cotações automáticas.<InfoTip label="Sobre preços de referência">Não alteram operações, saldos, custo médio nem resultado, e não alimentam o Radar. Ações, FIIs, cripto e renda fixa ainda não têm cotação automática.</InfoTip></p>
+                <p className="helper-text m-0 inline-flex items-center gap-1">Preços informados são referências manuais, não cotações automáticas.<InfoTip label="Sobre preços de referência">Não alteram operações, saldos, custo médio nem resultado, e não alimentam o Radar. Ações, FIIs, cripto e renda fixa ainda não têm cotação automática.</InfoTip></p>
               </section>
 
-              <section className="subpanel radar-panel" aria-labelledby="radar-alerts-title">
-              <div className="transaction-heading" id="patrimonio-radar"><strong id="radar-alerts-title">Radar de preços</strong><span>{plural(alerts.length, "alerta cadastrado", "alertas cadastrados")}</span></div>
+              <section id="patrimonio-radar" className="subpanel radar-panel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" aria-labelledby="radar-alerts-title">
+              <SectionHeader titleId="radar-alerts-title" title="Radar de preços" icon={Radar} caption={plural(alerts.length, "alerta cadastrado", "alertas cadastrados")} />
               {moduleNotice("radar", "radar_historico")}
-              <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar alerta de preço</summary><form className="radar-form" onSubmit={(event) => void createAlert(event)}>
+              <FormSheet {...sheet("alert")} label="Criar alerta de preço" title="Criar alerta de preço"><FormGrid onSubmit={(event) => void createAlert(event)}>
                 <label>Classe<select value={assetClass} onChange={(event) => setAssetClass(event.target.value as RadarAlert["asset_class"])}><option value="stock">Ação</option><option value="fii">FII</option><option value="etf">ETF</option><option value="bdr">BDR</option><option value="crypto">Cripto</option></select></label>
                 <label>Ativo<input value={symbol} onChange={(event) => setSymbol(event.target.value.toUpperCase())} placeholder="Ex.: PETR4" maxLength={32} required /></label>
                 <label>Condição<select value={condition} onChange={(event) => setCondition(event.target.value as RadarAlert["condition_type"])}><option value="above">Preço acima de</option><option value="below">Preço abaixo de</option><option value="daily_drop">Queda no dia (%)</option></select></label>
                 <label>{condition === "daily_drop" ? "Queda (%)" : "Valor (R$)"}<input inputMode="decimal" value={threshold} onChange={(event) => setThreshold(condition === "daily_drop" ? event.target.value : formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                <button className="primary-button" type="submit" disabled={busy}>Criar alerta</button>
-              </form></details>
+                <FormSubmit disabled={busy}>Criar alerta</FormSubmit>
+              </FormGrid></FormSheet>
               {alerts.length === 0 ? <EmptyState compact>Você ainda não tem alertas cadastrados.</EmptyState> : (
-                <ul className="alert-list">
-                  {alerts.map((alert) => <li key={alert.id}>
-                    <div><strong>{alert.symbol}</strong><span>{alert.asset_class.toUpperCase()} · {alert.condition_type === "above" ? "Acima de" : alert.condition_type === "below" ? "Abaixo de" : "Queda diária de"} {alert.condition_type === "daily_drop" ? `${Number(alert.threshold).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : formatBRL(alert.threshold)}</span><small>Geração {alert.generation} · {alert.is_enabled ? "Ativo" : "Pausado"}</small></div>
-                    <div className="alert-actions">
-                      <button className="quiet-button" type="button" disabled={busy} onClick={() => void changeAlert(alert, alert.is_enabled ? "desativar" : "ativar")}>{alert.is_enabled ? "Pausar" : "Reativar"}</button>
-                      <button className="quiet-button danger-button" type="button" disabled={busy} onClick={() => void changeAlert(alert, "excluir")}>Excluir</button>
-                    </div>
+                <ul className="alert-list m-0 grid list-none p-0">
+                  {alerts.map((alert) => <li key={alert.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" data-enabled={alert.is_enabled ? "true" : "false"}>
+                    <div className="grid min-w-0 flex-1 gap-0.5"><strong className="text-body font-semibold text-foreground">{alert.symbol} {!alert.is_enabled && <Badge tone="neutral">Pausado</Badge>}</strong><span className="text-caption text-foreground tabular-nums">{alert.asset_class.toUpperCase()} · {alert.condition_type === "above" ? "Acima de" : alert.condition_type === "below" ? "Abaixo de" : "Queda diária de"} {alert.condition_type === "daily_drop" ? `${Number(alert.threshold).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : formatBRL(alert.threshold)}</span><small className="text-caption text-muted-foreground">Geração {alert.generation} · {alert.is_enabled ? "Ativo" : "Pausado"}</small></div>
+                    <ActionsMenu label={`Ações do alerta ${alert.symbol}`} disabled={busy} className="my-0 mr-[-10px]" items={[{ label: alert.is_enabled ? "Pausar" : "Reativar", icon: alert.is_enabled ? Pause : Play, onSelect: () => void changeAlert(alert, alert.is_enabled ? "desativar" : "ativar") }, { label: "Excluir", icon: Trash2, destructive: true, onSelect: () => void changeAlert(alert, "excluir") }]} />
                   </li>)}
                 </ul>
               )}
-              <div className="radar-fire-history">
-                <div className="transaction-heading"><strong>Últimos disparos</strong><span>{plural(radarFires.length, "registrado", "registrados")}</span></div>
-                {radarFires.length === 0 ? <EmptyState compact>Nenhum alerta disparado ainda.</EmptyState> : <ul className="account-list">{radarFires.slice(0, 20).map((fire) => {
+              <div className="radar-fire-history grid gap-3 border-t border-border pt-4">
+                <SectionHeader as="h3" title="Últimos disparos" caption={plural(radarFires.length, "registrado", "registrados")} />
+                {radarFires.length === 0 ? <EmptyState compact>Nenhum alerta disparado ainda.</EmptyState> : <RowList>{radarFires.slice(0, 20).map((fire) => {
                   const alertId = fire.alert_key.split(":")[0];
                   const alert = alerts.find((item) => item.id === alertId);
-                  return <li key={fire.alert_key}><strong>{alert?.symbol ?? "Ativo"} · {alert?.condition_type === "daily_drop" ? "Queda diária" : alert?.condition_type === "above" ? "Preço acima" : "Preço abaixo"}</strong><span>Preço observado: {Number(fire.observed_price).toLocaleString("pt-BR", { maximumFractionDigits: 8 })}</span><small>Fonte: {fire.source ?? "não informada"} · Cotação de {fire.quote_observed_at ? new Date(fire.quote_observed_at).toLocaleString("pt-BR") : "horário indisponível"} · Alerta registrado {new Date(fire.fired_at).toLocaleString("pt-BR")}</small></li>;
-                })}</ul>}
+                  return <RowItem key={fire.alert_key} title={<>{alert?.symbol ?? "Ativo"} · {alert?.condition_type === "daily_drop" ? "Queda diária" : alert?.condition_type === "above" ? "Preço acima" : "Preço abaixo"}</>} value={<>Preço observado: {Number(fire.observed_price).toLocaleString("pt-BR", { maximumFractionDigits: 8 })}</>} meta={<>Fonte: {fire.source ?? "não informada"} · Cotação de {fire.quote_observed_at ? new Date(fire.quote_observed_at).toLocaleString("pt-BR") : "horário indisponível"} · Alerta registrado {new Date(fire.fired_at).toLocaleString("pt-BR")}</>} />;
+                })}</RowList>}
               </div>
               </section>
 
-              <section className="subpanel" id="patrimonio-proventos" aria-labelledby="income-events-title">
-                <div className="transaction-heading"><strong id="income-events-title">Dividendos e proventos</strong><span>{incomeEvents.filter((item) => item.status === "received").length} recebidos</span></div>
+              <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" id="patrimonio-proventos" aria-labelledby="income-events-title">
+                <SectionHeader title="Dividendos e proventos" titleId="income-events-title" icon={Coins} caption={`${incomeEvents.filter((item) => item.status === "received").length} recebidos`} />
                 {investmentAssets.length === 0 ? <EmptyState compact>Cadastre um ativo para registrar dividendos, JCP e outros proventos.</EmptyState> : <>
-                  <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar provento</summary><form className="finance-form" onSubmit={(event) => void createIncomeEvent(event)}>
+                  <FormSheet {...sheet("income")} label="Registrar provento" title="Registrar provento"><FormGrid onSubmit={(event) => void createIncomeEvent(event)}>
                     <label>Ativo<select value={incomeAssetId} onChange={(event) => setIncomeAssetId(event.target.value)} required>{investmentAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.symbol} · {asset.name}</option>)}</select></label>
                     <label>Tipo<select value={incomeEventType} onChange={(event) => setIncomeEventType(event.target.value as IncomeEventRow["event_type"])}><option value="dividend">Dividendo</option><option value="jcp">Juros sobre capital próprio</option><option value="distribution">Distribuição</option><option value="coupon">Cupom</option><option value="interest">Juros</option><option value="amortization">Amortização</option><option value="other">Outro</option></select></label>
                     <label>Valor (R$)<input inputMode="decimal" value={incomeAmount} onChange={(event) => setIncomeAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
@@ -2091,165 +2092,195 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                     {incomeStatus === "received" && incomeSettlementReady && <label>Destino do provento<select value={incomeDestinationAccountId} onChange={(event) => setIncomeDestinationAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}{account.account_type === "investment" ? " · reinvestir no caixa da corretora" : " · receber na conta"}</option>)}</select></label>}
                     {incomeStatus === "received" && !incomeSettlementReady && <p className="helper-text">O crédito em conta para proventos ainda não está disponível.</p>}
                     {incomeStatus === "received" && investmentAssets.find((asset) => asset.id === incomeAssetId)?.currency === "USD" && <p className="helper-text">Proventos em USD não são creditados em conta (sem conversão de moeda).</p>}
-                    <button className="primary-button" type="submit" disabled={busy}>Registrar provento</button>
-                  </form></details>
+                    <FormSubmit disabled={busy}>Registrar provento</FormSubmit>
+                  </FormGrid></FormSheet>
                 </>}
-                {incomeEvents.length > 0 && <ul className="account-list">{incomeEvents.slice(0, 20).map((item) => {
+                {incomeEvents.length > 0 && <RowList>{incomeEvents.slice(0, 20).map((item) => {
                   const asset = investmentAssets.find((entry) => entry.id === item.asset_id);
                   const amount = item.status === "received" ? item.received_amount : item.announced_amount;
-                  return <li key={item.id}><strong>{asset?.symbol ?? "Ativo"} · {item.event_type.toUpperCase()}</strong><span>{formatInvestmentCents(decimalToCents(amount), asset?.currency ?? "BRL")} · {item.status === "received" ? (item.settlement_state === "settled" ? "Recebido · lançado no saldo" : "Recebido · sem conciliação") : item.status === "cancelled" ? "Cancelado" : item.status === "planned" ? "Previsto" : "Anunciado"}</span><small>Referência: {formatDateBR(item.reference_date)}{item.payment_date ? ` · Pagamento: ${formatDateBR(item.payment_date)}` : ""}</small></li>;
-                })}</ul>}
-                <div className="income-calendar"><strong>Próximos pagamentos</strong>{incomeEvents.filter((item) => item.payment_date && item.payment_date >= todayInBrazil() && ["announced","planned"].includes(item.status)).sort((a,b) => (a.payment_date ?? "").localeCompare(b.payment_date ?? "")).slice(0,6).map((item) => { const asset = investmentAssets.find((entry) => entry.id === item.asset_id); return <div key={item.id}><span>{formatDateBR(item.payment_date)}</span><b>{asset?.symbol ?? "Ativo"}</b><strong>{formatInvestmentCents(decimalToCents(item.announced_amount), asset?.currency ?? "BRL")}</strong></div>; })}{!incomeEvents.some((item) => item.payment_date && item.payment_date >= todayInBrazil() && ["announced","planned"].includes(item.status)) && <EmptyState compact>Nenhum pagamento futuro cadastrado.</EmptyState>}</div>
-                <p className="helper-text">Valores lançados por você. Só os recebidos entram no total.</p>
+                  return <RowItem key={item.id} title={<>{asset?.symbol ?? "Ativo"} · {item.event_type.toUpperCase()}</>} value={<>{formatInvestmentCents(decimalToCents(amount), asset?.currency ?? "BRL")} · {item.status === "received" ? (item.settlement_state === "settled" ? "Recebido · lançado no saldo" : "Recebido · sem conciliação") : item.status === "cancelled" ? "Cancelado" : item.status === "planned" ? "Previsto" : "Anunciado"}</>} meta={<>Referência: {formatDateBR(item.reference_date)}{item.payment_date ? ` · Pagamento: ${formatDateBR(item.payment_date)}` : ""}</>} />;
+                })}</RowList>}
+                <div className="income-calendar grid gap-1 rounded-card border border-border bg-background p-4"><strong className="text-body font-semibold text-foreground">Próximos pagamentos</strong>{incomeEvents.filter((item) => item.payment_date && item.payment_date >= todayInBrazil() && ["announced","planned"].includes(item.status)).sort((a,b) => (a.payment_date ?? "").localeCompare(b.payment_date ?? "")).slice(0,6).map((item) => { const asset = investmentAssets.find((entry) => entry.id === item.asset_id); return <div key={item.id} className="grid grid-cols-[92px_minmax(0,1fr)_auto] items-center gap-2 border-t border-border py-2 text-[13px] first-of-type:border-t-0"><span className="text-muted-foreground tabular-nums">{formatDateBR(item.payment_date)}</span><b className="truncate font-semibold text-foreground">{asset?.symbol ?? "Ativo"}</b><strong className="font-semibold whitespace-nowrap text-foreground tabular-nums">{formatInvestmentCents(decimalToCents(item.announced_amount), asset?.currency ?? "BRL")}</strong></div>; })}{!incomeEvents.some((item) => item.payment_date && item.payment_date >= todayInBrazil() && ["announced","planned"].includes(item.status)) && <EmptyState compact>Nenhum pagamento futuro cadastrado.</EmptyState>}</div>
+                <p className="helper-text m-0">Valores lançados por você. Só os recebidos entram no total.</p>
               </section>
             </section>
 
             <section className="panel planning-panel" id="planejamento" hidden={activeTab !== "planejamento"} aria-labelledby="planning-title">
               <h2 id="planning-title" className="sr-only">Metas e planejamento</h2>
               {/* Metas primeiro: o menu "Metas" abre direto nelas; valores a receber e horas extras vêm depois. */}
-              <section className="planning-content" id="planejamento-metas" aria-labelledby="goals-title">
-                <div className="transaction-heading"><strong id="goals-title">Metas financeiras</strong><span>{plural(goals.length, "cadastrada", "cadastradas")}</span></div>
-                <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar nova meta</summary><form className="finance-form" onSubmit={(event) => void createGoal(event)}>
+              <section className="planning-content grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" id="planejamento-metas" aria-labelledby="goals-title" aria-busy={!dataLoaded || undefined}>
+                <SectionHeader title="Metas financeiras" titleId="goals-title" icon={Target} caption={plural(goals.length, "cadastrada", "cadastradas")} />
+                <FormSheet {...sheet("goal")} label="Criar nova meta" title="Criar nova meta"><FormGrid onSubmit={(event) => void createGoal(event)}>
                   <label>Nome da meta<input value={goalName} onChange={(event) => setGoalName(event.target.value)} maxLength={100} placeholder="Ex.: Reserva de emergência" required /></label>
                   <label>Valor desejado (R$)<input inputMode="decimal" value={goalTarget} onChange={(event) => setGoalTarget(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                   <label>Contribuição mensal planejada (R$)<input inputMode="decimal" value={goalMonthly} onChange={(event) => setGoalMonthly(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                   <MonthPicker label="Mês desejado (opcional)" value={goalTargetMonth} onChange={(value) => setGoalTargetMonth(value)} />
-                  <button className="primary-button" type="submit" disabled={busy}>Criar meta</button>
-                </form></details>
-                {goals.length === 0 ? <EmptyState compact>Crie uma meta e registre contribuições para acompanhar sua evolução.</EmptyState> : <ul className="account-list">{goals.map((goal) => {
+                  <FormSubmit disabled={busy}>Criar meta</FormSubmit>
+                </FormGrid></FormSheet>
+                {!dataLoaded ? <ListSkeleton rows={2} /> : goals.length === 0 ? <EmptyState icon={Target} compact title="Nenhuma meta ainda">Crie uma meta e registre contribuições para acompanhar sua evolução.</EmptyState> : <ul className="goal-list m-0 grid list-none gap-3 p-0 md:grid-cols-2">{goals.map((goal) => {
                   const current = decimalToCents(goal.current_amount);
                   const target = decimalToCents(goal.target_amount);
                   const reached = current >= target;
-                  return <li key={goal.id}>
-                    <strong>{goal.name}</strong>
-                    <span>{formatCents(current)} de {formatCents(target)}</span>
+                  return <li key={goal.id} className="goal-card grid min-w-0 content-start gap-3 rounded-card border border-border bg-background p-4" data-reached={reached ? "true" : "false"}>
+                    <div className="grid min-w-0 gap-0.5">
+                      <strong className="truncate text-body font-semibold text-foreground">{goal.name}</strong>
+                      <span className="text-caption text-muted-foreground tabular-nums"><b className="text-[clamp(18px,5vw,22px)] font-bold tracking-tight text-foreground">{formatCents(current)}</b> de {formatCents(target)}</span>
+                    </div>
                     <GoalProgress mode="goal" current={Number(current)} target={Number(target)} monthly={Number(decimalToCents(goal.monthly_contribution))} today={currentBudgetDate} label={`Progresso da meta ${goal.name}`} format={(cents) => formatCents(BigInt(Math.round(cents)))} />
-                    <small>{[reached ? "" : goal.target_month ? `Prazo: ${new Date(`${goal.target_month}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}` : "", `Planejado por mês: ${formatCents(decimalToCents(goal.monthly_contribution))}`].filter(Boolean).join(" · ")}</small>
-                    {goalContributions.some((item) => item.goal_id === goal.id) && <div className="goal-contribution-history"><small>Últimas contribuições</small>{goalContributions.filter((item) => item.goal_id === goal.id).slice(0, 5).map((item) => <small key={item.id}>{formatDateBR(item.contribution_date)} · {formatCents(decimalToCents(item.amount))}</small>)}</div>}
-                    <details className="management-drawer goal-contribution-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar contribuição</summary><form className="finance-form" onSubmit={(event) => { event.preventDefault(); void contributeToGoal(goal); }}>
+                    <small className="text-caption text-muted-foreground tabular-nums">{[reached ? "" : goal.target_month ? `Prazo: ${new Date(`${goal.target_month}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}` : "", `Planejado por mês: ${formatCents(decimalToCents(goal.monthly_contribution))}`].filter(Boolean).join(" · ")}</small>
+                    {goalContributions.some((item) => item.goal_id === goal.id) && <div className="goal-contribution-history grid gap-1 rounded-control bg-elevated/60 px-3 py-2"><small className="text-caption font-medium text-muted-foreground">Últimas contribuições</small>{goalContributions.filter((item) => item.goal_id === goal.id).slice(0, 5).map((item) => <small key={item.id} className="flex justify-between gap-2 text-caption text-muted-foreground tabular-nums"><span>{formatDateBR(item.contribution_date)}</span><span className="text-foreground">{formatCents(decimalToCents(item.amount))}</span></small>)}</div>}
+                    <FormSheet {...sheet(`contribution:${goal.id}`)} className="goal-contribution-drawer" label="Registrar contribuição" title={`Registrar contribuição · ${goal.name}`}><FormGrid onSubmit={(event) => { event.preventDefault(); void contributeToGoal(goal); }}>
                       <label>Adicionar contribuição (R$)<input inputMode="decimal" value={goalContributionAmounts[goal.id] ?? ""} onChange={(event) => setGoalContributionAmounts((currentAmounts) => ({ ...currentAmounts, [goal.id]: formatBrlInput(event.target.value) }))} placeholder="0,00" required /></label>
-                      <button className="primary-button" type="submit" disabled={busy}>Registrar contribuição</button>
-                    </form></details>
+                      <FormSubmit disabled={busy}>Registrar contribuição</FormSubmit>
+                    </FormGrid></FormSheet>
                   </li>;
                 })}</ul>}
-                <p className="helper-text">O valor planejado por mês não conta como dinheiro guardado.</p>
+                <p className="helper-text m-0">O valor planejado por mês não conta como dinheiro guardado.</p>
               </section>
               {signedIn && supabase && session && <ReceivablesPanel client={supabase} userId={session.user.id} accounts={accounts} onNotice={setNotice} onLedgerChange={requestLedgerRefresh} />}
             </section>
             <section className="panel" id="gastos" hidden={activeTab !== "gastos"} aria-labelledby="accounts-title">
               <h2 id="accounts-title" className="sr-only">Gastos: lançamentos, contas, cartões e orçamentos</h2>
-              <div className="area-summary" hidden={gastosView !== "lancamentos"} aria-label="Resumo da área de gastos">
-                <article><span>Contas</span><strong>{accounts.length}</strong><small>{accounts.length === 1 ? "cadastrada" : "cadastradas"}</small></article>
-                <article><span>Cartões</span><strong>{cards.length}</strong><small>{cards.length === 1 ? "cadastrado" : "cadastrados"}</small></article>
-                <article><span>Despesas realizadas no mês</span><strong>{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(transactions.filter((item) => item.kind === "expense" && item.status === "paid" && item.transaction_date.startsWith(currentBudgetDate.slice(0, 7))).reduce((sum, item) => sum + Number(item.amount), 0))}</strong><small>com base nos lançamentos carregados</small></article>
-              </div>
-              <section className="expense-overview" hidden={gastosView !== "lancamentos"} aria-label="Resumo de despesas do mês">
-                <div className="transaction-heading"><strong>Gastos por categoria</strong><span>Despesas realizadas</span></div>
-                {(() => {
-                  const rows = expensesByCategory(transactions, categories, currentBudgetDate.slice(0, 7));
-                  const total = rows.reduce((sum,item) => sum+item.amount,0);
-                  const currency = (value: number, compact = false) => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",...(compact ? {notation:"compact" as const,maximumFractionDigits:1} : {})}).format(value);
-                  return total > 0 ? <div className="expense-chart-row"><DonutChart label={"Total de gastos " + currency(total)} centerValue={currency(total, true)} centerCaption="Total" segments={rows.map((item,index) => ({ key: item.id, value: item.amount, color: CHART_PALETTE[index%CHART_PALETTE.length] }))} /><ul className="expense-legend">{rows.map((item,index) => <li key={item.id}><i style={{background:CHART_PALETTE[index%CHART_PALETTE.length]}}/><span>{item.name}</span><strong>{Math.round(item.amount/total*100)}%</strong></li>)}</ul></div> : <EmptyState compact>As categorias aparecerão aqui quando houver despesas realizadas neste mês.</EmptyState>;
-                })()}
-              </section>
+              <TransactionsSummary hidden={gastosView !== "lancamentos"} loading={!dataLoaded} accountsCount={accounts.length} cardsCount={cards.length}
+                monthKey={currentBudgetDate.slice(0, 7)} transactions={transactions} categories={categories} />
               
-<section className="subpanel finance-management" hidden={gastosView !== "contas"} id="gastos-contas" aria-labelledby="my-accounts-title">
- <div className="transaction-heading finance-section-heading"><div><strong id="my-accounts-title">Minhas contas</strong><span className="management-caption">{plural(accounts.length, "conta ativa", "contas ativas")}</span></div><strong className="management-total">{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(accounts.reduce((sum,item)=>sum+(accountBalances[item.id]??Number(item.opening_balance)),0))}</strong></div>
- <details ref={accountDrawerRef} className="management-drawer"><summary>{editingAccountId?<><Pencil size={18} strokeWidth={1.75} aria-hidden="true" /> Editar conta</>:<><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar conta</>}</summary><form className="finance-form" onSubmit={(event)=>void createAccount(event)}>
+<section className="subpanel finance-management grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={gastosView !== "contas"} id="gastos-contas" aria-labelledby="my-accounts-title">
+                <SectionHeader title="Minhas contas" titleId="my-accounts-title" icon={Landmark} caption={plural(accounts.length, "conta ativa", "contas ativas")}
+                  action={<strong className="management-total text-body font-semibold whitespace-nowrap text-foreground tabular-nums">{balancesHidden ? "••••••" : formatBRL(accounts.reduce((sum, item) => sum + (accountBalances[item.id] ?? Number(item.opening_balance)), 0))}</strong>} />
+ <FormSheet open={formSheet === "account"} onOpenChange={(open) => { if (open) setFormSheet("account"); else closeAccountForm(); }} icon={editingAccountId ? Pencil : Plus} label={editingAccountId ? "Editar conta" : "Adicionar conta"} title={editingAccountId ? "Editar conta" : "Adicionar conta"}><FormGrid onSubmit={(event)=>void createAccount(event)}>
   <label>Nome da conta<input value={accountName} onChange={(event)=>setAccountName(event.target.value)} maxLength={100} placeholder="Ex.: Conta principal" required/></label>
   <label>Banco ou instituição<select value={accountInstitutionKey} onChange={(event)=>setAccountInstitutionKey(event.target.value)}><option value="">Selecione o banco (opcional)</option>{BANK_CATALOG.map((bank)=><option key={bank.logoKey} value={bank.logoKey}>{bank.name}{bank.code?" · "+bank.code:""}</option>)}</select></label>
-  {accountInstitutionKey&&(()=>{const bank=findBank(accountInstitutionKey);return bank?<div className="bank-selected"><img className="bank-logo brand-tile" src={bank.logoPath} alt="" aria-hidden="true"/><strong>{bank.name}</strong></div>:null;})()}
+  {accountInstitutionKey&&(()=>{const bank=findBank(accountInstitutionKey);return bank?<div className="bank-selected col-span-full flex items-center gap-3 rounded-control bg-elevated px-3 py-2 text-[13px]"><img className="bank-logo brand-tile size-7 rounded-lg" src={bank.logoPath} alt="" aria-hidden="true"/><strong className="text-foreground">{bank.name}</strong></div>:null;})()}
   <label>Tipo<select value={accountType} onChange={(event)=>setAccountType(event.target.value)}><option value="checking">Conta corrente</option><option value="savings">Poupança</option><option value="cash">Dinheiro</option><option value="investment">Investimentos</option><option value="other">Outra</option></select></label>
   <label>Saldo inicial (R$)<input inputMode="decimal" value={openingBalance} onChange={(event)=>setOpeningBalance(formatBrlInput(event.target.value))} placeholder="0,00" required/></label>
-  <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingAccountId?"Salvar alterações":"Adicionar conta"}</button>{editingAccountId&&<button className="quiet-button" type="button" onClick={()=>{setEditingAccountId(null);setAccountName("");setAccountInstitutionKey("");setOpeningBalance("0,00");if(accountDrawerRef.current)accountDrawerRef.current.open=false;}}>Cancelar</button>}</div>
- </form></details>
- {accounts.length===0?<EmptyState compact>Cadastre sua primeira conta para começar.</EmptyState>:<div className="finance-card-grid">{accounts.map((account)=>{const bank=findBank(account.institution_logo_key)??findBankByCode(account.institution_code);return <article className="finance-account-card finance-credit-card" key={account.id}>
-  <div className="finance-card-top"><span className="finance-card-icon finance-account-bank-icon" aria-hidden="true">{bank?.logoPath ? <img className="finance-bank-logo" src={bank.logoPath} alt="" /> : account.account_type === "cash" ? <Banknote size={22} strokeWidth={1.8} /> : account.account_type === "investment" ? <TrendingUp size={22} strokeWidth={1.8} /> : account.account_type === "savings" ? <Wallet size={22} strokeWidth={1.8} /> : <Landmark size={22} strokeWidth={1.8} />}</span><span className="flex min-w-0 items-center gap-1"><span className={account.is_primary?"finance-account-type-pill is-primary":"finance-account-type-pill"}>{account.is_primary?"Principal":account.account_type==="savings"?"Poupança":account.account_type==="cash"?"Dinheiro":account.account_type==="investment"?"Investimentos":account.account_type==="checking"?"Conta corrente":"Outra conta"}</span><ActionsMenu label={`Ações da conta ${account.name}`} disabled={busy} items={[{ label: "Editar", icon: Pencil, onSelect: () => beginAccountEdit(account) }, { label: "Excluir", icon: Trash2, destructive: true, onSelect: () => void archiveAccount(account) }]} /></span></div>
-  <div className="finance-account-identity"><strong>{account.name}</strong><small>{bank?.name||account.institution_name||"Instituição não informada"}</small></div>
-  <div className="finance-account-balance"><span>Saldo atual</span><b>{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(accountBalances[account.id]??Number(account.opening_balance))}</b></div>
- </article>;})}</div>}
-</section>
+  <FormActions><Button variant="primary" type="submit" disabled={busy}>{busy?"Salvando…":editingAccountId?"Salvar alterações":"Adicionar conta"}</Button>{editingAccountId&&<Button variant="quiet" onClick={closeAccountForm}>Cancelar</Button>}</FormActions>
+ </FormGrid></FormSheet>
+                {!dataLoaded ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">{[0, 1].map((key) => <Skeleton key={key} height={176} radius={14} />)}</div>
+                  : accounts.length === 0 ? <EmptyState icon={Landmark} title="Nenhuma conta ainda" compact>Cadastre sua primeira conta para começar.</EmptyState>
+                  : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{accounts.map((account) => <AccountCard key={account.id} account={account}
+                    bank={findBank(account.institution_logo_key) ?? findBankByCode(account.institution_code)} balance={accountBalances[account.id] ?? Number(account.opening_balance)}
+                    balancesHidden={balancesHidden} busy={busy} onEdit={() => beginAccountEdit(account)} onDelete={() => void archiveAccount(account)} />)}</div>}
+              </section>
 
-<section className="subpanel finance-management" hidden={gastosView !== "contas"} id="gastos-cartoes" aria-labelledby="cards-title">
- <div className="transaction-heading finance-section-heading"><div><strong id="cards-title">Meus cartões</strong><span className="management-caption">{plural(cards.length, "cartão ativo", "cartões ativos")}</span></div><strong className="management-total">{balancesHidden?"••••••":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cards.reduce((sum,item)=>sum+Number(item.credit_limit),0))} em limites</strong></div>
- <details ref={cardDrawerRef} className="management-drawer"><summary>{editingCardId?<><Pencil size={18} strokeWidth={1.75} aria-hidden="true" /> Editar cartão</>:<><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar cartão</>}</summary><form className="finance-form" onSubmit={(event)=>void createCard(event)}>
+              <section className="subpanel finance-management grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={gastosView !== "contas"} id="gastos-cartoes" aria-labelledby="cards-title">
+                <SectionHeader title="Meus cartões" titleId="cards-title" icon={CreditCard} caption={plural(cards.length, "cartão ativo", "cartões ativos")}
+                  action={<strong className="management-total text-body font-semibold whitespace-nowrap text-foreground tabular-nums">{balancesHidden ? "••••••" : formatBRL(cards.reduce((sum, item) => sum + Number(item.credit_limit), 0))} <span className="font-normal text-muted-foreground">em limites</span></strong>} />
+ <FormSheet open={formSheet === "card"} onOpenChange={(open) => { if (open) setFormSheet("card"); else closeCardForm(); }} icon={editingCardId ? Pencil : Plus} label={editingCardId ? "Editar cartão" : "Adicionar cartão"} title={editingCardId ? "Editar cartão" : "Adicionar cartão"}><FormGrid onSubmit={(event)=>void createCard(event)}>
   <label>Nome do cartão<input value={cardName} onChange={(event)=>setCardName(event.target.value)} maxLength={100} placeholder="Ex.: Cartão principal" required/></label><label>Instituição<input list="card-institution-options" value={cardInstitution} onChange={(event)=>setCardInstitution(event.target.value)} maxLength={120} placeholder="Banco ou instituição (ex.: Itaú, DM)" required/><datalist id="card-institution-options">{BANK_CATALOG.map((bank)=><option key={bank.slug} value={bank.name}/>)}<option value="DM"/></datalist></label><label>Bandeira<select value={cardBrand} onChange={(event)=>setCardBrand(event.target.value)} required><option value="">Selecione a bandeira</option><option>Visa</option><option>Mastercard</option><option>Elo</option><option>American Express</option><option>Hipercard</option><option>Diners Club</option><option>Discover</option><option>JCB</option><option>UnionPay</option><option value="Sem bandeira">Sem bandeira</option></select></label>
   <label>Últimos 4 dígitos<input inputMode="numeric" autoComplete="off" value={cardLastFour} onChange={(event)=>setCardLastFour(event.target.value.replace(/\D/g,"").slice(0,4))} pattern="[0-9]{4}" maxLength={4} required/></label>
   <label>Limite (R$)<input inputMode="decimal" value={cardLimit} onChange={(event)=>setCardLimit(formatBrlInput(event.target.value))} required/></label><label>Fechamento<input type="number" min="1" max="31" value={cardClosingDay} onChange={(event)=>setCardClosingDay(event.target.value)} required/></label><label>Vencimento<input type="number" min="1" max="31" value={cardDueDay} onChange={(event)=>setCardDueDay(event.target.value)} required/></label>
-  <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</button>{editingCardId&&<button className="quiet-button" type="button" onClick={()=>{setEditingCardId(null);setCardName("");setCardInstitution("");setCardLastFour("");setCardBrand("Visa");setCardLimit("0,00");setCardClosingDay("10");setCardDueDay("17");if(cardDrawerRef.current)cardDrawerRef.current.open=false;}}>Cancelar</button>}</div>
- </form></details>
- {cards.length===0?<EmptyState compact>Nenhum cartão cadastrado.</EmptyState>:<div className="finance-card-grid">{cards.map((card)=>{const used=cardCommittedAmounts[card.id]??0,total=Number(card.credit_limit),available=Math.max(0,total-used);const issuer=findBankByName(card.institution_name)??findBankByName(card.name);const isDmIssuer=/\bdm\b|dmcard/i.test(card.institution_name)||/\bdm\b|dmcard/i.test(card.name);const brandSlug=({"Visa":"visa","Mastercard":"mastercard","Elo":"elo","American Express":"amex","Hipercard":"hipercard","Diners Club":"dinersclub","Discover":"discover","JCB":"jcb","UnionPay":"unionpay"} as Record<string,string>)[card.brand??""];const invoicePaymentsForCard=invoicePayments.filter((item)=>item.card_id===card.id&&item.invoice_closing_date===invoiceClosingDate).map((item)=>({amountCents:Math.round(Number(item.amount)*100),date:item.payment_date,accountId:item.account_id}));const cardInvoice=calculateInvoice(card.id,card.closing_day,card.due_day,cardInvoiceEntries,invoiceClosingDate,invoicePaymentsForCard,todayInBrazil());return <article className="finance-credit-card" key={card.id}>
-  <div className="finance-card-top"><span className="finance-card-icon" aria-label={`Emissor: ${card.institution_name}`}>{isDmIssuer?<img className="finance-dm-app-icon" src="https://www.vocedm.com.br/portal/wp-content/uploads/2025/06/logo_main_white_small-1.svg" alt="DM" />:issuer?<img className="brand-tile" src={issuer.logoPath} alt={`Logo ${issuer.name}`} />:<span className="finance-issuer-fallback">{card.institution_name.slice(0,2).toUpperCase()}</span>}</span><span className="flex min-w-0 items-center justify-end gap-1"><span className={`finance-card-brand-mark is-${brandSlug??"generic"}`} aria-label={`Bandeira ${card.brand||"Crédito"}`}>{card.brand==="Mastercard"&&<span className="finance-network-symbol mastercard-symbol" aria-hidden="true"><i/><i/></span>}<span className="finance-network-word">{card.brand==="American Express"?"AMEX":card.brand==="Diners Club"?"DINERS":card.brand==="Sem bandeira"?"PRIVATE LABEL":card.brand||"CRÉDITO"}</span></span><ActionsMenu label={`Ações do cartão ${card.name}`} disabled={busy} items={[{ label: "Editar", icon: Pencil, onSelect: () => beginCardEdit(card) }, { label: "Excluir", icon: Trash2, destructive: true, onSelect: () => void archiveCard(card) }]} /></span></div><strong>{card.name}</strong><small className="finance-card-institution">{card.institution_name} · final {card.last_four}</small>
-  <span className="finance-card-label">Limite disponível</span><b className="finance-card-balance">{new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(available)}</b>
-  <ProgressBar className="finance-limit-track" value={total>0?Math.min(100,used/total*100):0} label={`Limite usado do cartão ${card.name}`} tone={total>0&&used/total>=0.9?"negative":total>0&&used/total>=0.7?"warning":"accent"} /><div className="finance-card-meta"><span>Usado {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(used)}</span><span>Total {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(total)}</span></div><small className="finance-card-institution">Fecha dia {card.closing_day} · Vence dia {card.due_day}</small>
-  <div className="finance-card-invoice"><div className="finance-card-invoice-summary"><span>Fatura · fechamento {formatDateBR(invoiceClosingDate)}</span><strong>{formatBRL(cardInvoice.remainingCents/100)} <small>em aberto</small></strong></div><button className="primary-button finance-pay-invoice-button" type="button" disabled={busy||cardInvoice.remainingCents<=0||!accounts.some((account)=>account.account_type!=="investment")} onClick={()=>{setInvoicePaymentCardId(card.id);setInvoicePaymentOpenCardId((current)=>current===card.id?null:card.id);setInvoicePaymentAmount(formatBrlInput(String(cardInvoice.remainingCents/100)));}}>Pagar fatura</button>{invoicePaymentOpenCardId===card.id&&<form className="finance-form finance-inline-invoice-form" onSubmit={(event)=>void registerInvoicePayment(event)}><DatePicker label="Fechamento da fatura" value={invoiceClosingDate} onChange={(value) => { if (value) setInvoiceClosingDate(value); }} required /><label>Conta para pagamento<select value={invoicePaymentAccountId} onChange={(event)=>setInvoicePaymentAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.filter((account)=>account.account_type!=="investment").map((account)=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label><label>Valor a pagar (R$)<input inputMode="decimal" value={invoicePaymentAmount} onChange={(event)=>setInvoicePaymentAmount(formatBrlInput(event.target.value))} placeholder="0,00" required/></label><DatePicker label="Data do pagamento" max={todayInBrazil()} value={invoicePaymentDate} onChange={(value) => setInvoicePaymentDate(value)} required /><button className="primary-button" type="submit" disabled={busy||!invoicePaymentAccountId}>Confirmar pagamento</button><button className="quiet-button" type="button" onClick={()=>setInvoicePaymentOpenCardId(null)}>Cancelar</button></form>}</div>
- </article>;})}</div>}
-                <p className="helper-text">Pagar a fatura baixa o valor da conta escolhida e libera o limite, sem duplicar despesas.</p>
-                {invoicePayments.length > 0 && <ul className="account-list invoice-payment-list">{invoicePayments.slice(0,8).map((payment) => {
-                  const card = cards.find((item) => item.id === payment.card_id);
-                  const account = accounts.find((item) => item.id === payment.account_id);
-                  return <li key={payment.id}><strong>{card?.name ?? "Cartão"} · fatura fechada em {formatDateBR(payment.invoice_closing_date)}</strong><span>{formatBRL(payment.amount)} · pago em {formatDateBR(payment.payment_date)}</span><small>Pago pela conta {account?.name ?? "arquivada"} <button className="quiet-button danger-button" type="button" disabled={busy} onClick={() => void deleteInvoicePayment(payment)}>Excluir pagamento</button></small></li>;
-                })}</ul>}
+  <FormActions><Button variant="primary" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</Button>{editingCardId&&<Button variant="quiet" onClick={closeCardForm}>Cancelar</Button>}</FormActions>
+ </FormGrid></FormSheet>
+                {!dataLoaded ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true"><Skeleton height={300} radius={14} /></div>
+                  : cards.length === 0 ? <EmptyState icon={CreditCard} title="Nenhum cartão cadastrado" compact>Cadastre um cartão para acompanhar limite e faturas.</EmptyState>
+                  : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cards.map((card) => {
+                    const issuer = findBankByName(card.institution_name) ?? findBankByName(card.name);
+                    const isDmIssuer = /\bdm\b|dmcard/i.test(card.institution_name) || /\bdm\b|dmcard/i.test(card.name);
+                    const invoicePaymentsForCard = invoicePayments.filter((item) => item.card_id === card.id && item.invoice_closing_date === invoiceClosingDate).map((item) => ({ amountCents: Math.round(Number(item.amount) * 100), date: item.payment_date, accountId: item.account_id }));
+                    const cardInvoice = calculateInvoice(card.id, card.closing_day, card.due_day, cardInvoiceEntries, invoiceClosingDate, invoicePaymentsForCard, todayInBrazil());
+                    return <CreditCardTile key={card.id} card={card} used={cardCommittedAmounts[card.id] ?? 0} balancesHidden={balancesHidden} busy={busy}
+                      issuerLogo={isDmIssuer ? { src: "https://www.vocedm.com.br/portal/wp-content/uploads/2025/06/logo_main_white_small-1.svg", alt: "DM" } : issuer ? { src: issuer.logoPath, alt: `Logo ${issuer.name}` } : null}
+                      invoiceClosingLabel={formatDateBR(invoiceClosingDate)} invoiceRemaining={cardInvoice.remainingCents / 100}
+                      canPayInvoice={accounts.some((account) => account.account_type !== "investment")} invoiceFormOpen={invoicePaymentOpenCardId === card.id}
+                      onPayInvoice={() => { setInvoicePaymentCardId(card.id); setInvoicePaymentOpenCardId((current) => current === card.id ? null : card.id); setInvoicePaymentAmount(formatBrlInput(String(cardInvoice.remainingCents / 100))); }}
+                      onEdit={() => beginCardEdit(card)} onDelete={() => void archiveCard(card)}
+                      invoiceForm={<form className="finance-inline-invoice-form grid min-w-0 gap-3 border-t border-border pt-3" onSubmit={(event)=>void registerInvoicePayment(event)}><DatePicker label="Fechamento da fatura" value={invoiceClosingDate} onChange={(value) => { if (value) setInvoiceClosingDate(value); }} required /><label>Conta para pagamento<select value={invoicePaymentAccountId} onChange={(event)=>setInvoicePaymentAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.filter((account)=>account.account_type!=="investment").map((account)=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label><label>Valor a pagar (R$)<input inputMode="decimal" value={invoicePaymentAmount} onChange={(event)=>setInvoicePaymentAmount(formatBrlInput(event.target.value))} placeholder="0,00" required/></label><DatePicker label="Data do pagamento" max={todayInBrazil()} value={invoicePaymentDate} onChange={(value) => setInvoicePaymentDate(value)} required /><div className="flex flex-wrap gap-2"><Button variant="primary" type="submit" className="min-h-11 flex-1 lg:min-h-10" disabled={busy||!invoicePaymentAccountId}>Confirmar pagamento</Button><Button variant="quiet" className="min-h-11 lg:min-h-9" onClick={()=>setInvoicePaymentOpenCardId(null)}>Cancelar</Button></div></form>} />;
+                  })}</div>}
+                <p className="helper-text m-0">Pagar a fatura baixa o valor da conta escolhida e libera o limite, sem duplicar despesas.</p>
+                {invoicePayments.length > 0 && <div className="grid gap-2">
+                  <h3 className="m-0 text-body font-semibold text-foreground">Pagamentos de fatura</h3>
+                  <ul className="invoice-payment-list m-0 grid list-none p-0">{invoicePayments.slice(0, 8).map((payment) => {
+                    const card = cards.find((item) => item.id === payment.card_id);
+                    const account = accounts.find((item) => item.id === payment.account_id);
+                    return <li key={payment.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0">
+                      <span className="grid min-w-0 flex-1 gap-0.5">
+                        <strong className="truncate text-body font-medium text-foreground">{card?.name ?? "Cartão"} · fatura fechada em {formatDateBR(payment.invoice_closing_date)}</strong>
+                        <small className="truncate text-caption text-muted-foreground">Pago em {formatDateBR(payment.payment_date)} pela conta {account?.name ?? "arquivada"}</small>
+                      </span>
+                      <strong className="shrink-0 text-body font-semibold whitespace-nowrap text-foreground tabular-nums">{formatBRL(payment.amount)}</strong>
+                      <ActionsMenu label={`Ações do pagamento da fatura ${card?.name ?? "do cartão"} de ${formatDateBR(payment.payment_date)}`} disabled={busy} className="my-0 mr-[-10px]"
+                        items={[{ label: "Excluir pagamento", icon: Trash2, destructive: true, onSelect: () => void deleteInvoicePayment(payment) }]} />
+                    </li>;
+                  })}</ul>
+                </div>}
               </section>
-              <section className="subpanel" hidden={gastosView !== "planejar"} id="gastos-orcamentos" aria-labelledby="budgets-title">
-                <div className="transaction-heading"><strong id="budgets-title">Orçamentos do mês</strong><span>{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(`${currentBudgetMonthStart}T12:00:00`))}</span></div>
-                <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Definir orçamento</summary><form className="finance-form" onSubmit={(event) => void saveBudget(event)}>
+              <section className={"subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6"} hidden={gastosView !== "planejar"} id="gastos-orcamentos" aria-labelledby="budgets-title" aria-busy={!dataLoaded || undefined}>
+                <SectionHeader title="Orçamentos do mês" titleId="budgets-title" icon={PiggyBank} caption={<span className="first-letter:uppercase">{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(`${currentBudgetMonthStart}T12:00:00`))}</span>} />
+                <FormSheet {...sheet("budget")} label="Definir orçamento" title="Definir orçamento"><FormGrid onSubmit={(event) => void saveBudget(event)}>
                   <CategoryCombobox {...categoryPickerProps} label="Categoria" kind="expense" value={budgetCategoryId} onChange={setBudgetCategoryId} allowEmpty={false} required />
                   <label>Limite mensal (R$)<input inputMode="decimal" value={budgetLimit} onChange={(event) => setBudgetLimit(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                  <button className="primary-button" type="submit" disabled={busy || categories.every((category) => category.kind !== "expense")}>Definir ou atualizar limite</button>
-                </form></details>
-                {budgets.length === 0 ? <EmptyState compact>Defina limites para acompanhar os gastos por categoria neste mês.</EmptyState> : <ul className="account-list">{budgets.map((budget) => {
+                  <FormSubmit disabled={busy || categories.every((category) => category.kind !== "expense")}>Definir ou atualizar limite</FormSubmit>
+                </FormGrid></FormSheet>
+                {!dataLoaded ? <ListSkeleton rows={3} /> : budgets.length === 0 ? <EmptyState icon={PiggyBank} compact title="Nenhum orçamento neste mês">Defina limites para acompanhar os gastos por categoria neste mês.</EmptyState> : <ul className="budget-list m-0 grid list-none p-0">{budgets.map((budget) => {
                   const category = categories.find((item) => item.id === budget.category_id);
                   const spent = budgetSpend.filter((item) => item.category_id === budget.category_id).reduce((total, item) => total + decimalToCents(item.settled_amount), 0n);
                   const limit = decimalToCents(budget.limit_amount);
                   const percent = limit > 0n ? Number((spent * 100n) / limit) : 0;
                   const exceeded = spent > limit;
-                  return <li key={budget.id} className="budget-row"><strong className="budget-row-title">{category && <CategoryIcon category={category} size={28} />}{category?.name ?? "Categoria"}</strong><span>{formatCents(spent)} de {formatCents(limit)}</span><GoalProgress mode="budget" current={Number(spent)} target={Number(limit)} label={`Uso do orçamento de ${category?.name ?? "categoria"}`} format={(cents) => formatCents(BigInt(Math.round(cents)))} /><small>{exceeded ? "Limite ultrapassado" : percent > 80 ? "Perto do limite" : "Dentro do limite"}</small></li>;
+                  return <li key={budget.id} className="budget-row grid gap-2.5 border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0" data-state={exceeded ? "over" : percent > 80 ? "warning" : "ok"}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      {category && <CategoryIcon category={category} size={36} />}
+                      <span className="grid min-w-0 flex-1 gap-0.5">
+                        <strong className="budget-row-title truncate text-body font-semibold text-foreground">{category?.name ?? "Categoria"}</strong>
+                        <small className={exceeded ? "text-caption font-medium text-negative-on-soft" : percent > 80 ? "text-caption font-medium text-warning" : "text-caption text-muted-foreground"}>{exceeded ? "Limite ultrapassado" : percent > 80 ? "Perto do limite" : "Dentro do limite"}</small>
+                      </span>
+                      <span className="shrink-0 text-right text-caption text-muted-foreground tabular-nums"><b className="block text-body font-semibold text-foreground">{formatCents(spent)}</b>de {formatCents(limit)}</span>
+                    </div>
+                    <GoalProgress mode="budget" current={Number(spent)} target={Number(limit)} label={`Uso do orçamento de ${category?.name ?? "categoria"}`} format={(cents) => formatCents(BigInt(Math.round(cents)))} />
+                  </li>;
                 })}</ul>}
-                <p className="helper-text">Conta só despesas realizadas neste mês; previstas ficam de fora.</p>
+                <p className="helper-text m-0">Conta só despesas realizadas neste mês; previstas ficam de fora.</p>
               </section>
-              <section className="subpanel" hidden={gastosView !== "conexoes"} id="gastos-integracoes" aria-labelledby="whatsapp-title">
-                <div className="transaction-heading"><strong id="whatsapp-title" className="inline-flex items-center gap-1">WhatsApp<InfoTip label="Sobre o WhatsApp">O envio e o recebimento de mensagens ainda não estão ativos. Nenhuma mensagem é enviada.</InfoTip></strong><span>{moduleUnavailable("whatsapp") ? "Indisponível agora" : whatsappLink ? "Vinculado" : "Não vinculado"}</span></div>
+              <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-integracoes" aria-labelledby="whatsapp-title">
+                <SectionHeader titleId="whatsapp-title" icon={MessageCircle} title={<span className="inline-flex items-center gap-1">WhatsApp<InfoTip label="Sobre o WhatsApp">O envio e o recebimento de mensagens ainda não estão ativos. Nenhuma mensagem é enviada.</InfoTip></span>}
+                  action={<Badge tone={moduleUnavailable("whatsapp") ? "warning" : whatsappLink ? "positive" : "neutral"}>{moduleUnavailable("whatsapp") ? "Indisponível agora" : whatsappLink ? "Vinculado" : "Não vinculado"}</Badge>} />
                 {moduleNotice("whatsapp")}
                 {whatsappLink ? <>
-                  <p className="helper-text">Número vinculado: {whatsappLink.phone}</p>
+                  <p className="helper-text m-0">Número vinculado: <span className="text-foreground tabular-nums">{whatsappLink.phone}</span></p>
                   <label className="inline-checkbox"><input type="checkbox" checked={whatsappSummaryEnabled} onChange={(event) => setWhatsappSummaryEnabled(event.target.checked)} /> Aceito receber um resumo financeiro semanal por WhatsApp.</label>
-                  <div className="alert-actions"><button className="primary-button" type="button" onClick={() => void saveWhatsappSummaryPreference()} disabled={busy}>Salvar consentimento</button><button className="quiet-button danger-button" type="button" onClick={() => void unlinkWhatsapp()} disabled={busy}>Desvincular</button></div>
+                  <div className="flex flex-wrap gap-2"><Button variant="primary" className="min-h-11 flex-1 sm:flex-none lg:min-h-10" onClick={() => void saveWhatsappSummaryPreference()} disabled={busy}>Salvar consentimento</Button><Button variant="danger" className="min-h-11 lg:min-h-9" onClick={() => void unlinkWhatsapp()} disabled={busy}>Desvincular</Button></div>
                 </> : <>
-                  <p className="helper-text">Vincule seu número com um código temporário. Isso não ativa resumos.</p>
-                  <button className="primary-button" type="button" onClick={() => void generateWhatsappLinkCode()} disabled={busy}>Gerar código de vinculação</button>
-                  {whatsappLinkCode && <p className="notice" aria-live="polite">Código temporário: <strong>{whatsappLinkCode}</strong>. Expira em 10 minutos.</p>}
+                  <p className="helper-text m-0">Vincule seu número com um código temporário. Isso não ativa resumos.</p>
+                  <Button variant="primary" className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void generateWhatsappLinkCode()} disabled={busy}>Gerar código de vinculação</Button>
+                  {whatsappLinkCode && <p className="notice m-0" aria-live="polite">Código temporário: <strong className="font-mono text-base tracking-[.12em] tabular-nums">{whatsappLinkCode}</strong>. Expira em 10 minutos.</p>}
                 </>}
               </section>
-              <section className="subpanel" hidden={gastosView !== "conexoes"} aria-labelledby="push-title">
-                <div className="transaction-heading"><strong id="push-title">Notificações neste dispositivo</strong><span>{moduleUnavailable("notificacoes") ? "Indisponível agora" : `${pushSubscriptions.length} ${pushSubscriptions.length === 1 ? "inscrição" : "inscrições"} na conta`}</span></div>
+              <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-notificacoes" aria-labelledby="push-title">
+                <SectionHeader title="Notificações neste dispositivo" titleId="push-title" icon={Bell} caption={moduleUnavailable("notificacoes") ? "Indisponível agora" : `${pushSubscriptions.length} ${pushSubscriptions.length === 1 ? "inscrição" : "inscrições"} na conta`} />
                 {moduleNotice("notificacoes")}
-                <p className="helper-text inline-flex items-center gap-1">Receba avisos neste aparelho.<InfoTip label="Sobre as notificações">O navegador pede sua permissão. Os avisos chegam quando o serviço de envio estiver ativo.</InfoTip></p>
-                <button className="primary-button" type="button" onClick={() => void togglePushNotifications()} disabled={busy}>
+                <p className="helper-text m-0 inline-flex items-center gap-1">Receba avisos neste aparelho.<InfoTip label="Sobre as notificações">O navegador pede sua permissão. Os avisos chegam quando o serviço de envio estiver ativo.</InfoTip></p>
+                <Button variant="primary" className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void togglePushNotifications()} disabled={busy}>
                   {pushSubscriptions.length > 0 ? "Gerenciar notificações deste dispositivo" : "Ativar notificações"}
-                </button>
+                </Button>
               </section>
-              <section className="subpanel" hidden={gastosView !== "conexoes"} id="gastos-importacao" aria-labelledby="imports-title">
-                <div className="transaction-heading"><strong id="imports-title">Importar extrato bancário</strong><span>CSV / OFX</span></div>
-                <p className="helper-text">Arquivo de até 5 MB. Você revisa a prévia, sem duplicados, antes de importar.</p>
-                <div className="finance-form">
+              <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-importacao" aria-labelledby="imports-title">
+                <SectionHeader title="Importar extrato bancário" titleId="imports-title" icon={Upload} caption="CSV ou OFX, até 5 MB" />
+                <p className="helper-text m-0">Você revisa a prévia, sem duplicados, antes de importar.</p>
+                <div className="grid min-w-0 gap-3 min-[560px]:grid-cols-2 [&>.file-field]:col-span-full">
                   <label>Destino<select value={importDestinationType} onChange={(event) => { const next = event.target.value as "account" | "card"; setImportDestinationType(next); setImportDestinationId(next === "account" ? accounts[0]?.id ?? "" : cards[0]?.id ?? ""); setImportPreview([]); setImportFileName(""); }}><option value="account">Conta</option><option value="card">Cartão</option></select></label>
                   <label>{importDestinationType === "account" ? "Conta" : "Cartão"}<select value={importDestinationId} onChange={(event) => { setImportDestinationId(event.target.value); setImportPreview([]); setImportFileName(""); }} required><option value="">Selecione</option>{(importDestinationType === "account" ? accounts : cards).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                   <FileField label="Arquivo CSV ou OFX" accept=".csv,.ofx,text/csv,application/x-ofx" disabled={busy} fileName={importFileName} onFile={(file) => void previewStatementFile(file)} />
                 </div>
                 {importPreview.length > 0 && <>
-                  <div className="transaction-heading"><strong>Prévia do extrato</strong><span>{importPreview.filter((row) => !row.duplicate).length} novos · {importPreview.filter((row) => row.duplicate).length} duplicados</span></div>
-                  <ul className="account-list">{importPreview.slice(0, 30).map((row, index) => <li key={row.dedupeKey + index}><strong className="import-preview-title"><TransactionGlyph kind={row.kind} description={row.description} size={28} /><span>{row.description}</span></strong><span>{formatDateBR(row.date)} · {row.kind === "income" ? "Receita" : "Despesa"} · {formatCents(BigInt(row.amountCents))}</span><small>{row.duplicate ? "Já importado — será ignorado" : "Novo lançamento — será criado como realizado"}</small></li>)}</ul>
-                  {importPreview.length > 30 && <p className="helper-text">Mostrando 30 de {importPreview.length} linhas; o lote completo será processado após sua confirmação.</p>}
-                  <div className="alert-actions"><button className="primary-button" type="button" onClick={() => void confirmStatementImport()} disabled={busy || importPreview.every((row) => row.duplicate)}>Confirmar importação</button><button className="quiet-button" type="button" onClick={() => { setImportPreview([]); setImportFileName(""); setNotice("Prévia descartada."); }} disabled={busy}>Descartar prévia</button></div>
+                  <SectionHeader as="h3" title="Prévia do extrato" caption={`${importPreview.filter((row) => !row.duplicate).length} novos · ${importPreview.filter((row) => row.duplicate).length} duplicados`} className="border-t border-border pt-4" />
+                  <ul className="import-preview-list m-0 grid list-none p-0">{importPreview.slice(0, 30).map((row, index) => <li key={row.dedupeKey + index} data-duplicate={row.duplicate ? "true" : "false"} className={"flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" + (row.duplicate ? " opacity-60" : "")}>
+                    <TransactionGlyph kind={row.kind} description={row.description} size={32} />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
+                      <strong className="import-preview-title truncate text-body font-medium text-foreground">{row.description}</strong>
+                      <small className="truncate text-caption text-muted-foreground">{formatDateBR(row.date)} · {row.duplicate ? "Já importado — será ignorado" : "Novo — será criado como realizado"}</small>
+                    </span>
+                    <strong className={"shrink-0 text-body font-semibold whitespace-nowrap tabular-nums " + (row.kind === "income" ? "text-positive" : "text-foreground")}>{row.kind === "income" ? "+" : "−"}{formatCents(BigInt(row.amountCents))}</strong>
+                  </li>)}</ul>
+                  {importPreview.length > 30 && <p className="helper-text m-0">Mostrando 30 de {importPreview.length} linhas; o lote completo será processado após sua confirmação.</p>}
+                  <div className="flex flex-wrap gap-2"><Button variant="primary" className="min-h-11 flex-1 sm:flex-none lg:min-h-10" onClick={() => void confirmStatementImport()} disabled={busy || importPreview.every((row) => row.duplicate)}>Confirmar importação</Button><Button variant="quiet" className="min-h-11 lg:min-h-9" onClick={() => { setImportPreview([]); setImportFileName(""); setNotice("Prévia descartada."); }} disabled={busy}>Descartar prévia</Button></div>
                 </>}
               </section>
               
               
               
-              <section className="subpanel" hidden={gastosView !== "planejar"} id="gastos-recorrencias" aria-labelledby="recurrences-title">
-                <div className="transaction-heading"><strong id="recurrences-title">Recorrências</strong><span>{recurrences.filter((rule) => rule.is_active).length} ativas</span></div>
-                <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar recorrência</summary><form className="finance-form" onSubmit={(event) => void createRecurrence(event)}>
+              <section className={"subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6"} hidden={gastosView !== "planejar"} id="gastos-recorrencias" aria-labelledby="recurrences-title">
+                <SectionHeader title="Recorrências" titleId="recurrences-title" icon={Repeat} caption={plural(recurrences.filter((rule) => rule.is_active).length, "ativa", "ativas")} />
+                <FormSheet {...sheet("recurrence")} label="Criar recorrência" title="Criar recorrência"><FormGrid onSubmit={(event) => void createRecurrence(event)}>
                   <label>Nome da regra<input value={recurrenceName} onChange={(event) => setRecurrenceName(event.target.value)} maxLength={100} placeholder="Ex.: Aluguel, salário, academia" required /></label>
                   <label>Tipo<select value={recurrenceKind} onChange={(event) => { const nextKind = event.target.value as "income" | "expense"; setRecurrenceKind(nextKind); setRecurrenceCategoryId(""); if (nextKind === "income") setRecurrenceCardId(""); }}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
                   <label>Valor (R$)<input inputMode="decimal" value={recurrenceAmount} onChange={(event) => setRecurrenceAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
@@ -2263,40 +2294,77 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   <CategoryCombobox {...categoryPickerProps} label="Categoria" kind={recurrenceKind} value={recurrenceCategoryId} onChange={setRecurrenceCategoryId} />
                   <label>Conta<select value={recurrenceAccountId} onChange={(event) => { setRecurrenceAccountId(event.target.value); if (event.target.value) setRecurrenceCardId(""); }}><option value="">Não vinculada</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
                   <label>Cartão<select value={recurrenceCardId} onChange={(event) => { setRecurrenceCardId(event.target.value); if (event.target.value) setRecurrenceAccountId(""); }} disabled={recurrenceKind !== "expense"}><option value="">Não vincular cartão</option>{cards.map((card) => <option key={card.id} value={card.id}>{card.name} · final {card.last_four}</option>)}</select></label>
-                  <button className="primary-button" type="submit" disabled={busy}>Criar recorrência</button>
-                </form></details>
-                {recurrences.length === 0 ? <EmptyState compact>Cadastre uma regra para acompanhar despesas e receitas periódicas.</EmptyState> : <ul className="account-list">{recurrences.map((rule) => <li key={rule.id}><strong>{rule.name} · {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(rule.amount))}</strong><span>{rule.kind === "income" ? "Receita" : "Despesa"} · {({daily:"Diária",weekly:"Semanal",biweekly:"Quinzenal",monthly:"Mensal",yearly:"Anual",interval:"Por intervalo"})[rule.frequency]}</span><small>Próxima data: {new Date(`${rule.next_occurrence_on}T12:00:00`).toLocaleDateString("pt-BR")} · {rule.is_active ? "Ativa" : "Pausada"}<button className="quiet-button" type="button" disabled={busy} onClick={() => void toggleRecurrence(rule)}>{rule.is_active ? "Pausar" : "Reativar"}</button></small></li>)}</ul>}
-                <p className="helper-text">A regra agenda a próxima data; ainda não cria lançamentos sozinha.</p>
+                  <FormSubmit disabled={busy}>Criar recorrência</FormSubmit>
+                </FormGrid></FormSheet>
+                {!dataLoaded ? <ListSkeleton rows={2} /> : recurrences.length === 0 ? <EmptyState icon={Repeat} compact title="Nenhuma recorrência">Cadastre uma regra para acompanhar despesas e receitas periódicas.</EmptyState> : <ul className="recurrence-list m-0 grid list-none p-0">{recurrences.map((rule) => <li key={rule.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" data-active={rule.is_active ? "true" : "false"}>
+                  <span className={rule.kind === "income" ? "tx-icon is-income" : "tx-icon is-expense"} aria-hidden="true"><Repeat size={18} strokeWidth={1.75} /></span>
+                  <span className="grid min-w-0 flex-1 gap-0.5">
+                    <strong className="truncate text-body font-medium text-foreground">{rule.name}</strong>
+                    <small className="truncate text-caption text-muted-foreground"><span className="sr-only">{rule.kind === "income" ? "Receita" : "Despesa"} · </span>{({daily:"Diária",weekly:"Semanal",biweekly:"Quinzenal",monthly:"Mensal",yearly:"Anual",interval:"Por intervalo"})[rule.frequency]} · próx. <span className="tabular-nums">{formatDateBR(rule.next_occurrence_on)}</span></small>
+                  </span>
+                  <span className="grid shrink-0 justify-items-end gap-1">
+                    <strong className={rule.kind === "income" ? "text-body font-semibold whitespace-nowrap text-positive tabular-nums" : "text-body font-semibold whitespace-nowrap text-foreground tabular-nums"}>{rule.kind === "income" ? "+" : "−"}{formatBRL(rule.amount)}</strong>
+                    {!rule.is_active && <Badge tone="neutral">Pausada</Badge>}
+                  </span>
+                  <ActionsMenu label={`Ações da recorrência ${rule.name}`} disabled={busy} className="my-0 mr-[-10px]"
+                    items={[{ label: rule.is_active ? "Pausar" : "Reativar", icon: rule.is_active ? Pause : Play, onSelect: () => void toggleRecurrence(rule) }]} />
+                </li>)}</ul>}
+                <p className="helper-text m-0">A regra agenda a próxima data; ainda não cria lançamentos sozinha.</p>
               </section>
-              <section className="subpanel transactions-section" id="gastos-lancamentos" hidden={gastosView !== "lancamentos"} aria-labelledby="transactions-title">
-              <div className="finance-section-heading transactions-heading"><div><strong id="transactions-title">Lançamentos</strong><span className="card-caption">{Math.min(transactionLimit, transactions.length)} de {transactions.length}</span></div><button type="button" className="primary-button" onClick={() => openTransactionForm("expense")}><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Novo lançamento</button></div>
-              {transactions.length === 0 ? <EmptyState icon={ReceiptText} title="Nenhum lançamento ainda">Seus lançamentos aparecerão aqui.</EmptyState> : <ul className="transaction-list">{transactions.slice(0, transactionLimit).map((item) => { const category = categories.find((entry) => entry.id === item.category_id); const expanded = expandedTransactionId === item.id || editingTransactionId === item.id; return <li key={item.id} className={expanded ? "is-expanded" : ""}><button type="button" className="transaction-main" aria-expanded={expanded} onClick={() => setExpandedTransactionId(expanded ? null : item.id)}><TransactionGlyph kind={item.kind} description={item.description} category={category} /><span className="transaction-text"><strong>{item.description}</strong><small>{item.kind === "transfer" ? `${accounts.find((account) => account.id === item.transfer_from_account_id)?.name ?? "Origem"} → ${accounts.find((account) => account.id === item.transfer_to_account_id)?.name ?? "Destino"}` : category?.name ?? (item.kind === "income" ? "Receita" : "Despesa")}{item.card_id ? " · cartão" : ""} · {formatDateBR(item.transaction_date)}</small></span><span className="transaction-amount"><strong className={item.kind === "income" ? "amount-income" : item.kind === "transfer" ? "amount-neutral" : "amount-expense"}>{item.kind === "income" ? "+" : item.kind === "expense" ? "−" : ""}{formatBRL(item.amount)}</strong>{item.status !== "paid" && <small className={"badge status-pill " + (item.status === "planned" ? "badge-warning planned" : "badge-neutral cancelled")}>{item.status === "planned" ? "Previsto" : "Cancelado"}</small>}</span></button>{expanded && <div className="transaction-row-actions">{receiptFiles.some((file) => file.transaction_id === item.id) && <button className="quiet-button" type="button" disabled={busy} onClick={() => void openReceiptFile(item.id)}>Abrir comprovante</button>}<button className="quiet-button" type="button" disabled={busy} onClick={() => beginTransactionEdit(item)}>Editar</button><button className="quiet-button danger-button" type="button" disabled={busy} onClick={() => deleteTransaction(item)}>Excluir</button></div>}{editingTransactionId === item.id && <form className="transaction-edit-form" onSubmit={(event) => { event.preventDefault(); void saveTransactionEdit(item); }}><label>Descrição<input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={240} required /></label><label>Valor (R$)<input inputMode="decimal" value={editAmount} onChange={(event) => setEditAmount(formatBrlInput(event.target.value))} required /></label><DatePicker label="Data" value={editDate} onChange={(value) => setEditDate(value)} required /><label>Situação<select value={editStatus} onChange={(event) => setEditStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label><button className="primary-button" type="submit" disabled={busy}>Salvar alterações</button><button className="quiet-button" type="button" disabled={busy} onClick={() => setEditingTransactionId(null)}>Cancelar</button></form>}</li>; })}</ul>}
-              {transactions.length > transactionLimit && <button className="secondary-button load-more" type="button" onClick={() => setTransactionLimit((limit) => limit + TRANSACTION_PAGE_SIZE)}>Mostrar mais lançamentos</button>}
-              </section>
+              <TransactionsList
+                hidden={gastosView !== "lancamentos"}
+                loading={!dataLoaded}
+                today={todayInBrazil()}
+                transactions={transactions}
+                categories={categories}
+                accounts={accounts}
+                cards={cards}
+                receiptTransactionIds={receiptTransactionIds}
+                busy={busy}
+                limit={transactionLimit}
+                onShowMore={() => setTransactionLimit((limit) => limit + TRANSACTION_PAGE_SIZE)}
+                expandedId={expandedTransactionId}
+                onToggleExpanded={setExpandedTransactionId}
+                editingId={editingTransactionId}
+                renderEditForm={(item) => <form className="transaction-edit-form grid grid-cols-2 gap-3 rounded-card border border-border bg-card p-3 sm:p-4" onSubmit={(event) => { event.preventDefault(); void saveTransactionEdit(item); }}>
+                  <label className="col-span-2">Descrição<input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={240} required /></label>
+                  <label>Valor (R$)<input inputMode="decimal" className="tabular-nums" value={editAmount} onChange={(event) => setEditAmount(formatBrlInput(event.target.value))} required /></label>
+                  <DatePicker label="Data" value={editDate} onChange={(value) => setEditDate(value)} required />
+                  <label className="col-span-2 sm:col-span-1">Situação<select value={editStatus} onChange={(event) => setEditStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label>
+                  <div className="col-span-2 flex flex-wrap gap-2">
+                    <Button variant="primary" type="submit" className="min-h-11 flex-1 sm:flex-none lg:min-h-10" disabled={busy}>Salvar alterações</Button>
+                    <Button variant="quiet" className="min-h-11 lg:min-h-9" disabled={busy} onClick={() => setEditingTransactionId(null)}>Cancelar</Button>
+                  </div>
+                </form>}
+                onNew={() => openTransactionForm("expense")}
+                onEdit={(item) => { setExpandedTransactionId(item.id); beginTransactionEdit(item); }}
+                onDelete={deleteTransaction}
+                onOpenReceipt={(id) => void openReceiptFile(id)}
+              />
             </section>
 
 
             <ReportsPanel hidden={activeTab !== "relatorios"} currentDate={currentBudgetDate} transactions={transactions} categories={categories} />
-            <section className="panel" id="conta-assistente" hidden={activeTab !== "conta"} aria-labelledby="assistant-title">
-              <span className="principles-label">Inteligência artificial com controle</span>
-              <h2 id="assistant-title">Assistente financeiro</h2>
-              <p>Faça uma pergunta sobre seus lançamentos recentes. Nenhum dado é enviado sem sua confirmação explícita nesta solicitação.</p>
+            <section className="panel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" id="conta-assistente" hidden={activeTab !== "conta"} aria-labelledby="assistant-title">
+              <header className="grid gap-1"><span className="text-caption font-semibold tracking-wide text-primary uppercase">Inteligência artificial com controle</span>
+              <h2 id="assistant-title" className="m-0 text-section font-semibold tracking-tight text-foreground">Assistente financeiro</h2></header>
+              <p className="m-0 text-[13px] text-muted-foreground">Faça uma pergunta sobre seus lançamentos recentes. Nenhum dado é enviado sem sua confirmação explícita nesta solicitação.</p>
               <form className="assistant-form" onSubmit={(event) => void askAssistant(event)}>
                 <label>Pergunta<textarea value={assistantQuestion} onChange={(event) => setAssistantQuestion(event.target.value)} maxLength={1000} rows={3} placeholder="Ex.: Quais despesas recentes devo revisar?" required /></label>
                 <label className="consent-row"><input type="checkbox" checked={assistantConsent} disabled={busy} onChange={(event) => setAssistantConsent(event.target.checked)} /> Li e autorizo o envio da pergunta e dos até 20 lançamentos recentes à IA para gerar esta resposta. O envio ocorre somente ao tocar em Perguntar.</label>
-                <button className="primary-button" type="submit" disabled={busy || !assistantConsent || assistantQuestion.trim().length < 2}>Perguntar</button>
+                <FormSubmit disabled={busy || !assistantConsent || assistantQuestion.trim().length < 2}>Perguntar</FormSubmit>
               </form>
               {assistantAnswer && <p className="assistant-answer" role="status">{assistantAnswer}</p>}
             </section>
 
-            <section className="panel" id="conta-comprovante" hidden={activeTab !== "conta"} aria-labelledby="receipt-title">
-              <span className="principles-label">Leitura assistida</span>
-              <h2 id="receipt-title">Ler comprovante</h2>
-              <p>Envie um PDF ou imagem para extrair uma prévia. O arquivo é processado em memória; esta etapa não armazena o anexo.</p>
+            <section className="panel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" id="conta-comprovante" hidden={activeTab !== "conta"} aria-labelledby="receipt-title">
+              <header className="grid gap-1"><span className="text-caption font-semibold tracking-wide text-primary uppercase">Leitura assistida</span>
+              <h2 id="receipt-title" className="m-0 text-section font-semibold tracking-tight text-foreground">Ler comprovante</h2></header>
+              <p className="m-0 text-[13px] text-muted-foreground">Envie um PDF ou imagem para extrair uma prévia. O arquivo é processado em memória; esta etapa não armazena o anexo.</p>
               <form className="assistant-form" onSubmit={(event) => void readReceipt(event)}>
                 <FileField label="Arquivo" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={busy} fileName={receiptFile?.name} onFile={(file) => { setReceiptFile(file ?? null); setReceiptDraft(null); setReceiptConsent(false); }} />
                 <label className="consent-row"><input type="checkbox" checked={receiptConsent} disabled={busy} onChange={(event) => setReceiptConsent(event.target.checked)} /> Autorizo o envio deste arquivo à IA para leitura e extração de uma prévia.</label>
-                <button className="primary-button" type="submit" disabled={busy || !receiptFile || !receiptConsent}>Analisar comprovante</button>
+                <FormSubmit disabled={busy || !receiptFile || !receiptConsent}>Analisar comprovante</FormSubmit>
               </form>
               {receiptDraft && <div className="receipt-preview">
                 <strong>{receiptDraft.sufficient ? "Revise os dados extraídos" : "Não foi possível extrair um lançamento único"}</strong>
@@ -2314,7 +2382,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <p className="muted-copy">A confirmação cria somente o lançamento. O comprovante original fica armazenado em área privada, vinculado ao lançamento e acessível somente à sua conta.</p>
             </section>
 
-            <section className="panel coming-panel" id="conta-proximos-passos" hidden={activeTab !== "conta"}><span className="principles-label">Próximas conexões</span><h2>Seu financeiro em expansão</h2><p>As integrações externas dependem da configuração de cada serviço. Nenhuma automação ou notificação é ativada sem a autorização necessária.</p></section>
+            <section className="panel coming-panel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6 border-dashed bg-transparent" id="conta-proximos-passos" hidden={activeTab !== "conta"} aria-labelledby="coming-title"><span className="text-caption font-semibold tracking-wide text-primary uppercase">Próximas conexões</span><h2 id="coming-title" className="m-0 text-section font-semibold tracking-tight text-foreground">Seu financeiro em expansão</h2><p className="m-0 text-[13px] text-muted-foreground">As integrações externas dependem da configuração de cada serviço. Nenhuma automação ou notificação é ativada sem a autorização necessária.</p></section>
             {coreLoadError && !notice && <div className="toast toast-error" role="alert"><span>{coreLoadError}</span><button type="button" className="toast-action" onClick={retryLoad}>Tentar novamente</button><button type="button" className="icon-button" aria-label="Fechar aviso" onClick={() => setCoreLoadError(null)}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button></div>}
             {notice && <div className="toast" role="status" aria-live="polite"><span>{notice}</span><button type="button" className="icon-button" aria-label="Fechar aviso" onClick={() => setNotice("")}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button></div>}
           </section>

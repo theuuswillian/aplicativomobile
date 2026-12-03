@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, RefObject } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -67,16 +67,19 @@ type ModalProps = {
   children: ReactNode;
   /** "form": mais largo e com rolagem interna, para formulários longos. */
   size?: "default" | "form";
+  /** Elemento que recebe o foco ao fechar (ex.: o botão que abriu um diálogo controlado). */
+  returnFocusRef?: RefObject<HTMLElement | null>;
 };
 
 /**
  * Diálogo modal do app (API antiga mantida): fecha com Esc, clique fora ou botão; prende o foco e
  * devolve-o ao elemento anterior. Agora sobre Radix Dialog.
  */
-export function Modal({ open, title, description, onClose, children, size = "default" }: ModalProps) {
+export function Modal({ open, title, description, onClose, children, size = "default", returnFocusRef }: ModalProps) {
   const form = size === "form";
   return <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
     <DialogContent showClose={false}
+      onCloseAutoFocus={returnFocusRef ? (event) => { const target = returnFocusRef.current; if (target?.isConnected) { event.preventDefault(); target.focus({ preventScroll: true }); } } : undefined}
       {...(description ? {} : { "aria-describedby": undefined })}
       className={cn(form && "flex max-h-[min(92dvh,880px)] w-[min(calc(100%-24px),640px)] flex-col overflow-y-auto overscroll-contain min-[640px]:top-1/2 min-[640px]:bottom-auto min-[640px]:-translate-y-1/2", form ? "gap-0" : "gap-4")}
 >

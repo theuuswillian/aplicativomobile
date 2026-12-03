@@ -63,7 +63,10 @@ test("não quebra com valores numéricos do PostgREST e formata saldo, emprésti
   await expect(page.locator(".receivables-summary")).toContainText("250,00");
   await openNav(page, "lancamentos");
   await page.locator(".transaction-list .transaction-main", { hasText: "Compra grande" }).click();
-  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  // Tocar na linha abre os detalhes; Editar/Excluir ficam no menu ⋯ da linha.
+  await expect(page.locator(".transaction-list li", { hasText: "Compra grande" }).locator(".transaction-details")).toBeVisible();
+  await page.getByRole("button", { name: "Ações do lançamento Compra grande" }).click();
+  await page.getByRole("menuitem", { name: "Editar" }).click();
   await expect(page.locator(".transaction-edit-form").getByLabel("Valor (R$)")).toHaveValue("1.234,50");
   expect(errors).toEqual([]);
 });
@@ -77,8 +80,8 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
   await signIn(page, posts);
   await page.goto("/");
   await page.getByRole("button", { name: "Ver metas" }).click();
-  const goalDrawer = page.locator("#planejamento-metas details.management-drawer").first();
-  await goalDrawer.locator("summary").click();
+  await page.locator("#planejamento-metas .management-drawer").first().click();
+  const goalDrawer = page.getByRole("dialog", { name: "Criar nova meta" });
   await goalDrawer.getByLabel("Nome da meta").fill("Viagem");
   await goalDrawer.getByLabel("Valor desejado (R$)").fill("500000");
   await goalDrawer.getByLabel("Mês desejado (opcional)").fill("05/2027");
@@ -87,7 +90,12 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
   if (checkPosts) {
     await expect.poll(() => posts.find((post) => post.table === "goals")?.body.target_month).toBe("2027-05-01");
     expect(posts.find((post) => post.table === "goals")?.body.target_amount).toBe("5000.00");
+    // Gravou: a folha fecha sozinha.
+    await expect(goalDrawer).toBeHidden();
+  } else if (await goalDrawer.isVisible()) {
+    await page.keyboard.press("Escape");
   }
+  await expect(goalDrawer).toBeHidden();
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await openNav(page, "cartoes");
@@ -243,8 +251,8 @@ test("excluir lançamento é desfazível e só apaga no servidor quando o aviso 
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
   await openNav(page, "lancamentos");
   const row = page.locator(".transaction-list li", { hasText: "Compra grande" });
-  await row.locator(".transaction-main").click();
-  await row.getByRole("button", { name: "Excluir", exact: true }).click();
+  await row.getByRole("button", { name: "Ações do lançamento Compra grande" }).click();
+  await page.getByRole("menuitem", { name: "Excluir" }).click();
   await expect(page.locator(".transaction-list li", { hasText: "Compra grande" })).toHaveCount(0);
   const toast = page.getByRole("region", { name: /Notificações/ }).getByText("Lançamento excluído");
   await expect(toast).toBeVisible();
@@ -253,8 +261,8 @@ test("excluir lançamento é desfazível e só apaga no servidor quando o aviso 
   await page.waitForTimeout(600);
   expect(deletes).toHaveLength(0);
 
-  await page.locator(".transaction-list li", { hasText: "Compra grande" }).locator(".transaction-main").click();
-  await page.locator(".transaction-list li", { hasText: "Compra grande" }).getByRole("button", { name: "Excluir", exact: true }).click();
+  await page.locator(".transaction-list li", { hasText: "Compra grande" }).getByRole("button", { name: "Ações do lançamento Compra grande" }).click();
+  await page.getByRole("menuitem", { name: "Excluir" }).click();
   await expect.poll(() => deletes.length, { timeout: 9000 }).toBe(1);
   // No WebKit de Linux do Playwright a resposta interceptada falha no CORS; o app então devolve a linha (comportamento correto em erro).
   if (browserName !== "webkit") await expect(page.locator(".transaction-list li", { hasText: "Compra grande" })).toHaveCount(0);
@@ -270,8 +278,13 @@ test("contas e cartões: Editar/Excluir ficam no menu ⋯ e a data aceita dd/mm/
   await account.getByRole("button", { name: "Ações da conta Conta principal" }).click();
   await expect(page.getByRole("menuitem", { name: "Excluir" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Editar" }).click();
-  await expect(page.locator("#gastos-contas details.management-drawer").first()).toHaveAttribute("open", "");
-  await expect(page.locator("#gastos-contas").getByLabel("Nome da conta")).toHaveValue("Conta principal");
+  const editAccount = page.getByRole("dialog", { name: "Editar conta" });
+  await expect(editAccount).toBeVisible();
+  await expect(editAccount.getByLabel("Nome da conta")).toHaveValue("Conta principal");
+  // Fechar a folha de edição descarta a edição: o botão volta a ser "Adicionar conta".
+  await page.keyboard.press("Escape");
+  await expect(editAccount).toBeHidden();
+  await expect(page.locator("#gastos-contas .management-drawer").first()).toHaveText(/Adicionar conta/);
 
   await page.locator("#gastos-cartoes .finance-credit-card", { hasText: "Cartão teste" }).getByRole("button", { name: "Ações do cartão Cartão teste" }).click();
   await expect(page.getByRole("menuitem", { name: "Editar" })).toBeVisible();
