@@ -78,20 +78,17 @@ body { min-width: 320px; }
 }
 
 /* ===================== Botões ===================== */
-.primary-button, .quiet-button {
+.primary-button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: var(--button-height); padding: 0 var(--space-4);
   border-radius: var(--radius-control); font-size: var(--text-md); font-weight: 600; line-height: 1.2;
   padding-block: 8px; text-align: center; cursor: pointer; text-decoration: none;
   transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 }
-.primary-button svg, .quiet-button svg, .link-button svg, .text-button svg { flex: 0 0 auto; }
+.primary-button svg, .link-button svg, .text-button svg { flex: 0 0 auto; }
 .primary-button { border: 1px solid transparent; background: var(--accent-primary); color: var(--text-on-accent); }
 .primary-button:hover:not(:disabled) { background: var(--accent-primary-hover); }
-.quiet-button { border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); }
-.quiet-button { min-height: 36px; padding: 0 var(--space-3); font-size: var(--text-sm); font-weight: 500; }
-.quiet-button:hover:not(:disabled) { border-color: var(--border-focus); }
-.primary-button:active:not(:disabled), .quiet-button:active:not(:disabled) { transform: scale(.98); }
+.primary-button:active:not(:disabled) { transform: scale(.98); }
 .app-shell button:disabled { cursor: not-allowed; opacity: .5; }
 .text-button, .link-button {
   display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 2px;
@@ -108,7 +105,7 @@ body { min-width: 320px; }
 .icon-button:hover { border-color: var(--border-focus); }
 
 /* ===================== Formulários ===================== */
-.stack-form, .finance-form, .assistant-form, .radar-form, .receipt-edit-grid {
+.stack-form, .assistant-form, .receipt-edit-grid {
   display: grid; gap: var(--space-3); min-width: 0;
 }
 .app-shell label {
@@ -150,8 +147,6 @@ body { min-width: 320px; }
 .app-shell .password-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { padding-right: 48px; }
 .password-toggle { position: absolute; top: 50%; right: 2px; display: grid; width: 40px; height: 38px; place-items: center; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); transform: translateY(-50%); cursor: pointer; }
 .forgot-link { justify-self: end; }
-.management-form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.management-form-actions > * { flex: 1 1 140px; }
 
 /* ===================== Superfícies ===================== */
 .card, .panel, .subpanel {
@@ -204,42 +199,10 @@ body { min-width: 320px; }
 }
 @keyframes gv-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
-/* Gavetas (details) para formulários */
-.management-drawer, .account-data-details {
-  min-width: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-app);
-}
-.management-drawer > summary, .account-data-details > summary {
-  display: flex; align-items: center; gap: var(--space-2);
-  min-height: 48px; padding: 0 var(--space-4);
-  color: var(--text-primary); font-size: var(--text-md); font-weight: 600; cursor: pointer; list-style: none;
-  border-radius: inherit;
-  transition: background-color var(--transition-fast);
-}
-.management-drawer > summary:hover, .account-data-details > summary:hover { background: var(--bg-elevated); }
-.management-drawer > summary svg { color: var(--accent-primary); }
-.management-drawer > summary::-webkit-details-marker, .account-data-details > summary::-webkit-details-marker { display: none; }
-.management-drawer > summary::after, .account-data-details > summary::after {
-  content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin-left: auto; margin-right: 2px;
-  border-right: 1.75px solid var(--text-secondary); border-bottom: 1.75px solid var(--text-secondary);
-  transform: translateY(-2px) rotate(45deg); transition: transform var(--transition-fast);
-}
-.management-drawer[open] > summary::after, .account-data-details[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
-.management-drawer[open] > summary, .account-data-details[open] > summary { border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-control) var(--radius-control) 0 0; }
-.management-drawer > form, .account-data-details > div, .account-data-details > p { padding: var(--space-4); }
-.account-data-details > p { padding-top: 0; }
-
 /* Listas genéricas */
-.account-list, .welcome-points {
+.welcome-points {
   display: grid; gap: 0; margin: 0; padding: 0; list-style: none; min-width: 0;
 }
-.account-list > li {
-  display: grid; gap: 4px; min-width: 0; padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle);
-}
-.account-list > li:first-child { border-top: 0; padding-top: 0; }
-.account-list > li > strong { color: var(--text-primary); font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; }
-.account-list > li > span { color: var(--text-primary); font-size: var(--text-sm); }
-.account-list > li > small { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-xs); }
-.invoice-payment-list li small .quiet-button { margin-left: auto; }
 
 /* Controle segmentado (sub-abas de Gastos) */
 .segmented {
@@ -326,14 +289,6 @@ body { min-width: 320px; }
 .auth-switch { justify-self: center; color: var(--text-secondary); font-weight: 500; }
 .auth-switch strong { margin-left: 4px; color: var(--accent-primary); }
 
-/* ===================== Lançamentos e contas ===================== */
-
-.bank-selected { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); font-size: var(--text-sm); }
-.bank-logo { width: 28px; height: 28px; border-radius: var(--radius-sm); }
-.wide-field { grid-column: 1 / -1; }
-.investment-total-preview { padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); color: var(--text-secondary); font-size: var(--text-sm); }
-.investment-total-preview strong { color: var(--text-primary); }
-
 /* ===================== Ajustes ===================== */
 
 .recovery-form { padding: var(--space-4); border: 1px solid var(--accent-primary); border-radius: var(--radius-card); }
@@ -343,9 +298,6 @@ body { min-width: 320px; }
 
 /* ===================== Breakpoints ===================== */
 @media (min-width: 560px) {
-  .finance-form:not(.recovery-form) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .finance-form > .primary-button, .finance-form > .management-form-actions, .finance-form > .bank-selected, .finance-form > .investment-total-preview, .finance-form > p { grid-column: 1 / -1; }
-  .finance-form > .primary-button { justify-self: start; min-width: 200px; }
   .receipt-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .modal-backdrop { align-items: center; }
@@ -385,7 +337,6 @@ body { min-width: 320px; }
 
 /* Todos os azulejos de marca têm o mesmo raio e contorno sutil, para um visual unificado. */
 .brand-tile { display: block; flex: 0 0 auto; border-radius: 10px; object-fit: cover; box-shadow: inset 0 0 0 1px var(--border-subtle); background: var(--bg-elevated); }
-.bank-logo.brand-tile { border-radius: var(--radius-sm); }
 
 /* ===================== Progresso de metas e orçamentos ===================== */
 

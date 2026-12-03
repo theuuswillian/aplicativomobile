@@ -38,7 +38,7 @@ import { AccountCard, CreditCardTile } from "./features/accounts/FinanceCards";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MobileHeader } from "./components/layout/MobileHeader";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
-import { ActionsMenu, Badge, Button, DatePicker, Disclosure, FormGrid, FormSubmit, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, MonthPicker, SectionHeader, Skeleton, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
+import { ActionsMenu, Badge, Button, DatePicker, Disclosure, FormActions, FormGrid, FormSheet, FormSubmit, RowItem, RowList, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, MonthPicker, SectionHeader, Skeleton, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
 const TRANSACTION_PAGE_SIZE = 30;
@@ -63,7 +63,6 @@ export default function App() {
   const [drawerOpen,setDrawerOpen]=useState(false);
   const [editingAccountId,setEditingAccountId]=useState<string|null>(null);
   const [editingCardId,setEditingCardId]=useState<string|null>(null);
-  const cardDrawerRef=useRef<HTMLDetailsElement>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>("inicio");
   const [gastosView, setGastosView] = useState<GastosView>("lancamentos");
   const [transactionLimit, setTransactionLimit] = useState(TRANSACTION_PAGE_SIZE);
@@ -171,7 +170,9 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const currentBudgetMonthStart = `${currentBudgetYear}-${String(currentBudgetMonth).padStart(2, "0")}-01`;
   const nextBudgetMonthStart = new Date(Date.UTC(currentBudgetYear, currentBudgetMonth, 1)).toISOString().slice(0, 10);
   const [accountName, setAccountName] = useState("");
-  const accountDrawerRef = useRef<HTMLDetailsElement>(null);
+  /** Formulário de cadastro aberto na folha (um por vez): "account", "card", "goal", "contribution:<id>"… */
+  const [formSheet, setFormSheet] = useState<string | null>(null);
+  const sheet = (id: string) => ({ open: formSheet === id, onOpenChange: (open: boolean) => setFormSheet(open ? id : null) });
   const activeUserIdRef = useRef<string | null>(null);
   const [accountInstitutionKey, setAccountInstitutionKey] = useState("");
   const [accountType, setAccountType] = useState("checking");
@@ -655,9 +656,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
   function beginAccountEdit(account:AccountRow){
     setEditingAccountId(account.id);setAccountName(account.name);setAccountInstitutionKey(account.institution_logo_key??"");setAccountType(account.account_type);setOpeningBalance(decimalToBrlInput(account.opening_balance));
-    if(accountDrawerRef.current)accountDrawerRef.current.open=true;
     setGastosView("contas");
-    document.getElementById("gastos-contas")?.scrollIntoView({behavior:"smooth",block:"start"});
+    setFormSheet("account");
+  }
+  function closeAccountForm(){
+    setFormSheet(null);
+    if(editingAccountId){setEditingAccountId(null);setAccountName("");setAccountInstitutionKey("");setOpeningBalance("0,00");}
   }
   async function archiveAccount(account:AccountRow){
     if(!supabase||!session||!window.confirm("Excluir a conta "+account.name+" da lista? O histórico financeiro será preservado."))return;
@@ -713,7 +717,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setAccountName("");
       setAccountInstitutionKey("");
       setOpeningBalance("0,00");
-      if (accountDrawerRef.current) accountDrawerRef.current.open = false;
+      setFormSheet(null);
     } catch (error) {
       setNotice(`Não foi possível adicionar a conta. ${errorMessage(error)}${error && typeof error === "object" && "code" in error && typeof (error as { code?: unknown }).code === "string" ? ` (código ${(error as { code: string }).code})` : ""}`);
     } finally {
@@ -723,9 +727,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
   function beginCardEdit(card:CardRow){
     setEditingCardId(card.id);setCardName(card.name);setCardInstitution(card.institution_name);setCardLastFour(card.last_four);setCardBrand(card.brand ?? "");setCardLimit(decimalToBrlInput(card.credit_limit));setCardClosingDay(String(card.closing_day));setCardDueDay(String(card.due_day));
-    if(cardDrawerRef.current)cardDrawerRef.current.open=true;
     setGastosView("contas");
-    document.getElementById("gastos-cartoes")?.scrollIntoView({behavior:"smooth",block:"start"});
+    setFormSheet("card");
+  }
+  function closeCardForm(){
+    setFormSheet(null);
+    if(editingCardId){setEditingCardId(null);setCardName("");setCardInstitution("");setCardLastFour("");setCardBrand("Visa");setCardLimit("0,00");setCardClosingDay("10");setCardDueDay("17");}
   }
   async function createCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -748,7 +755,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         const {data,error}=await supabase.from("cards").insert({user_id:session.user.id,name:cardName.trim(),institution_name:cardInstitution.trim(),last_four:cardLastFour,brand:cardBrand || null,credit_limit:limit,closing_day:closing,due_day:due}).select("id,name,institution_name,last_four,brand,credit_limit,closing_day,due_day,is_archived").single();
         if(error)throw error;setCards(current=>[...current,data as CardRow]);setNotice("Cartão cadastrado.");
       }
-      setEditingCardId(null);setCardName(""); setCardInstitution(""); setCardLastFour(""); setCardBrand("Visa"); setCardLimit("0,00");if(cardDrawerRef.current)cardDrawerRef.current.open=false;
+      setEditingCardId(null);setCardName(""); setCardInstitution(""); setCardLastFour(""); setCardBrand("Visa"); setCardLimit("0,00");setFormSheet(null);
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -842,7 +849,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setBudgets((current) => [...current.filter((item) => item.category_id !== category.id), data as BudgetRow]
         .sort((a,b) => a.category_id.localeCompare(b.category_id)));
       setBudgetLimit("");
-      setNotice("Limite mensal salvo. O acompanhamento considera apenas despesas realizadas.");
+      setFormSheet(null); setNotice("Limite mensal salvo. O acompanhamento considera apenas despesas realizadas.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1123,7 +1130,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setIncomeEvents((current) => [{ ...(data as IncomeEventRow), settlement_state: (data as IncomeEventRow).settlement_state ?? "unsettled" }, ...current]);
       setIncomeAmount(""); setIncomePaymentDate(""); setIncomeDestinationAccountId("");
-      setNotice("Provento registrado no histórico da carteira.");
+      setFormSheet(null); setNotice("Provento registrado no histórico da carteira.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1307,7 +1314,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setInvestmentOperations((current) => [...current, data as InvestmentOperationRow]);
       setInvestmentQuantity(""); setInvestmentUnitPrice(""); setInvestmentFees("0,00");
-      setNotice("Operação registrada no histórico da carteira.");
+      setFormSheet(null); setNotice("Operação registrada no histórico da carteira.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1341,7 +1348,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setGoals((current) => [...current, data as GoalRow]);
       setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth("");
-      setNotice("Meta criada. Registre contribuições para acompanhar o progresso.");
+      setFormSheet(null); setNotice("Meta criada. Registre contribuições para acompanhar o progresso.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1363,7 +1370,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         ? { ...item, current_amount: String(result.current_amount) } : item));
       setGoalContributions((current) => [{ id: result.contribution_id, goal_id: goal.id, amount, contribution_date: todayInBrazil(), source: "manual", created_at: new Date().toISOString() }, ...current].slice(0, 100));
       setGoalContributionAmounts((current) => ({ ...current, [goal.id]: "" }));
-      setNotice("Contribuição registrada no histórico da meta.");
+      setFormSheet(null); setNotice("Contribuição registrada no histórico da meta.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1415,7 +1422,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setRecurrences((current) => [...current, data as RecurrenceRow].sort((a,b) => a.next_occurrence_on.localeCompare(b.next_occurrence_on)));
       setRecurrenceName(""); setRecurrenceAmount(""); setRecurrenceEnd(""); setRecurrenceCategoryId("");
-      setNotice("Regra de recorrência cadastrada. Nenhum lançamento foi criado automaticamente.");
+      setFormSheet(null); setNotice("Regra de recorrência cadastrada. Nenhum lançamento foi criado automaticamente.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1816,7 +1823,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       setAlerts((current) => [data.data as RadarAlert, ...current]);
       setSymbol(""); setThreshold("");
-      setNotice("Alerta criado.");
+      setFormSheet(null); setNotice("Alerta criado.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -1978,8 +1985,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               </div>
               {recoveryMode && <form className="recovery-form grid gap-3 rounded-card border border-primary/40 bg-primary-soft/40 p-4" onSubmit={(event) => void updatePassword(event)}><strong className="text-body font-semibold text-foreground">Defina sua nova senha</strong><label>Nova senha<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} autoComplete="new-password" required /></label><Button variant="primary" type="submit" className="min-h-11 justify-self-start lg:min-h-10" disabled={busy}>Salvar nova senha</Button></form>}
               <nav className="section-jump -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] lg:mx-0 lg:px-0 [&>a]:inline-flex [&>a]:min-h-9 [&>a]:shrink-0 [&>a]:items-center [&>a]:rounded-pill [&>a]:border [&>a]:border-border [&>a]:bg-card [&>a]:px-3.5 [&>a]:text-[13px] [&>a]:font-medium [&>a]:whitespace-nowrap [&>a]:text-muted-foreground [&>a]:no-underline [&>a]:transition-colors [&>a:hover]:border-ring [&>a:hover]:text-foreground" aria-label="Atalhos da área da conta"><a href="#conta-assistente">Assistente</a><a href="#conta-comprovante">Ler comprovante</a><a href="#conta-proximos-passos">Próximos recursos</a></nav>
-              <details className="account-data-details">
-                <summary><ShieldCheck size={18} strokeWidth={1.75} className="text-primary" aria-hidden="true" /> Dados, backup e privacidade</summary>
+              <Disclosure className="account-data-details" summary={<><ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" /> Dados, backup e privacidade</>}>
               <div className="privacy-actions grid gap-3 sm:max-w-md">
                 <Button variant="secondary" icon={Download} className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void exportPersonalData()} disabled={busy}>Exportar meus dados (JSON)</Button>
                 <label>Para excluir, digite EXCLUIR_CONTA
@@ -1991,7 +1997,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <Button variant="destructive" icon={Trash2} className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void deletePersonalAccount()} disabled={busy || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword}>Excluir minha conta permanentemente</Button>
               </div>
               <p className="helper-text m-0">A exportação inclui metadados dos comprovantes; os arquivos podem ser abertos individualmente no histórico. A exclusão exige autenticação recente (últimos 15 minutos), remove comprovantes do Storage e apaga os dados vinculados à conta. Essa ação não pode ser desfeita.</p>
-              </details>
+              </Disclosure>
               <Button variant="danger" icon={LogOut} className="account-signout-button min-h-11 w-full lg:min-h-10" onClick={() => void handleSignOut()} disabled={busy}>Sair da conta</Button>
             </section>
             <section className="panel" id="patrimonio" hidden={activeTab !== "patrimonio"} aria-labelledby="radar-title">
@@ -2022,16 +2028,16 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 <SectionHeader title={<><span className="sm:hidden">Carteira</span><span className="hidden sm:inline">Carteira de investimentos</span></>} titleId="investments-title" icon={TrendingUp} caption={`${investmentAssets.length} ${investmentAssets.length === 1 ? "investimento" : "investimentos"}`}
                   action={<Button variant="primary" icon={Plus} aria-label="Adicionar investimento" className="min-h-11 lg:min-h-10" onClick={() => openInvestmentForm()}><span className="sm:hidden" aria-hidden="true">Adicionar</span><span className="hidden sm:inline">Adicionar investimento</span></Button>} />
                 {investmentAssets.length > 0 && <PortfolioAllocation assets={investmentAssets} investmentSummary={investmentSummary} />}
-                {investmentAssets.length > 0 && <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar operação</summary><form className="finance-form" onSubmit={(event) => void createInvestmentOperation(event)}>
+                {investmentAssets.length > 0 && <FormSheet {...sheet("operation")} label="Registrar operação" title="Registrar operação"><FormGrid onSubmit={(event) => void createInvestmentOperation(event)}>
                   <label>Ativo<select value={investmentAssetId} onChange={(event) => { const id = event.target.value; setInvestmentAssetId(id); const selected = investmentAssets.find((asset) => asset.id === id); if (selected?.current_price != null) setInvestmentUnitPrice(decimalToBrlInput(selected.current_price)); }} required>{investmentAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.symbol} · {asset.name}</option>)}</select></label>
                   <label>Operação<select value={investmentOperationType} onChange={(event) => setInvestmentOperationType(event.target.value as "opening" | "buy" | "sell")}><option value="buy">Compra</option><option value="sell">Venda</option><option value="opening">Posição inicial</option></select></label>
                   <label>{(() => { const selected = investmentAssets.find((item) => item.id === investmentAssetId); return selected && KIND_BY_ID[effectiveKind(selected)].mode === "amount" ? "Quantidade de títulos/cotas" : "Quantidade de cotas"; })()}<input inputMode="decimal" value={investmentQuantity} onChange={(event) => setInvestmentQuantity(event.target.value)} placeholder="Ex.: 10" required /></label>
                   <label>{(() => { const selected = investmentAssets.find((item) => item.id === investmentAssetId); return selected && KIND_BY_ID[effectiveKind(selected)].mode === "amount" ? "Preço unitário / PU" : "Preço por cota"; })()} ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentUnitPrice} onChange={(event) => setInvestmentUnitPrice(event.target.value)} placeholder="Informe o preço de referência" required /></label>
                   <label>Taxas ({investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"})<input inputMode="decimal" value={investmentFees} onChange={(event) => setInvestmentFees(event.target.value)} required /></label>
                   <DatePicker label="Data" value={investmentDate} onChange={(value) => setInvestmentDate(value)} required />
-                  <p className="investment-total-preview" aria-live="polite">Total estimado da operação: <strong>{(() => { const q = Number(normalizeInvestmentQuantity(investmentQuantity)?.atoms ?? 0n) / 100_000_000; const p = Number(parseBrlAmount(investmentUnitPrice) ?? Number.NaN); const f = Number(parseBrlAmount(investmentFees, { allowZero: true }) ?? 0); const total = q * p + (investmentOperationType === "sell" ? -f : f); return Number.isFinite(total) && q > 0 && p > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL" }).format(total) : "—"; })()}</strong></p>
-                  <button className="primary-button" type="submit" disabled={busy}>Registrar operação</button>
-                </form></details>}
+                  <p className="rounded-control bg-elevated p-3 text-[13px] text-muted-foreground" aria-live="polite">Total estimado da operação: <strong className="tabular-nums text-foreground">{(() => { const q = Number(normalizeInvestmentQuantity(investmentQuantity)?.atoms ?? 0n) / 100_000_000; const p = Number(parseBrlAmount(investmentUnitPrice) ?? Number.NaN); const f = Number(parseBrlAmount(investmentFees, { allowZero: true }) ?? 0); const total = q * p + (investmentOperationType === "sell" ? -f : f); return Number.isFinite(total) && q > 0 && p > 0 ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL" }).format(total) : "—"; })()}</strong></p>
+                  <FormSubmit disabled={busy}>Registrar operação</FormSubmit>
+                </FormGrid></FormSheet>}
                 {investmentAssets.length === 0 ? <EmptyState icon={TrendingUp} title="Sua carteira começa aqui" action={<Button variant="primary" onClick={() => openInvestmentForm()}>Adicionar primeiro investimento</Button>}>Cadastre ações, FIIs, fundos, renda fixa, cripto ou previdência e veja o total e a distribuição por classe.</EmptyState> : investmentAssets.every((asset) => effectiveKind(asset) === "fixed_income") ? <EmptyState compact>Seus títulos de renda fixa aparecem no painel acima. Adicione ações, FIIs, fundos ou outros investimentos para vê-los aqui.</EmptyState> : <ul className="investment-asset-list m-0 grid list-none gap-3 p-0 md:grid-cols-2">{investmentAssets.filter((asset) => effectiveKind(asset) !== "fixed_income").map((asset) => {
                   const summary = investmentSummary(asset.id);
                   const receivedCents = incomeEvents.filter((item) => item.asset_id === asset.id && item.status === "received")
@@ -2048,13 +2054,13 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <section id="patrimonio-radar" className="subpanel radar-panel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" aria-labelledby="radar-alerts-title">
               <SectionHeader titleId="radar-alerts-title" title="Radar de preços" icon={Radar} caption={plural(alerts.length, "alerta cadastrado", "alertas cadastrados")} />
               {moduleNotice("radar", "radar_historico")}
-              <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar alerta de preço</summary><form className="radar-form" onSubmit={(event) => void createAlert(event)}>
+              <FormSheet {...sheet("alert")} label="Criar alerta de preço" title="Criar alerta de preço"><FormGrid onSubmit={(event) => void createAlert(event)}>
                 <label>Classe<select value={assetClass} onChange={(event) => setAssetClass(event.target.value as RadarAlert["asset_class"])}><option value="stock">Ação</option><option value="fii">FII</option><option value="etf">ETF</option><option value="bdr">BDR</option><option value="crypto">Cripto</option></select></label>
                 <label>Ativo<input value={symbol} onChange={(event) => setSymbol(event.target.value.toUpperCase())} placeholder="Ex.: PETR4" maxLength={32} required /></label>
                 <label>Condição<select value={condition} onChange={(event) => setCondition(event.target.value as RadarAlert["condition_type"])}><option value="above">Preço acima de</option><option value="below">Preço abaixo de</option><option value="daily_drop">Queda no dia (%)</option></select></label>
                 <label>{condition === "daily_drop" ? "Queda (%)" : "Valor (R$)"}<input inputMode="decimal" value={threshold} onChange={(event) => setThreshold(condition === "daily_drop" ? event.target.value : formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                <button className="primary-button" type="submit" disabled={busy}>Criar alerta</button>
-              </form></details>
+                <FormSubmit disabled={busy}>Criar alerta</FormSubmit>
+              </FormGrid></FormSheet>
               {alerts.length === 0 ? <EmptyState compact>Você ainda não tem alertas cadastrados.</EmptyState> : (
                 <ul className="alert-list m-0 grid list-none p-0">
                   {alerts.map((alert) => <li key={alert.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" data-enabled={alert.is_enabled ? "true" : "false"}>
@@ -2065,18 +2071,18 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               )}
               <div className="radar-fire-history grid gap-3 border-t border-border pt-4">
                 <SectionHeader as="h3" title="Últimos disparos" caption={plural(radarFires.length, "registrado", "registrados")} />
-                {radarFires.length === 0 ? <EmptyState compact>Nenhum alerta disparado ainda.</EmptyState> : <ul className="account-list">{radarFires.slice(0, 20).map((fire) => {
+                {radarFires.length === 0 ? <EmptyState compact>Nenhum alerta disparado ainda.</EmptyState> : <RowList>{radarFires.slice(0, 20).map((fire) => {
                   const alertId = fire.alert_key.split(":")[0];
                   const alert = alerts.find((item) => item.id === alertId);
-                  return <li key={fire.alert_key}><strong>{alert?.symbol ?? "Ativo"} · {alert?.condition_type === "daily_drop" ? "Queda diária" : alert?.condition_type === "above" ? "Preço acima" : "Preço abaixo"}</strong><span>Preço observado: {Number(fire.observed_price).toLocaleString("pt-BR", { maximumFractionDigits: 8 })}</span><small>Fonte: {fire.source ?? "não informada"} · Cotação de {fire.quote_observed_at ? new Date(fire.quote_observed_at).toLocaleString("pt-BR") : "horário indisponível"} · Alerta registrado {new Date(fire.fired_at).toLocaleString("pt-BR")}</small></li>;
-                })}</ul>}
+                  return <RowItem key={fire.alert_key} title={<>{alert?.symbol ?? "Ativo"} · {alert?.condition_type === "daily_drop" ? "Queda diária" : alert?.condition_type === "above" ? "Preço acima" : "Preço abaixo"}</>} value={<>Preço observado: {Number(fire.observed_price).toLocaleString("pt-BR", { maximumFractionDigits: 8 })}</>} meta={<>Fonte: {fire.source ?? "não informada"} · Cotação de {fire.quote_observed_at ? new Date(fire.quote_observed_at).toLocaleString("pt-BR") : "horário indisponível"} · Alerta registrado {new Date(fire.fired_at).toLocaleString("pt-BR")}</>} />;
+                })}</RowList>}
               </div>
               </section>
 
               <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" id="patrimonio-proventos" aria-labelledby="income-events-title">
                 <SectionHeader title="Dividendos e proventos" titleId="income-events-title" icon={Coins} caption={`${incomeEvents.filter((item) => item.status === "received").length} recebidos`} />
                 {investmentAssets.length === 0 ? <EmptyState compact>Cadastre um ativo para registrar dividendos, JCP e outros proventos.</EmptyState> : <>
-                  <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar provento</summary><form className="finance-form" onSubmit={(event) => void createIncomeEvent(event)}>
+                  <FormSheet {...sheet("income")} label="Registrar provento" title="Registrar provento"><FormGrid onSubmit={(event) => void createIncomeEvent(event)}>
                     <label>Ativo<select value={incomeAssetId} onChange={(event) => setIncomeAssetId(event.target.value)} required>{investmentAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.symbol} · {asset.name}</option>)}</select></label>
                     <label>Tipo<select value={incomeEventType} onChange={(event) => setIncomeEventType(event.target.value as IncomeEventRow["event_type"])}><option value="dividend">Dividendo</option><option value="jcp">Juros sobre capital próprio</option><option value="distribution">Distribuição</option><option value="coupon">Cupom</option><option value="interest">Juros</option><option value="amortization">Amortização</option><option value="other">Outro</option></select></label>
                     <label>Valor (R$)<input inputMode="decimal" value={incomeAmount} onChange={(event) => setIncomeAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
@@ -2086,14 +2092,14 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                     {incomeStatus === "received" && incomeSettlementReady && <label>Destino do provento<select value={incomeDestinationAccountId} onChange={(event) => setIncomeDestinationAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}{account.account_type === "investment" ? " · reinvestir no caixa da corretora" : " · receber na conta"}</option>)}</select></label>}
                     {incomeStatus === "received" && !incomeSettlementReady && <p className="helper-text">O crédito em conta para proventos ainda não está disponível.</p>}
                     {incomeStatus === "received" && investmentAssets.find((asset) => asset.id === incomeAssetId)?.currency === "USD" && <p className="helper-text">Proventos em USD não são creditados em conta (sem conversão de moeda).</p>}
-                    <button className="primary-button" type="submit" disabled={busy}>Registrar provento</button>
-                  </form></details>
+                    <FormSubmit disabled={busy}>Registrar provento</FormSubmit>
+                  </FormGrid></FormSheet>
                 </>}
-                {incomeEvents.length > 0 && <ul className="account-list">{incomeEvents.slice(0, 20).map((item) => {
+                {incomeEvents.length > 0 && <RowList>{incomeEvents.slice(0, 20).map((item) => {
                   const asset = investmentAssets.find((entry) => entry.id === item.asset_id);
                   const amount = item.status === "received" ? item.received_amount : item.announced_amount;
-                  return <li key={item.id}><strong>{asset?.symbol ?? "Ativo"} · {item.event_type.toUpperCase()}</strong><span>{formatInvestmentCents(decimalToCents(amount), asset?.currency ?? "BRL")} · {item.status === "received" ? (item.settlement_state === "settled" ? "Recebido · lançado no saldo" : "Recebido · sem conciliação") : item.status === "cancelled" ? "Cancelado" : item.status === "planned" ? "Previsto" : "Anunciado"}</span><small>Referência: {formatDateBR(item.reference_date)}{item.payment_date ? ` · Pagamento: ${formatDateBR(item.payment_date)}` : ""}</small></li>;
-                })}</ul>}
+                  return <RowItem key={item.id} title={<>{asset?.symbol ?? "Ativo"} · {item.event_type.toUpperCase()}</>} value={<>{formatInvestmentCents(decimalToCents(amount), asset?.currency ?? "BRL")} · {item.status === "received" ? (item.settlement_state === "settled" ? "Recebido · lançado no saldo" : "Recebido · sem conciliação") : item.status === "cancelled" ? "Cancelado" : item.status === "planned" ? "Previsto" : "Anunciado"}</>} meta={<>Referência: {formatDateBR(item.reference_date)}{item.payment_date ? ` · Pagamento: ${formatDateBR(item.payment_date)}` : ""}</>} />;
+                })}</RowList>}
                 <div className="income-calendar grid gap-1 rounded-card border border-border bg-background p-4"><strong className="text-body font-semibold text-foreground">Próximos pagamentos</strong>{incomeEvents.filter((item) => item.payment_date && item.payment_date >= todayInBrazil() && ["announced","planned"].includes(item.status)).sort((a,b) => (a.payment_date ?? "").localeCompare(b.payment_date ?? "")).slice(0,6).map((item) => { const asset = investmentAssets.find((entry) => entry.id === item.asset_id); return <div key={item.id} className="grid grid-cols-[92px_minmax(0,1fr)_auto] items-center gap-2 border-t border-border py-2 text-[13px] first-of-type:border-t-0"><span className="text-muted-foreground tabular-nums">{formatDateBR(item.payment_date)}</span><b className="truncate font-semibold text-foreground">{asset?.symbol ?? "Ativo"}</b><strong className="font-semibold whitespace-nowrap text-foreground tabular-nums">{formatInvestmentCents(decimalToCents(item.announced_amount), asset?.currency ?? "BRL")}</strong></div>; })}{!incomeEvents.some((item) => item.payment_date && item.payment_date >= todayInBrazil() && ["announced","planned"].includes(item.status)) && <EmptyState compact>Nenhum pagamento futuro cadastrado.</EmptyState>}</div>
                 <p className="helper-text m-0">Valores lançados por você. Só os recebidos entram no total.</p>
               </section>
@@ -2104,13 +2110,13 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               {/* Metas primeiro: o menu "Metas" abre direto nelas; valores a receber e horas extras vêm depois. */}
               <section className="planning-content grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" id="planejamento-metas" aria-labelledby="goals-title" aria-busy={!dataLoaded || undefined}>
                 <SectionHeader title="Metas financeiras" titleId="goals-title" icon={Target} caption={plural(goals.length, "cadastrada", "cadastradas")} />
-                <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar nova meta</summary><form className="finance-form" onSubmit={(event) => void createGoal(event)}>
+                <FormSheet {...sheet("goal")} label="Criar nova meta" title="Criar nova meta"><FormGrid onSubmit={(event) => void createGoal(event)}>
                   <label>Nome da meta<input value={goalName} onChange={(event) => setGoalName(event.target.value)} maxLength={100} placeholder="Ex.: Reserva de emergência" required /></label>
                   <label>Valor desejado (R$)<input inputMode="decimal" value={goalTarget} onChange={(event) => setGoalTarget(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                   <label>Contribuição mensal planejada (R$)<input inputMode="decimal" value={goalMonthly} onChange={(event) => setGoalMonthly(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                   <MonthPicker label="Mês desejado (opcional)" value={goalTargetMonth} onChange={(value) => setGoalTargetMonth(value)} />
-                  <button className="primary-button" type="submit" disabled={busy}>Criar meta</button>
-                </form></details>
+                  <FormSubmit disabled={busy}>Criar meta</FormSubmit>
+                </FormGrid></FormSheet>
                 {!dataLoaded ? <ListSkeleton rows={2} /> : goals.length === 0 ? <EmptyState icon={Target} compact title="Nenhuma meta ainda">Crie uma meta e registre contribuições para acompanhar sua evolução.</EmptyState> : <ul className="goal-list m-0 grid list-none gap-3 p-0 md:grid-cols-2">{goals.map((goal) => {
                   const current = decimalToCents(goal.current_amount);
                   const target = decimalToCents(goal.target_amount);
@@ -2123,10 +2129,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                     <GoalProgress mode="goal" current={Number(current)} target={Number(target)} monthly={Number(decimalToCents(goal.monthly_contribution))} today={currentBudgetDate} label={`Progresso da meta ${goal.name}`} format={(cents) => formatCents(BigInt(Math.round(cents)))} />
                     <small className="text-caption text-muted-foreground tabular-nums">{[reached ? "" : goal.target_month ? `Prazo: ${new Date(`${goal.target_month}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}` : "", `Planejado por mês: ${formatCents(decimalToCents(goal.monthly_contribution))}`].filter(Boolean).join(" · ")}</small>
                     {goalContributions.some((item) => item.goal_id === goal.id) && <div className="goal-contribution-history grid gap-1 rounded-control bg-elevated/60 px-3 py-2"><small className="text-caption font-medium text-muted-foreground">Últimas contribuições</small>{goalContributions.filter((item) => item.goal_id === goal.id).slice(0, 5).map((item) => <small key={item.id} className="flex justify-between gap-2 text-caption text-muted-foreground tabular-nums"><span>{formatDateBR(item.contribution_date)}</span><span className="text-foreground">{formatCents(decimalToCents(item.amount))}</span></small>)}</div>}
-                    <details className="management-drawer goal-contribution-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Registrar contribuição</summary><form className="finance-form" onSubmit={(event) => { event.preventDefault(); void contributeToGoal(goal); }}>
+                    <FormSheet {...sheet(`contribution:${goal.id}`)} className="goal-contribution-drawer" label="Registrar contribuição" title={`Registrar contribuição · ${goal.name}`}><FormGrid onSubmit={(event) => { event.preventDefault(); void contributeToGoal(goal); }}>
                       <label>Adicionar contribuição (R$)<input inputMode="decimal" value={goalContributionAmounts[goal.id] ?? ""} onChange={(event) => setGoalContributionAmounts((currentAmounts) => ({ ...currentAmounts, [goal.id]: formatBrlInput(event.target.value) }))} placeholder="0,00" required /></label>
-                      <button className="primary-button" type="submit" disabled={busy}>Registrar contribuição</button>
-                    </form></details>
+                      <FormSubmit disabled={busy}>Registrar contribuição</FormSubmit>
+                    </FormGrid></FormSheet>
                   </li>;
                 })}</ul>}
                 <p className="helper-text m-0">O valor planejado por mês não conta como dinheiro guardado.</p>
@@ -2141,14 +2147,14 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 <section className="subpanel finance-management grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={gastosView !== "contas"} id="gastos-contas" aria-labelledby="my-accounts-title">
                 <SectionHeader title="Minhas contas" titleId="my-accounts-title" icon={Landmark} caption={plural(accounts.length, "conta ativa", "contas ativas")}
                   action={<strong className="management-total text-body font-semibold whitespace-nowrap text-foreground tabular-nums">{balancesHidden ? "••••••" : formatBRL(accounts.reduce((sum, item) => sum + (accountBalances[item.id] ?? Number(item.opening_balance)), 0))}</strong>} />
- <details ref={accountDrawerRef} className="management-drawer"><summary>{editingAccountId?<><Pencil size={18} strokeWidth={1.75} aria-hidden="true" /> Editar conta</>:<><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar conta</>}</summary><form className="finance-form" onSubmit={(event)=>void createAccount(event)}>
+ <FormSheet open={formSheet === "account"} onOpenChange={(open) => { if (open) setFormSheet("account"); else closeAccountForm(); }} icon={editingAccountId ? Pencil : Plus} label={editingAccountId ? "Editar conta" : "Adicionar conta"} title={editingAccountId ? "Editar conta" : "Adicionar conta"}><FormGrid onSubmit={(event)=>void createAccount(event)}>
   <label>Nome da conta<input value={accountName} onChange={(event)=>setAccountName(event.target.value)} maxLength={100} placeholder="Ex.: Conta principal" required/></label>
   <label>Banco ou instituição<select value={accountInstitutionKey} onChange={(event)=>setAccountInstitutionKey(event.target.value)}><option value="">Selecione o banco (opcional)</option>{BANK_CATALOG.map((bank)=><option key={bank.logoKey} value={bank.logoKey}>{bank.name}{bank.code?" · "+bank.code:""}</option>)}</select></label>
-  {accountInstitutionKey&&(()=>{const bank=findBank(accountInstitutionKey);return bank?<div className="bank-selected"><img className="bank-logo brand-tile" src={bank.logoPath} alt="" aria-hidden="true"/><strong>{bank.name}</strong></div>:null;})()}
+  {accountInstitutionKey&&(()=>{const bank=findBank(accountInstitutionKey);return bank?<div className="bank-selected col-span-full flex items-center gap-3 rounded-control bg-elevated px-3 py-2 text-[13px]"><img className="bank-logo brand-tile size-7 rounded-lg" src={bank.logoPath} alt="" aria-hidden="true"/><strong className="text-foreground">{bank.name}</strong></div>:null;})()}
   <label>Tipo<select value={accountType} onChange={(event)=>setAccountType(event.target.value)}><option value="checking">Conta corrente</option><option value="savings">Poupança</option><option value="cash">Dinheiro</option><option value="investment">Investimentos</option><option value="other">Outra</option></select></label>
   <label>Saldo inicial (R$)<input inputMode="decimal" value={openingBalance} onChange={(event)=>setOpeningBalance(formatBrlInput(event.target.value))} placeholder="0,00" required/></label>
-  <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingAccountId?"Salvar alterações":"Adicionar conta"}</button>{editingAccountId&&<button className="quiet-button" type="button" onClick={()=>{setEditingAccountId(null);setAccountName("");setAccountInstitutionKey("");setOpeningBalance("0,00");if(accountDrawerRef.current)accountDrawerRef.current.open=false;}}>Cancelar</button>}</div>
- </form></details>
+  <FormActions><Button variant="primary" type="submit" disabled={busy}>{busy?"Salvando…":editingAccountId?"Salvar alterações":"Adicionar conta"}</Button>{editingAccountId&&<Button variant="quiet" onClick={closeAccountForm}>Cancelar</Button>}</FormActions>
+ </FormGrid></FormSheet>
                 {!dataLoaded ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">{[0, 1].map((key) => <Skeleton key={key} height={176} radius={14} />)}</div>
                   : accounts.length === 0 ? <EmptyState icon={Landmark} title="Nenhuma conta ainda" compact>Cadastre sua primeira conta para começar.</EmptyState>
                   : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{accounts.map((account) => <AccountCard key={account.id} account={account}
@@ -2159,12 +2165,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <section className="subpanel finance-management grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={gastosView !== "contas"} id="gastos-cartoes" aria-labelledby="cards-title">
                 <SectionHeader title="Meus cartões" titleId="cards-title" icon={CreditCard} caption={plural(cards.length, "cartão ativo", "cartões ativos")}
                   action={<strong className="management-total text-body font-semibold whitespace-nowrap text-foreground tabular-nums">{balancesHidden ? "••••••" : formatBRL(cards.reduce((sum, item) => sum + Number(item.credit_limit), 0))} <span className="font-normal text-muted-foreground">em limites</span></strong>} />
- <details ref={cardDrawerRef} className="management-drawer"><summary>{editingCardId?<><Pencil size={18} strokeWidth={1.75} aria-hidden="true" /> Editar cartão</>:<><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Adicionar cartão</>}</summary><form className="finance-form" onSubmit={(event)=>void createCard(event)}>
+ <FormSheet open={formSheet === "card"} onOpenChange={(open) => { if (open) setFormSheet("card"); else closeCardForm(); }} icon={editingCardId ? Pencil : Plus} label={editingCardId ? "Editar cartão" : "Adicionar cartão"} title={editingCardId ? "Editar cartão" : "Adicionar cartão"}><FormGrid onSubmit={(event)=>void createCard(event)}>
   <label>Nome do cartão<input value={cardName} onChange={(event)=>setCardName(event.target.value)} maxLength={100} placeholder="Ex.: Cartão principal" required/></label><label>Instituição<input list="card-institution-options" value={cardInstitution} onChange={(event)=>setCardInstitution(event.target.value)} maxLength={120} placeholder="Banco ou instituição (ex.: Itaú, DM)" required/><datalist id="card-institution-options">{BANK_CATALOG.map((bank)=><option key={bank.slug} value={bank.name}/>)}<option value="DM"/></datalist></label><label>Bandeira<select value={cardBrand} onChange={(event)=>setCardBrand(event.target.value)} required><option value="">Selecione a bandeira</option><option>Visa</option><option>Mastercard</option><option>Elo</option><option>American Express</option><option>Hipercard</option><option>Diners Club</option><option>Discover</option><option>JCB</option><option>UnionPay</option><option value="Sem bandeira">Sem bandeira</option></select></label>
   <label>Últimos 4 dígitos<input inputMode="numeric" autoComplete="off" value={cardLastFour} onChange={(event)=>setCardLastFour(event.target.value.replace(/\D/g,"").slice(0,4))} pattern="[0-9]{4}" maxLength={4} required/></label>
   <label>Limite (R$)<input inputMode="decimal" value={cardLimit} onChange={(event)=>setCardLimit(formatBrlInput(event.target.value))} required/></label><label>Fechamento<input type="number" min="1" max="31" value={cardClosingDay} onChange={(event)=>setCardClosingDay(event.target.value)} required/></label><label>Vencimento<input type="number" min="1" max="31" value={cardDueDay} onChange={(event)=>setCardDueDay(event.target.value)} required/></label>
-  <div className="management-form-actions"><button className="primary-button" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</button>{editingCardId&&<button className="quiet-button" type="button" onClick={()=>{setEditingCardId(null);setCardName("");setCardInstitution("");setCardLastFour("");setCardBrand("Visa");setCardLimit("0,00");setCardClosingDay("10");setCardDueDay("17");if(cardDrawerRef.current)cardDrawerRef.current.open=false;}}>Cancelar</button>}</div>
- </form></details>
+  <FormActions><Button variant="primary" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</Button>{editingCardId&&<Button variant="quiet" onClick={closeCardForm}>Cancelar</Button>}</FormActions>
+ </FormGrid></FormSheet>
                 {!dataLoaded ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true"><Skeleton height={300} radius={14} /></div>
                   : cards.length === 0 ? <EmptyState icon={CreditCard} title="Nenhum cartão cadastrado" compact>Cadastre um cartão para acompanhar limite e faturas.</EmptyState>
                   : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cards.map((card) => {
@@ -2200,11 +2206,11 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               </section>
               <section className={"subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6"} hidden={gastosView !== "planejar"} id="gastos-orcamentos" aria-labelledby="budgets-title" aria-busy={!dataLoaded || undefined}>
                 <SectionHeader title="Orçamentos do mês" titleId="budgets-title" icon={PiggyBank} caption={<span className="first-letter:uppercase">{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(`${currentBudgetMonthStart}T12:00:00`))}</span>} />
-                <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Definir orçamento</summary><form className="finance-form" onSubmit={(event) => void saveBudget(event)}>
+                <FormSheet {...sheet("budget")} label="Definir orçamento" title="Definir orçamento"><FormGrid onSubmit={(event) => void saveBudget(event)}>
                   <CategoryCombobox {...categoryPickerProps} label="Categoria" kind="expense" value={budgetCategoryId} onChange={setBudgetCategoryId} allowEmpty={false} required />
                   <label>Limite mensal (R$)<input inputMode="decimal" value={budgetLimit} onChange={(event) => setBudgetLimit(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
-                  <button className="primary-button" type="submit" disabled={busy || categories.every((category) => category.kind !== "expense")}>Definir ou atualizar limite</button>
-                </form></details>
+                  <FormSubmit disabled={busy || categories.every((category) => category.kind !== "expense")}>Definir ou atualizar limite</FormSubmit>
+                </FormGrid></FormSheet>
                 {!dataLoaded ? <ListSkeleton rows={3} /> : budgets.length === 0 ? <EmptyState icon={PiggyBank} compact title="Nenhum orçamento neste mês">Defina limites para acompanhar os gastos por categoria neste mês.</EmptyState> : <ul className="budget-list m-0 grid list-none p-0">{budgets.map((budget) => {
                   const category = categories.find((item) => item.id === budget.category_id);
                   const spent = budgetSpend.filter((item) => item.category_id === budget.category_id).reduce((total, item) => total + decimalToCents(item.settled_amount), 0n);
@@ -2250,7 +2256,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-importacao" aria-labelledby="imports-title">
                 <SectionHeader title="Importar extrato bancário" titleId="imports-title" icon={Upload} caption="CSV ou OFX, até 5 MB" />
                 <p className="helper-text m-0">Você revisa a prévia, sem duplicados, antes de importar.</p>
-                <div className="finance-form">
+                <div className="grid min-w-0 gap-3 min-[560px]:grid-cols-2 [&>.file-field]:col-span-full">
                   <label>Destino<select value={importDestinationType} onChange={(event) => { const next = event.target.value as "account" | "card"; setImportDestinationType(next); setImportDestinationId(next === "account" ? accounts[0]?.id ?? "" : cards[0]?.id ?? ""); setImportPreview([]); setImportFileName(""); }}><option value="account">Conta</option><option value="card">Cartão</option></select></label>
                   <label>{importDestinationType === "account" ? "Conta" : "Cartão"}<select value={importDestinationId} onChange={(event) => { setImportDestinationId(event.target.value); setImportPreview([]); setImportFileName(""); }} required><option value="">Selecione</option>{(importDestinationType === "account" ? accounts : cards).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                   <FileField label="Arquivo CSV ou OFX" accept=".csv,.ofx,text/csv,application/x-ofx" disabled={busy} fileName={importFileName} onFile={(file) => void previewStatementFile(file)} />
@@ -2274,7 +2280,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               
               <section className={"subpanel grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6"} hidden={gastosView !== "planejar"} id="gastos-recorrencias" aria-labelledby="recurrences-title">
                 <SectionHeader title="Recorrências" titleId="recurrences-title" icon={Repeat} caption={plural(recurrences.filter((rule) => rule.is_active).length, "ativa", "ativas")} />
-                <details className="management-drawer"><summary><Plus size={18} strokeWidth={1.75} aria-hidden="true" /> Criar recorrência</summary><form className="finance-form" onSubmit={(event) => void createRecurrence(event)}>
+                <FormSheet {...sheet("recurrence")} label="Criar recorrência" title="Criar recorrência"><FormGrid onSubmit={(event) => void createRecurrence(event)}>
                   <label>Nome da regra<input value={recurrenceName} onChange={(event) => setRecurrenceName(event.target.value)} maxLength={100} placeholder="Ex.: Aluguel, salário, academia" required /></label>
                   <label>Tipo<select value={recurrenceKind} onChange={(event) => { const nextKind = event.target.value as "income" | "expense"; setRecurrenceKind(nextKind); setRecurrenceCategoryId(""); if (nextKind === "income") setRecurrenceCardId(""); }}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
                   <label>Valor (R$)<input inputMode="decimal" value={recurrenceAmount} onChange={(event) => setRecurrenceAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
@@ -2288,8 +2294,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   <CategoryCombobox {...categoryPickerProps} label="Categoria" kind={recurrenceKind} value={recurrenceCategoryId} onChange={setRecurrenceCategoryId} />
                   <label>Conta<select value={recurrenceAccountId} onChange={(event) => { setRecurrenceAccountId(event.target.value); if (event.target.value) setRecurrenceCardId(""); }}><option value="">Não vinculada</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
                   <label>Cartão<select value={recurrenceCardId} onChange={(event) => { setRecurrenceCardId(event.target.value); if (event.target.value) setRecurrenceAccountId(""); }} disabled={recurrenceKind !== "expense"}><option value="">Não vincular cartão</option>{cards.map((card) => <option key={card.id} value={card.id}>{card.name} · final {card.last_four}</option>)}</select></label>
-                  <button className="primary-button" type="submit" disabled={busy}>Criar recorrência</button>
-                </form></details>
+                  <FormSubmit disabled={busy}>Criar recorrência</FormSubmit>
+                </FormGrid></FormSheet>
                 {!dataLoaded ? <ListSkeleton rows={2} /> : recurrences.length === 0 ? <EmptyState icon={Repeat} compact title="Nenhuma recorrência">Cadastre uma regra para acompanhar despesas e receitas periódicas.</EmptyState> : <ul className="recurrence-list m-0 grid list-none p-0">{recurrences.map((rule) => <li key={rule.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" data-active={rule.is_active ? "true" : "false"}>
                   <span className={rule.kind === "income" ? "tx-icon is-income" : "tx-icon is-expense"} aria-hidden="true"><Repeat size={18} strokeWidth={1.75} /></span>
                   <span className="grid min-w-0 flex-1 gap-0.5">
@@ -2346,7 +2352,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <form className="assistant-form" onSubmit={(event) => void askAssistant(event)}>
                 <label>Pergunta<textarea value={assistantQuestion} onChange={(event) => setAssistantQuestion(event.target.value)} maxLength={1000} rows={3} placeholder="Ex.: Quais despesas recentes devo revisar?" required /></label>
                 <label className="consent-row"><input type="checkbox" checked={assistantConsent} disabled={busy} onChange={(event) => setAssistantConsent(event.target.checked)} /> Li e autorizo o envio da pergunta e dos até 20 lançamentos recentes à IA para gerar esta resposta. O envio ocorre somente ao tocar em Perguntar.</label>
-                <button className="primary-button" type="submit" disabled={busy || !assistantConsent || assistantQuestion.trim().length < 2}>Perguntar</button>
+                <FormSubmit disabled={busy || !assistantConsent || assistantQuestion.trim().length < 2}>Perguntar</FormSubmit>
               </form>
               {assistantAnswer && <p className="assistant-answer" role="status">{assistantAnswer}</p>}
             </section>
@@ -2358,7 +2364,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               <form className="assistant-form" onSubmit={(event) => void readReceipt(event)}>
                 <FileField label="Arquivo" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={busy} fileName={receiptFile?.name} onFile={(file) => { setReceiptFile(file ?? null); setReceiptDraft(null); setReceiptConsent(false); }} />
                 <label className="consent-row"><input type="checkbox" checked={receiptConsent} disabled={busy} onChange={(event) => setReceiptConsent(event.target.checked)} /> Autorizo o envio deste arquivo à IA para leitura e extração de uma prévia.</label>
-                <button className="primary-button" type="submit" disabled={busy || !receiptFile || !receiptConsent}>Analisar comprovante</button>
+                <FormSubmit disabled={busy || !receiptFile || !receiptConsent}>Analisar comprovante</FormSubmit>
               </form>
               {receiptDraft && <div className="receipt-preview">
                 <strong>{receiptDraft.sufficient ? "Revise os dados extraídos" : "Não foi possível extrair um lançamento único"}</strong>

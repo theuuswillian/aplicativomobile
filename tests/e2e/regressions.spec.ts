@@ -80,8 +80,8 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
   await signIn(page, posts);
   await page.goto("/");
   await page.getByRole("button", { name: "Ver metas" }).click();
-  const goalDrawer = page.locator("#planejamento-metas details.management-drawer").first();
-  await goalDrawer.locator("summary").click();
+  await page.locator("#planejamento-metas .management-drawer").first().click();
+  const goalDrawer = page.getByRole("dialog", { name: "Criar nova meta" });
   await goalDrawer.getByLabel("Nome da meta").fill("Viagem");
   await goalDrawer.getByLabel("Valor desejado (R$)").fill("500000");
   await goalDrawer.getByLabel("Mês desejado (opcional)").fill("05/2027");
@@ -90,7 +90,12 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
   if (checkPosts) {
     await expect.poll(() => posts.find((post) => post.table === "goals")?.body.target_month).toBe("2027-05-01");
     expect(posts.find((post) => post.table === "goals")?.body.target_amount).toBe("5000.00");
+    // Gravou: a folha fecha sozinha.
+    await expect(goalDrawer).toBeHidden();
+  } else if (await goalDrawer.isVisible()) {
+    await page.keyboard.press("Escape");
   }
+  await expect(goalDrawer).toBeHidden();
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await openNav(page, "cartoes");
@@ -273,8 +278,13 @@ test("contas e cartões: Editar/Excluir ficam no menu ⋯ e a data aceita dd/mm/
   await account.getByRole("button", { name: "Ações da conta Conta principal" }).click();
   await expect(page.getByRole("menuitem", { name: "Excluir" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Editar" }).click();
-  await expect(page.locator("#gastos-contas details.management-drawer").first()).toHaveAttribute("open", "");
-  await expect(page.locator("#gastos-contas").getByLabel("Nome da conta")).toHaveValue("Conta principal");
+  const editAccount = page.getByRole("dialog", { name: "Editar conta" });
+  await expect(editAccount).toBeVisible();
+  await expect(editAccount.getByLabel("Nome da conta")).toHaveValue("Conta principal");
+  // Fechar a folha de edição descarta a edição: o botão volta a ser "Adicionar conta".
+  await page.keyboard.press("Escape");
+  await expect(editAccount).toBeHidden();
+  await expect(page.locator("#gastos-contas .management-drawer").first()).toHaveText(/Adicionar conta/);
 
   await page.locator("#gastos-cartoes .finance-credit-card", { hasText: "Cartão teste" }).getByRole("button", { name: "Ações do cartão Cartão teste" }).click();
   await expect(page.getByRole("menuitem", { name: "Editar" })).toBeVisible();

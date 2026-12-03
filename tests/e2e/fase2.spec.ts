@@ -200,3 +200,170 @@ test("telas migradas: sem rolagem horizontal, acessíveis e capturas com dados f
     await page.screenshot({ path: `${SHOTS}/r9-1440-lancamentos.png`, fullPage: true });
   }
 });
+
+const shotPath = (testInfo: { project: { name: string } }, name: string, width: number) =>
+  SHOTS && (testInfo.project.name === "chromium-iphone" || testInfo.project.name === "chromium-desktop") ? `${SHOTS}/r10-${width}-${name}.png` : null;
+
+test("formulários de cadastro abrem em folha: diálogo nomeado, foco preso, Esc devolve o foco e campos de 16px no celular", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await page.goto("/");
+  await expect(page.locator(".overview-balance-value")).toBeVisible();
+  const mobile = (page.viewportSize()?.width ?? 0) < 1024;
+  const sheets: Array<{ nav: string; section: string; label: string; field: string }> = [
+    { nav: "metas", section: "#planejamento-metas", label: "Criar nova meta", field: "Nome da meta" },
+    { nav: "metas", section: "#planejamento .receivables-panel", label: "Registrar empréstimo", field: "Nome da pessoa" },
+    { nav: "orcamentos", section: "#gastos-orcamentos", label: "Definir orçamento", field: "Limite mensal (R$)" },
+    { nav: "investimentos", section: "#patrimonio-investimentos", label: "Registrar operação", field: "Quantidade de cotas" },
+    { nav: "cartoes", section: "#gastos-cartoes", label: "Adicionar cartão", field: "Nome do cartão" },
+  ];
+  for (const sheet of sheets) {
+    await navigate(page, sheet.nav);
+    const trigger = page.locator(`${sheet.section} .management-drawer`, { hasText: sheet.label }).first();
+    await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(Math.round((await trigger.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: sheet.label });
+    await expect(dialog).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const field = dialog.getByLabel(sheet.field, { exact: true });
+    await expect(field).toBeVisible();
+    if (mobile) await expect(field).toHaveCSS("font-size", "16px");
+    await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+    await expectAccessible(page, `Folha ${sheet.label}`);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+  // Contribuição de cada meta também abre na folha, com o nome da meta no título.
+  await navigate(page, "metas");
+  await page.locator("#planejamento-metas .goal-contribution-drawer").first().click();
+  const contribution = page.getByRole("dialog", { name: "Registrar contribuição · Reserva de emergência" });
+  await expect(contribution.getByLabel("Adicionar contribuição (R$)")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(contribution).toBeHidden();
+});
+
+test("novo lançamento: tipos, formulário com logo do estabelecimento e categoria pesquisável", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  await signIn(page);
+  await page.goto("/");
+  await expect(page.locator(".overview-balance-value")).toBeVisible();
+  // O "+" do cabeçalho abre a escolha do tipo; "Novo lançamento" da lista vai direto ao formulário de despesa.
+  await navigate(page, "lancamentos");
+  await page.locator("#gastos-lancamentos").getByRole("button", { name: "Novo lançamento" }).click();
+  await expect(page.getByRole("dialog", { name: "Nova despesa" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator(".screen-header").getByRole("button", { name: "Novo lançamento" }).click();
+  const chooser = page.getByRole("dialog", { name: "Novo lançamento" });
+  await expect(chooser.getByRole("button")).toHaveCount(5);
+  for (const name of ["Despesa", "Receita", "Transferência", "Empréstimo ou hora extra"]) {
+    expect(Math.round((await chooser.getByRole("button", { name }).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  }
+  await chooser.getByRole("button", { name: "Despesa" }).click();
+  const form = page.getByRole("dialog", { name: "Nova despesa" });
+  await expect(form.getByLabel("Descrição")).toBeFocused();
+  await form.getByLabel("Descrição").fill("Uber viagem");
+  await expect(form.locator(".tx-description-control .merchant-logo")).toBeVisible();
+  await expect(form.locator(".tx-merchant-hint")).toContainText("Uber");
+  const amount = form.getByLabel("Valor (R$)");
+  await amount.fill("1234");
+  expect(await amount.evaluate((element) => getComputedStyle(element).fontVariantNumeric)).toContain("tabular-nums");
+  if ((page.viewportSize()?.width ?? 0) < 1024) await expect(amount).toHaveCSS("font-size", "16px");
+  // Categoria: combobox com busca e lista acessível.
+  const combo = form.getByRole("combobox", { name: "Categoria" });
+  await combo.click();
+  await combo.fill("Merc");
+  await expect(form.getByRole("listbox", { name: "Categoria" }).getByRole("option", { name: "Mercado" })).toBeVisible();
+  await combo.press("Enter");
+  await expect(combo).toHaveValue("Mercado");
+  await form.getByLabel("Data").fill("");
+  await form.getByLabel("Data").pressSequentially("05032026");
+  await expect(form.getByLabel("Data")).toHaveValue("05/03/2026");
+  await form.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  await expectAccessible(page, "Novo lançamento");
+  const path = shotPath(testInfo, "novo-lancamento", page.viewportSize()?.width ?? 0);
+  if (path && testInfo.project.name === "chromium-iphone") await page.screenshot({ path });
+  await form.getByRole("button", { name: "Trocar tipo" }).click();
+  await expect(page.getByRole("dialog", { name: "Novo lançamento" })).toBeVisible();
+});
+
+test("investimentos e metas: renda fixa, alocação e metas de rendimento com algarismos tabulares", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  await signIn(page);
+  await page.goto("/");
+  await expect(page.locator(".overview-balance-value")).toBeVisible();
+  await navigate(page, "investimentos");
+  const portfolio = page.locator("#patrimonio-investimentos");
+  await expect(portfolio.locator(".portfolio-total")).toContainText("3.850,00");
+  const total = portfolio.locator(".portfolio-total strong");
+  expect(await total.evaluate((element) => getComputedStyle(element).fontVariantNumeric)).toContain("tabular-nums");
+  await expect(portfolio.locator(".portfolio-class-bars")).toContainText("Ações");
+  const card = portfolio.locator(".investment-asset-card", { hasText: "PETR4" });
+  await card.getByText("Histórico de operações (1)").click();
+  await expect(card.getByRole("button", { name: /^Excluir compra de/ })).toBeVisible();
+  expect(Math.round((await card.getByRole("button", { name: /^Excluir compra de/ }).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  await card.getByText("Atualizar preço de referência manual").click();
+  await expect(card.getByLabel("Preço informado (BRL)")).toBeVisible();
+  const hub = page.locator(".fixed-income-hub");
+  await expect(hub.getByRole("heading", { name: "Seu dinheiro em movimento" })).toBeVisible();
+  await hub.getByText("Entenda a renda fixa sem complicação").click();
+  await expect(hub.getByText("Prefixado", { exact: true })).toBeVisible();
+  const goals = page.locator("#metas-rendimentos");
+  await expect(goals.getByRole("heading", { name: "Metas de rendimentos" })).toBeVisible();
+  await noHorizontalScroll(page);
+  await expectAccessible(page, "Investimentos");
+  const width = page.viewportSize()?.width ?? 0;
+  const invShot = shotPath(testInfo, "investimentos", width);
+  if (invShot && testInfo.project.name === "chromium-iphone") { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: invShot, fullPage: true }); }
+
+  await navigate(page, "metas");
+  const receivables = page.locator("#planejamento .receivables-panel");
+  await expect(receivables.locator(".receivables-summary")).toBeVisible();
+  const value = receivables.locator(".receivables-summary strong").first();
+  expect(await value.evaluate((element) => getComputedStyle(element).fontVariantNumeric)).toContain("tabular-nums");
+  const progress = page.locator("#planejamento-metas").getByRole("progressbar", { name: "Progresso da meta Reserva de emergência" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "25");
+  await noHorizontalScroll(page);
+  await expectAccessible(page, "Metas");
+  const goalsShot = shotPath(testInfo, "metas", width);
+  if (goalsShot && testInfo.project.name === "chromium-iphone") { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: goalsShot, fullPage: true }); }
+});
+
+test("gráficos da Visão Geral: só tokens, legenda liga/desliga e sem animação com movimento reduzido", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  await page.goto("/");
+  await expect(page.locator(".overview-balance-value")).toBeVisible();
+  const legend = page.getByRole("group", { name: "Séries do gráfico" }).first();
+  await legend.scrollIntoViewIfNeeded();
+  const income = legend.getByRole("button", { name: "Receitas" });
+  await expect(income).toHaveAttribute("aria-pressed", "true");
+  const chart = page.getByRole("group", { name: "Receitas e despesas realizadas nos últimos meses" }).first();
+  const bars = chart.locator("rect.fill-chart-income");
+  await expect(bars).not.toHaveCount(0);
+  const style = await bars.evaluateAll((elements) => { const css = getComputedStyle(elements.find((element) => Number(element.getAttribute("height")) > 0) ?? elements[0]); return { animation: css.animationName, fill: css.fill }; });
+  expect(style.animation).toBe("none");
+  const token = await page.evaluate(() => getComputedStyle(document.querySelector(".app-shell") as Element).getPropertyValue("--chart-income").trim());
+  expect(token.length).toBeGreaterThan(0);
+  expect(style.fill).not.toBe("none");
+  await income.click();
+  await expect(income).toHaveAttribute("aria-pressed", "false");
+  await expect(chart.locator("rect.fill-chart-income")).toHaveCount(0);
+  await income.click();
+  await expect(chart.locator("rect.fill-chart-income")).not.toHaveCount(0);
+  // Rosca de categorias: sem animação com movimento reduzido.
+  const donut = page.locator("svg.animate-donut-in").first();
+  if (await donut.count()) expect(await donut.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+  const width = page.viewportSize()?.width ?? 0;
+  if (testInfo.project.name === "chromium-iphone") {
+    const path = shotPath(testInfo, "home-graficos", width);
+    if (path) { await chart.scrollIntoViewIfNeeded(); await page.screenshot({ path }); }
+  }
+  if (testInfo.project.name === "chromium-desktop" && SHOTS) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator(".overview-balance-value")).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/r10-1440-home.png`, fullPage: true });
+  }
+});

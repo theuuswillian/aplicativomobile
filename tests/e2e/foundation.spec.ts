@@ -306,8 +306,10 @@ test("renders authenticated sections with accessible navigation in dark and ligh
       if (tab.nav === "lancamentos") {
         // A faixa de abas duplicada saiu; contas e cartões abrem pelo menu lateral.
         await openNav("cartoes");
-        const drawer = page.locator("#gastos-contas details.management-drawer").first();
-        await drawer.locator("summary").click();
+        // Cadastro de conta abre numa folha (diálogo), no lugar da antiga gaveta <details>.
+        await page.locator("#gastos-contas .management-drawer").first().click();
+        const drawer = page.getByRole("dialog", { name: "Adicionar conta" });
+        await expect(drawer).toBeVisible();
         await drawer.getByLabel("Nome da conta").fill("Conta Nubank de teste");
         await drawer.getByLabel("Banco ou instituição").selectOption("nubank.com.br");
         await expect(drawer.locator(".bank-selected img")).toHaveAttribute("src", "/banks/nubank.svg");
@@ -325,8 +327,10 @@ test("renders authenticated sections with accessible navigation in dark and ligh
           const createdAccountCard = page.locator("#gastos .finance-account-card").filter({ hasText: "Conta Nubank de teste" }).first();
           await expect(createdAccountCard).toBeVisible();
           await expect(createdAccountCard).toContainText("Nubank");
+          await expect(drawer).toBeHidden();
         } else {
-          await drawer.locator("summary").click();
+          await drawer.getByRole("button", { name: "Fechar" }).click();
+          await expect(drawer).toBeHidden();
         }
         // Volta para Lançamentos, que é o destino ativo esperado.
         await openNav("lancamentos");

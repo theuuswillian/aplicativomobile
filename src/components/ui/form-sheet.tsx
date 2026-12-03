@@ -1,4 +1,4 @@
-import type { FormHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import { useRef, type FormHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
 import { ChevronRight, Plus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
@@ -25,14 +25,15 @@ type FormSheetProps = {
  * A classe `management-drawer` fica no botão como gancho estável para testes.
  */
 export function FormSheet({ open, onOpenChange, label, title, description, icon: Icon = Plus, disabled, className, children }: FormSheetProps) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   return <>
-    <button type="button" aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => onOpenChange(true)}
+    <button ref={triggerRef} type="button" aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => onOpenChange(true)}
       className={cn("management-drawer flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-2 rounded-control border border-border bg-background px-4 text-left text-sm font-semibold text-foreground transition-colors hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50", className)}>
       <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-primary" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted-foreground" />
     </button>
-    <Modal open={open} title={title} description={description} onClose={() => onOpenChange(false)} size="form">{children}</Modal>
+    <Modal open={open} title={title} description={description} onClose={() => onOpenChange(false)} size="form" returnFocusRef={triggerRef}>{children}</Modal>
   </>;
 }
 
