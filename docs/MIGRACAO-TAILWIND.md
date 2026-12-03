@@ -1,6 +1,6 @@
 # Migração para Tailwind CSS v4 + shadcn/ui
 
-**Status:** Fase 1 publicada (PR #33). Fase 2 em andamento na branch `feat/tailwind-fase-2` (PR em rascunho) — ver "Fase 2 (andamento)". Fase 3 planejada abaixo.
+**Status:** Fase 1 publicada (PR #33). Fase 2 concluída na branch `feat/tailwind-fase-2` (PR #34 em rascunho) — ver "Fase 2". Fase 3 planejada abaixo.
 
 ## Como está montado
 
@@ -68,7 +68,7 @@ Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-exp
 - Relatórios em Tailwind, valores sem quebra e com fonte fluida.
 - Regras antigas sem uso removidas de `app.css` (verificado por varredura de classes em `src/`, `index.html` e `tests/`).
 
-## Fase 2 (andamento)
+## Fase 2
 
 Feito na branch `feat/tailwind-fase-2`:
 
@@ -86,13 +86,30 @@ Feito na branch `feat/tailwind-fase-2`:
   (pausar/reativar recorrência e alerta, excluir alerta), botões do design system com 44px no celular.
 - Regras antigas sem uso apagadas de `app.css` (varredura de classes em `src/`, `index.html` e `tests/`).
 
-Ainda na folha antiga (próximos passos da Fase 2):
+- **Investimentos**: `FixedIncomeHub` (renda fixa), `PortfolioAllocation` (total, barras por classe, roscas por classe/ativo),
+  `InvestmentAssetActions` (histórico, editar, excluir com confirmação), `InvestmentForm` (seletor de tipo em 2 colunas no celular,
+  campos por tipo, validação) e `IncomeGoalsPanel` (metas de rendimento) em Tailwind.
+- **Valores a receber** (`ReceivablesPanel`): resumo, empréstimos, devoluções e horas extras em `Card` + `SectionHeader`.
+- **Novo lançamento**: `QuickEntryModal` (tipos), formulário de lançamento (`FormGrid`, logo do estabelecimento), `CategoryCombobox`
+  e `CategoryIcon` (cor da categoria por `color-mix` com `--category-color`).
+- **Gráficos e progresso**: `CashflowChart`, `DonutChart` e `GoalProgress` só com tokens (`fill-chart-income`, `stroke-chart-grid`,
+  `bg-linear-to-r from-secondary to-primary`…), `tabular-nums` e `motion-reduce:` em toda animação (`animate-bar-grow`,
+  `animate-donut-in`, `animate-celebrate`).
+- **Padrão único de formulário de cadastro** (`@/components/ui` → `form-sheet.tsx`):
+  - `FormSheet`: botão de linha inteira (classe `management-drawer`, gancho de teste) que abre o formulário num `Modal` de tamanho
+    `form` — folha presa embaixo no celular, centralizada a partir de 560px, foco preso, Esc/Fechar e foco devolvido ao botão.
+    É **controlado** pelo pai: em `App.tsx` um único estado `formSheet` (`"account"`, `"card"`, `"goal"`, `"contribution:<id>"`…)
+    garante uma folha por vez e fecha a folha quando a gravação dá certo (no erro ela continua aberta com os dados).
+    Editar conta/cartão pelo menu ⋯ abre a mesma folha; fechar descarta a edição.
+  - `FormGrid` (1 coluna; 2 a partir de 560px; `wide-field` e `<p>` ocupam a linha), `FormSubmit`, `FormActions`.
+  - `RowList` + `RowItem`: lista de registros com divisórias (substitui `.account-list`).
+  - `Disclosure`: seção recolhível nativa (`details/summary`) para conteúdo opcional (detalhes da renda fixa, histórico de operações,
+    "Dados, backup e privacidade").
+- `app.css` caiu de 833 para ~370 linhas: sobram base (`.app-shell` e campos — 16px abaixo de 1024px), tela pública/login, toast,
+  `.tx-icon`, `.segmented`, campo de arquivo e o layout do `.dashboard` (≥1360px). Varredura de classes em `src/`, `index.html` e `tests/`.
 
-- Componentes de Investimentos: `FixedIncomeHub`, `IncomeGoalsPanel`, `PortfolioAllocation`, `InvestmentForm`, `InvestmentAssetActions`.
-- `ReceivablesPanel` (empréstimos, devoluções, horas extras).
-- `QuickEntryModal` + formulário de lançamento, `CategoryCombobox`, gráficos (`CashflowChart`, `DonutChart`), `GoalProgress`.
-- Formulários dentro de `<details className="management-drawer">` (classes `finance-form`, `primary-button`) e a lista genérica
-  `.account-list` — trocar pelo padrão único (Dialog/Sheet no celular) descrito abaixo.
+Ficou para depois (não feito na Fase 2): `Select` do shadcn no lugar dos `<select>` nativos e a redução do pacote JS
+(o JS cresceu ~3 kB gz com as classes; o CSS caiu ~2,8 kB gz). Os `<select>` e campos de texto continuam estilizados pela base de `app.css`.
 
 ### Plano original da Fase 2
 

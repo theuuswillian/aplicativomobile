@@ -283,7 +283,7 @@ test("novo lançamento: tipos, formulário com logo do estabelecimento e categor
   await form.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
   await expectAccessible(page, "Novo lançamento");
   const path = shotPath(testInfo, "novo-lancamento", page.viewportSize()?.width ?? 0);
-  if (path && testInfo.project.name === "chromium-iphone") await page.screenshot({ path });
+  if (path && testInfo.project.name === "chromium-iphone") { await form.evaluate((element) => element.scrollTo(0, 0)); await page.screenshot({ path }); }
   await form.getByRole("button", { name: "Trocar tipo" }).click();
   await expect(page.getByRole("dialog", { name: "Novo lançamento" })).toBeVisible();
 });
@@ -359,7 +359,7 @@ test("gráficos da Visão Geral: só tokens, legenda liga/desliga e sem animaç�
   const width = page.viewportSize()?.width ?? 0;
   if (testInfo.project.name === "chromium-iphone") {
     const path = shotPath(testInfo, "home-graficos", width);
-    if (path) { await chart.scrollIntoViewIfNeeded(); await page.screenshot({ path }); }
+    if (path) { await chart.evaluate((element) => { const top = (element.closest("section") ?? element).getBoundingClientRect().top + window.scrollY; window.scrollTo(0, Math.max(0, top - 72)); }); await page.screenshot({ path }); }
   }
   if (testInfo.project.name === "chromium-desktop" && SHOTS) {
     await page.setViewportSize({ width: 1440, height: 900 });
