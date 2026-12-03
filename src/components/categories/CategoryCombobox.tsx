@@ -2,6 +2,12 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import { normalizeCategoryName, searchKey, type CategoryKind } from "../../data/default-categories";
 import { CategoryIcon } from "./CategoryIcon";
+import { Button, IconButton } from "../ui";
+import { cn } from "@/lib/utils";
+
+const OPTION = "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-body text-foreground lg:text-sm";
+const OPTION_BADGE = "inline-grid size-7 shrink-0 place-items-center rounded-[10px]";
+const MANAGE_TEXT = "min-w-0 flex-auto truncate text-[13px] text-muted-foreground";
 
 export type ComboCategory = { id: string; name: string; kind: CategoryKind; icon: string | null; color: string | null };
 
@@ -113,16 +119,16 @@ export function CategoryCombobox({ label, kind, categories, value, onChange, onC
 
   const displayValue = open ? query : selected?.name ?? "";
 
-  return <div className={["category-combobox", open ? "is-open" : "", className].filter(Boolean).join(" ")}
+  return <div className={cn("relative grid min-w-0 gap-1.5", className)}
     ref={wrapperRef}
     onBlur={(event) => {
       if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
       // Adiado: no Safari/WebKit o toque numa opção pode tirar o foco antes do clique ser entregue.
       window.setTimeout(() => { if (!wrapperRef.current?.contains(document.activeElement)) close(); }, 180);
     }}>
-    <label htmlFor={inputId}>{label}</label>
-    <div className="category-combobox-control">
-      {selected && !open ? <CategoryIcon category={selected} size={24} /> : null}
+    <label htmlFor={inputId} className="block">{label}</label>
+    <div className="relative flex items-center">
+      {selected && !open ? <CategoryIcon category={selected} size={24} className="pointer-events-none absolute left-2" /> : null}
       <input
         ref={inputRef}
         id={inputId}
@@ -132,6 +138,7 @@ export function CategoryCombobox({ label, kind, categories, value, onChange, onC
         aria-autocomplete="list"
         aria-activedescendant={open && options.length ? optionId(activeIndex) : undefined}
         autoComplete="off"
+        className={cn("pr-10", selected && !open && "pl-10")}
         value={displayValue}
         placeholder={selected ? selected.name : open ? "Buscar ou criar categoria" : allowEmpty ? emptyLabel : "Selecione a categoria"}
         required={required && !selected}
@@ -141,42 +148,42 @@ export function CategoryCombobox({ label, kind, categories, value, onChange, onC
         onChange={(event) => { setQuery(event.target.value); setActive(0); if (!open) setOpen(true); }}
         onKeyDown={onKeyDown}
       />
-      <button type="button" className="category-combobox-toggle" tabIndex={-1} aria-label={open ? "Fechar lista de categorias" : "Abrir lista de categorias"} onClick={() => { if (open) close(); else { openList(); inputRef.current?.focus(); } }} disabled={disabled}>
-        <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+      <button type="button" className="absolute right-1 grid size-9 cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50" tabIndex={-1} aria-label={open ? "Fechar lista de categorias" : "Abrir lista de categorias"} onClick={() => { if (open) close(); else { openList(); inputRef.current?.focus(); } }} disabled={disabled}>
+        <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} />
       </button>
     </div>
-    {open && <div className="category-combobox-popup">
-      <ul id={listId} role="listbox" aria-label={label} className="category-combobox-list">
+    {open && <div className="grid animate-pop-in overflow-hidden rounded-control border border-border bg-elevated shadow-overlay motion-reduce:animate-none">
+      <ul id={listId} role="listbox" aria-label={label} className="m-0 grid max-h-[248px] list-none overflow-y-auto overscroll-contain p-1">
         {options.map((option, index) => {
           const isActive = index === activeIndex;
-          const common = { id: optionId(index), role: "option" as const, className: "category-option" + (isActive ? " is-active" : ""), onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault(), onMouseEnter: () => setActive(index), onClick: () => void choose(option) };
-          if (option.type === "none") return <li key="none" {...common} aria-selected={value === ""}><span className="category-option-empty" aria-hidden="true">—</span><span>{emptyLabel}</span></li>;
-          if (option.type === "create") return <li key="create" {...common} className={common.className + " is-create"} aria-selected={false}><span className="category-option-create" aria-hidden="true"><Plus size={14} strokeWidth={2} /></span><span>Criar categoria “{option.name}”</span></li>;
-          return <li key={option.category.id} {...common} aria-selected={option.category.id === value}>
-            <CategoryIcon category={option.category} size={28} /><span className="category-option-name">{option.category.name}</span>
-            {option.category.id === value && <Check size={16} strokeWidth={2} aria-hidden="true" className="category-option-check" />}
+          const common = { id: optionId(index), role: "option" as const, className: cn(OPTION, isActive && "bg-surface outline outline-1 outline-ring"), onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault(), onMouseEnter: () => setActive(index), onClick: () => void choose(option) };
+          if (option.type === "none") return <li key="none" {...common} aria-selected={value === ""}><span className={cn(OPTION_BADGE, "bg-surface text-muted-foreground")} aria-hidden="true">—</span><span>{emptyLabel}</span></li>;
+          if (option.type === "create") return <li key="create" {...common} className={cn(common.className, "font-semibold text-primary")} aria-selected={false}><span className={cn(OPTION_BADGE, "bg-primary-soft text-primary")} aria-hidden="true"><Plus size={14} strokeWidth={2} /></span><span>Criar categoria “{option.name}”</span></li>;
+          return <li key={option.category.id} {...common} className={cn(common.className, option.category.id === value && "font-semibold")} aria-selected={option.category.id === value}>
+            <CategoryIcon category={option.category} size={28} /><span className="min-w-0 flex-auto truncate">{option.category.name}</span>
+            {option.category.id === value && <Check size={16} strokeWidth={2} aria-hidden="true" className="text-primary" />}
           </li>;
         })}
-        {options.length === 0 && <li className="category-option is-empty" role="presentation">Digite um nome para criar uma categoria.</li>}
+        {options.length === 0 && <li className={cn(OPTION, "cursor-default text-[13px] text-muted-foreground")} role="presentation">Digite um nome para criar uma categoria.</li>}
       </ul>
-      {focusCategory && <div className="category-combobox-manage">
+      {focusCategory && <div className="flex flex-wrap items-center gap-2 border-t border-border p-2">
         {renaming?.id === focusCategory.id ? <>
-          <input aria-label={`Novo nome para ${focusCategory.name}`} value={renaming.name} maxLength={80} autoFocus
+          <input className="flex-[1_1_140px]" aria-label={`Novo nome para ${focusCategory.name}`} value={renaming.name} maxLength={80} autoFocus
             onChange={(event) => setRenaming({ id: focusCategory.id, name: event.target.value })}
             onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void saveRename(); } if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setRenaming(null); } }} />
-          <button type="button" className="icon-button" aria-label="Salvar nome" disabled={pending} onClick={() => void saveRename()}><Check size={16} strokeWidth={1.9} aria-hidden="true" /></button>
-          <button type="button" className="icon-button" aria-label="Cancelar renomeação" onClick={() => setRenaming(null)}><X size={16} strokeWidth={1.9} aria-hidden="true" /></button>
+          <IconButton icon={Check} iconSize={16} className="size-11 lg:size-10" label="Salvar nome" disabled={pending} onClick={() => void saveRename()} />
+          <IconButton icon={X} iconSize={16} className="size-11 lg:size-10" label="Cancelar renomeação" onClick={() => setRenaming(null)} />
         </> : confirmDelete === focusCategory.id ? <>
-          <span className="category-manage-text">Excluir “{focusCategory.name}”?</span>
-          <button type="button" className="quiet-button danger-button" disabled={pending} onClick={() => void runDelete(focusCategory.id)}>Excluir</button>
-          <button type="button" className="quiet-button" onClick={() => setConfirmDelete(null)}>Cancelar</button>
+          <span className={MANAGE_TEXT}>Excluir “{focusCategory.name}”?</span>
+          <Button variant="danger" className="min-h-11 lg:min-h-9" disabled={pending} onClick={() => void runDelete(focusCategory.id)}>Excluir</Button>
+          <Button variant="quiet" className="min-h-11 lg:min-h-9" onClick={() => setConfirmDelete(null)}>Cancelar</Button>
         </> : <>
-          <span className="category-manage-text">“{focusCategory.name}”</span>
-          <button type="button" className="quiet-button" onMouseDown={(event) => event.preventDefault()} onClick={() => { setMessage(""); setRenaming({ id: focusCategory.id, name: focusCategory.name }); }}><Pencil size={14} strokeWidth={1.75} aria-hidden="true" /> Renomear</button>
-          <button type="button" className="quiet-button danger-button" onMouseDown={(event) => event.preventDefault()} onClick={() => { setMessage(""); setConfirmDelete(focusCategory.id); }}><Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Excluir</button>
+          <span className={MANAGE_TEXT}>“{focusCategory.name}”</span>
+          <Button variant="quiet" className="min-h-11 lg:min-h-9" onMouseDown={(event) => event.preventDefault()} onClick={() => { setMessage(""); setRenaming({ id: focusCategory.id, name: focusCategory.name }); }}><Pencil size={14} strokeWidth={1.75} aria-hidden="true" /> Renomear</Button>
+          <Button variant="danger" className="min-h-11 lg:min-h-9" onMouseDown={(event) => event.preventDefault()} onClick={() => { setMessage(""); setConfirmDelete(focusCategory.id); }}><Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Excluir</Button>
         </>}
       </div>}
     </div>}
-    <p className="category-combobox-status" role="status" aria-live="polite">{pending ? "Salvando…" : message}</p>
+    <p className="text-caption text-muted-foreground empty:hidden" role="status" aria-live="polite">{pending ? "Salvando…" : message}</p>
   </div>;
 }

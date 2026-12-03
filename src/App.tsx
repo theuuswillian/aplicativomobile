@@ -38,7 +38,7 @@ import { AccountCard, CreditCardTile } from "./features/accounts/FinanceCards";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MobileHeader } from "./components/layout/MobileHeader";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
-import { ActionsMenu, Badge, Button, DatePicker, Disclosure, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, MonthPicker, SectionHeader, Skeleton, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
+import { ActionsMenu, Badge, Button, DatePicker, Disclosure, FormGrid, FormSubmit, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, MonthPicker, SectionHeader, Skeleton, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
 const TRANSACTION_PAGE_SIZE = 30;
@@ -1874,19 +1874,19 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const txMerchant = txKind === "transfer" ? null : detectMerchant(txDescription);
   const txSuggestedCategory = txMerchant?.categoryHint ? categories.find((category) => category.kind === txKind && category.name === txMerchant.categoryHint) ?? null : null;
   const transactionForm = (
-              <form className="finance-form transaction-form" onSubmit={(event) => void createTransaction(event)}>
-                <div className="wide-field tx-description-field">
+              <FormGrid className="transaction-form" onSubmit={(event) => void createTransaction(event)}>
+                <div className="wide-field grid min-w-0 gap-1.5">
                   <label htmlFor="tx-description">Descrição</label>
-                  <div className={"tx-description-control" + (txMerchant ? " has-merchant" : "")}>
-                    {txMerchant && <img className="brand-tile merchant-logo" src={txMerchant.logoPath} alt="" aria-hidden="true" width={28} height={28} />}
-                    <input id="tx-description" value={txDescription} onChange={(event) => setTxDescription(event.target.value)} maxLength={240} placeholder="Ex.: Uber, iFood, Mercado" autoComplete="off" required aria-describedby={txMerchant ? "tx-merchant-hint" : undefined} />
+                  <div className="tx-description-control relative flex items-center">
+                    {txMerchant && <img className="brand-tile merchant-logo absolute left-2 animate-pop-in motion-reduce:animate-none" src={txMerchant.logoPath} alt="" aria-hidden="true" width={28} height={28} />}
+                    <input id="tx-description" className={txMerchant ? "pl-[46px]" : undefined} value={txDescription} onChange={(event) => setTxDescription(event.target.value)} maxLength={240} placeholder="Ex.: Uber, iFood, Mercado" autoComplete="off" required aria-describedby={txMerchant ? "tx-merchant-hint" : undefined} />
                   </div>
-                  {txMerchant && <p className="tx-merchant-hint" id="tx-merchant-hint" role="status"><span>Reconhecido: <strong>{txMerchant.name}</strong></span>{txSuggestedCategory && txSuggestedCategory.id !== txCategoryId && <button type="button" className="link-button" onClick={() => setTxCategoryId(txSuggestedCategory.id)}>Usar categoria “{txSuggestedCategory.name}”</button>}</p>}
+                  {txMerchant && <p className="tx-merchant-hint flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground" id="tx-merchant-hint" role="status"><span>Reconhecido: <strong className="text-foreground">{txMerchant.name}</strong></span>{txSuggestedCategory && txSuggestedCategory.id !== txCategoryId && <Button variant="link" className="min-h-11" onClick={() => setTxCategoryId(txSuggestedCategory.id)}>Usar categoria “{txSuggestedCategory.name}”</Button>}</p>}
                 </div>
 
                 <label>Tipo de lançamento<select value={txKind} onChange={(event) => { const nextKind = event.target.value as "income" | "expense" | "transfer"; setTxKind(nextKind); setTxCategoryId(""); setTxCardId(""); setTxPaymentMethod("pix"); }}><option value="expense">Despesa</option><option value="income">Receita</option><option value="transfer">Transferência / aporte / resgate</option></select></label>
                 <label>Situação<select value={txStatus} onChange={(event) => setTxStatus(event.target.value as "paid" | "planned")}><option value="paid">Realizado</option><option value="planned">Previsto</option></select></label>
-                <label>Valor (R$)<input inputMode="decimal" value={txAmount} onChange={(event) => setTxAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
+                <label>Valor (R$)<input className="tabular-nums" inputMode="decimal" value={txAmount} onChange={(event) => setTxAmount(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                 <DatePicker label="Data" value={txDate} onChange={(value) => setTxDate(value)} required />
                 {txKind === "transfer" ? <>
                   <label>Conta de origem<select value={txTransferFromId} onChange={(event) => setTxTransferFromId(event.target.value)} required><option value="">Selecione</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
@@ -1896,10 +1896,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   {!(txKind === "expense" && txPaymentMethod === "credit") && <label>Conta<select value={txAccountId} onChange={(event) => setTxAccountId(event.target.value)}><option value="">Selecione a conta</option>{accounts.filter((account) => account.account_type !== "investment" && (txKind !== "expense" || (txPaymentMethod === "cash" ? account.account_type === "cash" : account.account_type !== "cash"))).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
                   {txKind === "expense" && txPaymentMethod === "credit" && <label>Cartão de crédito<select value={txCardId} onChange={(event) => setTxCardId(event.target.value)} required><option value="">Selecione o cartão</option>{cards.map((card) => <option key={card.id} value={card.id}>{card.name} · final {card.last_four}</option>)}</select></label>}
                   {txKind === "expense" && txPaymentMethod === "credit" && txCardId && <label>Parcelamento<select value={txInstallmentCount} onChange={(event) => setTxInstallmentCount(event.target.value)}>{Array.from({ length: 48 }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count === 1 ? "À vista" : `${count}x`}</option>)}</select></label>}
-                  <CategoryCombobox {...categoryPickerProps} label="Categoria" kind={txKind === "income" ? "income" : "expense"} value={txCategoryId} onChange={setTxCategoryId} />
+                  <CategoryCombobox {...categoryPickerProps} className="wide-field" label="Categoria" kind={txKind === "income" ? "income" : "expense"} value={txCategoryId} onChange={setTxCategoryId} />
                 </>}
-                <button className="primary-button" type="submit" disabled={busy || (txKind === "expense" && txPaymentMethod === "credit" ? cards.length === 0 : txKind === "transfer" ? accounts.length < 2 : !accounts.some((account) => account.account_type !== "investment"))}>Salvar lançamento</button>
-              </form>
+                <FormSubmit disabled={busy || (txKind === "expense" && txPaymentMethod === "credit" ? cards.length === 0 : txKind === "transfer" ? accounts.length < 2 : !accounts.some((account) => account.account_type !== "investment"))}>Salvar lançamento</FormSubmit>
+              </FormGrid>
   );
 
   return (

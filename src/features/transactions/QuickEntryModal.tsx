@@ -1,6 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, HandCoins } from "lucide-react";
-import { Modal } from "../../components/ui";
+import { Button, Modal } from "../../components/ui";
+import { cn } from "@/lib/utils";
+
+const OPTION = "flex min-h-14 cursor-pointer items-center gap-3 rounded-control border border-border bg-elevated p-3 text-left text-[13px] font-semibold text-foreground transition-colors hover:border-ring";
+const ICON = "grid size-9 shrink-0 place-items-center rounded-control";
 
 type EntryKind = "income" | "expense" | "transfer";
 
@@ -28,16 +32,16 @@ export function QuickEntryModal({ open, step, kind, form, onBack, onClose, onSel
 
   if (step === "form") {
     return <Modal open={open} title={TITLES[kind]} description="Preencha os dados do lançamento" onClose={onClose} size="form">
-      <button type="button" className="link-button quick-entry-back" onClick={onBack}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Trocar tipo</button>
+      <Button variant="link" className="mb-3 min-h-11 self-start" onClick={onBack}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" /> Trocar tipo</Button>
       {form}
     </Modal>;
   }
   return <Modal open={open} title="Novo lançamento" description="Escolha o que deseja registrar" onClose={onClose}>
-    <div className="quick-entry-options">
-      <button type="button" onClick={() => onSelect("expense")}><span className="quick-entry-icon is-expense"><ArrowUpRight size={18} strokeWidth={1.75} aria-hidden="true" /></span>Despesa</button>
-      <button type="button" onClick={() => onSelect("income")}><span className="quick-entry-icon is-income"><ArrowDownLeft size={18} strokeWidth={1.75} aria-hidden="true" /></span>Receita</button>
-      <button type="button" onClick={() => onSelect("transfer")}><span className="quick-entry-icon"><ArrowLeftRight size={18} strokeWidth={1.75} aria-hidden="true" /></span>Transferência</button>
-      <button type="button" onClick={onOpenPlanning}><span className="quick-entry-icon is-goal"><HandCoins size={18} strokeWidth={1.75} aria-hidden="true" /></span>Empréstimo ou hora extra</button>
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" className={OPTION} onClick={() => onSelect("expense")}><span className={cn(ICON, "bg-negative-soft text-negative-on-soft")}><ArrowUpRight size={18} strokeWidth={1.75} aria-hidden="true" /></span>Despesa</button>
+      <button type="button" className={OPTION} onClick={() => onSelect("income")}><span className={cn(ICON, "bg-positive-soft text-positive")}><ArrowDownLeft size={18} strokeWidth={1.75} aria-hidden="true" /></span>Receita</button>
+      <button type="button" className={OPTION} onClick={() => onSelect("transfer")}><span className={cn(ICON, "bg-secondary-soft text-secondary-text")}><ArrowLeftRight size={18} strokeWidth={1.75} aria-hidden="true" /></span>Transferência</button>
+      <button type="button" className={OPTION} onClick={onOpenPlanning}><span className={cn(ICON, "bg-warning-soft text-warning")}><HandCoins size={18} strokeWidth={1.75} aria-hidden="true" /></span>Empréstimo ou hora extra</button>
     </div>
   </Modal>;
 }

@@ -99,7 +99,6 @@ body { min-width: 320px; }
 .quiet-button { border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); }
 .quiet-button { min-height: 36px; padding: 0 var(--space-3); font-size: var(--text-sm); font-weight: 500; }
 .quiet-button:hover:not(:disabled) { border-color: var(--border-focus); }
-.danger-button { color: var(--negative); }
 .primary-button:active:not(:disabled), .quiet-button:active:not(:disabled) { transform: scale(.98); }
 .app-shell button:disabled { cursor: not-allowed; opacity: .5; }
 .text-button, .link-button {
@@ -312,25 +311,14 @@ body { min-width: 320px; }
 @keyframes gv-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gv-sheet { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-.quick-entry-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
-.quick-entry-options button {
-  display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-3);
-  border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--bg-elevated);
-  color: var(--text-primary); font-size: var(--text-sm); font-weight: 600; text-align: left; cursor: pointer;
-  transition: border-color var(--transition-fast);
-}
-.quick-entry-options button:hover { border-color: var(--border-focus); }
-
 /* Ícones de transação */
-.quick-entry-icon, .tx-icon {
+.tx-icon {
   display: grid; flex: 0 0 auto; place-items: center; border-radius: var(--radius-control);
   background: var(--accent-secondary-soft); color: var(--accent-secondary-text);
 }
-.quick-entry-icon { width: 36px; height: 36px; }
 .tx-icon { width: 36px; height: 36px; font-size: 17px; }
-.is-income.quick-entry-icon, .tx-icon.is-income { background: var(--positive-bg); color: var(--positive); }
-.is-expense.quick-entry-icon, .tx-icon.is-expense { background: var(--negative-bg); color: var(--negative-on-soft); }
-.is-goal.quick-entry-icon { background: var(--warning-bg); color: var(--warning); }
+.tx-icon.is-income { background: var(--positive-bg); color: var(--positive); }
+.tx-icon.is-expense { background: var(--negative-bg); color: var(--negative-on-soft); }
 
 /* ===================== Gráficos ===================== */
 .chart { position: relative; width: 100%; min-width: 0; overflow: hidden; }
@@ -397,8 +385,6 @@ body { min-width: 320px; }
 
 .bank-selected { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); font-size: var(--text-sm); }
 .bank-logo { width: 28px; height: 28px; border-radius: var(--radius-sm); }
-
-.transaction-form > label:first-child, .transaction-form .wide-field, .transaction-form > button { grid-column: 1 / -1; }
 .wide-field { grid-column: 1 / -1; }
 .investment-total-preview { padding: var(--space-3); border-radius: var(--radius-control); background: var(--bg-elevated); color: var(--text-secondary); font-size: var(--text-sm); }
 .investment-total-preview strong { color: var(--text-primary); }
@@ -498,51 +484,9 @@ body { min-width: 320px; }
 }
 
 /* ===================== Categorias ===================== */
-.category-icon {
-  display: inline-grid; flex: 0 0 auto; place-items: center;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--category-color) 18%, transparent);
-  color: color-mix(in srgb, var(--category-color) 70%, var(--text-primary));
-}
-.category-combobox { position: relative; display: grid; gap: 6px; min-width: 0; }
-.category-combobox > label { display: block; }
-.category-combobox-control { position: relative; display: flex; align-items: center; }
-.category-combobox-control > .category-icon { position: absolute; left: 8px; pointer-events: none; }
-.app-shell .category-combobox-control input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { padding-right: 40px; }
-.app-shell .category-combobox-control > .category-icon + input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { padding-left: 40px; }
-.category-combobox-toggle {
-  position: absolute; right: 4px; display: grid; width: 36px; height: 36px; place-items: center;
-  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer;
-}
-.category-combobox.is-open .category-combobox-toggle svg { transform: rotate(180deg); }
-.category-combobox-popup {
-  display: grid; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-control);
-  background: var(--bg-elevated); box-shadow: var(--shadow-overlay);
-  animation: gv-pop 140ms ease-out;
-}
-@keyframes gv-pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-.category-combobox-list { display: grid; max-height: 248px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
-.category-option {
-  display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 6px 8px;
-  border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--text-md); cursor: pointer;
-}
-.category-option.is-active { background: var(--bg-surface); outline: 1px solid var(--border-focus); }
-.category-option[aria-selected="true"] { font-weight: 600; }
-.category-option-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.category-option-check { color: var(--accent-primary); }
-.category-option-empty, .category-option-create { display: inline-grid; width: 28px; height: 28px; place-items: center; border-radius: 10px; background: var(--bg-surface); color: var(--text-secondary); }
-.category-option.is-create { color: var(--accent-primary); font-weight: 600; }
-.category-option-create { background: var(--accent-primary-soft); color: var(--accent-primary); }
-.category-option.is-empty { color: var(--text-secondary); cursor: default; font-size: var(--text-sm); }
-.category-combobox-manage {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 8px; border-top: 1px solid var(--border-subtle);
-}
-.category-combobox-manage .quiet-button { min-height: 36px; }
-.category-combobox-manage input { flex: 1 1 140px; }
-.category-manage-text { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
-.category-combobox-status { min-height: 0; color: var(--text-secondary); font-size: var(--text-xs); }
-.category-combobox-status:empty { display: none; }
-@media (prefers-reduced-motion: reduce) { .category-combobox-popup { animation: none; } }
+
+/* ===================== Categorias ===================== */
+
 
 /* ===================== Marcas (bancos e estabelecimentos) ===================== */
 /* Todos os azulejos de marca têm o mesmo raio e contorno sutil, para um visual unificado. */
@@ -551,20 +495,15 @@ body { min-width: 320px; }
 
 /* ===================== Novo lançamento (modal) ===================== */
 
-.quick-entry-back { align-self: flex-start; margin-bottom: var(--space-3); }
+/* ===================== Novo lançamento (modal) ===================== */
+
+/* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
+
 /* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
 
 /* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
 
-.tx-description-field { display: grid; gap: 6px; min-width: 0; }
-.tx-description-field > label { display: block; }
-.tx-description-control { position: relative; display: flex; align-items: center; }
-.tx-description-control > .merchant-logo { position: absolute; left: 8px; animation: gv-pop 160ms ease-out; }
-.app-shell .tx-description-control.has-merchant input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { padding-left: 46px; }
-.tx-merchant-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-xs); }
-.tx-merchant-hint strong { color: var(--text-primary); }
-
-@media (prefers-reduced-motion: reduce) { .tx-description-control > .merchant-logo { animation: none; } }
+/* Lista de lançamentos: título e contagem à esquerda, "Novo lançamento" no cabeçalho da seção. */
 
 /* ===================== Progresso de metas e orçamentos ===================== */
 .goal-progress { display: grid; gap: 6px; min-width: 0; }
