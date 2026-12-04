@@ -55,21 +55,21 @@ export function ResetDataSection({ busy, onExport, onReset }: Props) {
         className="max-h-[min(92dvh,760px)] overflow-y-auto overscroll-contain">
         <DialogHeader>
           <DialogTitle>Apagar todos os dados?</DialogTitle>
-          <DialogDescription>Essa ação não pode ser desfeita. Seus dados financeiros somem deste e de todos os seus dispositivos.</DialogDescription>
+          <DialogDescription>Essa ação não pode ser desfeita. As categorias padrão voltam automaticamente.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 min-[420px]:grid-cols-2">
-          <div className="grid content-start gap-2 rounded-control bg-negative-soft p-3">
+        <div className="grid gap-2 min-[560px]:grid-cols-[3fr_2fr]">
+          <div className="grid content-start gap-1.5 rounded-control bg-negative-soft px-3 py-2.5">
             <strong className="text-[13px] font-semibold text-negative-on-soft">Será apagado</strong>
-            <ul className="m-0 grid list-none gap-1.5 p-0" aria-label="Será apagado">{RESET_DELETED_ITEMS.map((item) => <li key={item} className="flex gap-2 text-[13px] text-foreground"><Trash2 size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-negative" aria-hidden="true" />{item}</li>)}</ul>
+            <ul className="m-0 grid list-none gap-1 p-0" aria-label="Será apagado">{RESET_DELETED_ITEMS.map((item) => <li key={item} className="flex gap-2 text-[13px] leading-snug text-foreground"><Trash2 size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-negative" aria-hidden="true" />{item}</li>)}</ul>
           </div>
-          <div className="grid content-start gap-2 rounded-control bg-elevated p-3">
+          <div className="grid content-start gap-1.5 rounded-control bg-elevated px-3 py-2.5">
             <strong className="text-[13px] font-semibold text-foreground">Continua</strong>
-            <ul className="m-0 grid list-none gap-1.5 p-0" aria-label="Continua">{RESET_KEPT_ITEMS.map((item) => <li key={item} className="flex gap-2 text-[13px] text-foreground"><Check size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-positive" aria-hidden="true" />{item}</li>)}</ul>
+            <ul className="m-0 grid list-none gap-1 p-0" aria-label="Continua">{RESET_KEPT_ITEMS.map((item) => <li key={item} className="flex gap-2 text-[13px] leading-snug text-foreground"><Check size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-positive" aria-hidden="true" />{item}</li>)}</ul>
           </div>
         </div>
-        <div className="grid gap-2 rounded-control border border-border p-3">
-          <p className="m-0 text-[13px] text-muted-foreground">Quer guardar uma cópia? Exporte seus dados em JSON antes de apagar.</p>
-          <Button variant="secondary" icon={Download} className="min-h-11 justify-self-start lg:min-h-10" disabled={busy || submitting} onClick={onExport}>Exportar meus dados</Button>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <p className="m-0 min-w-0 flex-1 basis-40 text-[13px] text-muted-foreground">Quer guardar uma cópia antes?</p>
+          <Button variant="secondary" icon={Download} className="min-h-11 lg:min-h-10" disabled={busy || submitting} onClick={onExport}>Exportar meus dados</Button>
         </div>
         <label htmlFor={inputId} className="grid gap-1.5 text-[13px] font-medium text-foreground">Digite {RESET_CONFIRMATION} para confirmar
           <input id={inputId} value={confirmation} onChange={(event) => setConfirmation(event.target.value)}
@@ -80,7 +80,7 @@ export function ResetDataSection({ busy, onExport, onReset }: Props) {
             className="min-h-11 text-base" />
         </label>
         {error && <p id={errorId} role="alert" className="m-0 rounded-control bg-negative-soft p-3 text-[13px] text-negative-on-soft">{error}</p>}
-        <DialogFooter>
+        <DialogFooter className="sticky -bottom-5 z-[1] -mx-5 -mb-5 border-t border-border bg-card px-5 pt-3 pb-5">
           <DialogClose asChild><Button variant="secondary" className="min-h-11 lg:min-h-10" disabled={submitting}>Cancelar</Button></DialogClose>
           <Button variant="destructive" icon={Eraser} className="min-h-11 lg:min-h-10" disabled={!confirmed || submitting} onClick={() => void submit()}>{submitting ? "Apagando…" : "Apagar dados"}</Button>
         </DialogFooter>

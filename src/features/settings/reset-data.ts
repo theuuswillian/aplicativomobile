@@ -8,15 +8,15 @@ export const RESET_FUNCTION = "apagar-dados";
 export const RESET_DELETED_ITEMS: readonly string[] = [
   "Contas, cartões, faturas e parcelas",
   "Lançamentos, recorrências e comprovantes",
-  "Categorias e orçamentos (as categorias padrão voltam)",
-  "Metas, metas de renda, valores a receber e horas extras",
-  "Investimentos, proventos e alertas do Radar",
-  "Importações e lançamentos pendentes do WhatsApp",
+  "Categorias e orçamentos",
+  "Metas, valores a receber e horas extras",
+  "Investimentos, proventos e Radar",
+  "Importações e pendências do WhatsApp",
 ];
 
 /** O que continua depois do reset. */
 export const RESET_KEPT_ITEMS: readonly string[] = [
-  "Seu login, e-mail e senha",
+  "Login, e-mail e senha",
   "Perfil e preferências, como o tema",
   "Vínculo do WhatsApp e notificações",
 ];
