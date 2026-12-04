@@ -71,6 +71,7 @@ jobs:
           supabase/functions/recurrence-worker/index.ts
           supabase/functions/exportar-dados/index.ts
           supabase/functions/excluir-conta/index.ts
+          supabase/functions/apagar-dados/index.ts
           supabase/functions/push-inscricoes/index.ts
           supabase/functions/push-worker/index.ts
           supabase/functions/whatsapp-vincular/index.ts
@@ -78,7 +79,7 @@ jobs:
           supabase/functions/whatsapp-meta-send/index.ts
           supabase/functions/whatsapp-worker/index.ts
       - name: Run Edge runtime unit tests
-        run: deno test --no-config --allow-env supabase/functions/_shared/edge_test.ts supabase/functions/_shared/brapi-quotes.test.ts supabase/functions/_shared/whatsapp-command.test.ts
+        run: deno test --no-config --allow-env supabase/functions/_shared/edge_test.ts supabase/functions/_shared/brapi-quotes.test.ts supabase/functions/_shared/whatsapp-command.test.ts supabase/functions/_shared/receipt-storage.test.ts
 
   edge-integration:
     runs-on: ubuntu-latest
