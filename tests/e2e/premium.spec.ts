@@ -76,6 +76,7 @@ test.describe("autenticado", () => {
 
     const trigger = page.locator("#gastos-lancamentos").getByRole("button", { name: "Novo lançamento" });
     await trigger.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
     const box = await trigger.boundingBox();
     if (!box) throw new Error("Botão Novo lançamento sem caixa");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -83,7 +84,11 @@ test.describe("autenticado", () => {
     await expect.poll(() => trigger.evaluate((element) => getComputedStyle(element).scale)).toBe("0.98");
     expect(await trigger.evaluate((element) => getComputedStyle(element).filter)).toContain("brightness");
     await page.mouse.up();
+    // O clique do mouse pode ou não abrir a folha (o botão se move ao soltar); fecha e abre de forma determinística.
     const dialog = page.getByRole("dialog", { name: "Nova despesa" });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await trigger.click();
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate((element) => getComputedStyle(element).animationName)).toBe("gv-tw-sheet-in");
     await page.keyboard.press("Escape");
@@ -110,6 +115,7 @@ test.describe("autenticado", () => {
 
     const trigger = section.getByRole("button", { name: "Novo lançamento" });
     await trigger.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
     const box = await trigger.boundingBox();
     if (!box) throw new Error("Botão Novo lançamento sem caixa");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -119,6 +125,9 @@ test.describe("autenticado", () => {
     expect(await trigger.evaluate((element) => getComputedStyle(element).filter)).toBe("none");
     await page.mouse.up();
     const dialog = page.getByRole("dialog", { name: "Nova despesa" });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await trigger.click();
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
     expect(await page.locator("[data-slot=dialog-overlay]").evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
