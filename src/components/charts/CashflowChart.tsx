@@ -13,7 +13,7 @@ type CashflowChartProps = {
 
 const PAD = { top: 12, right: 8, bottom: 28, left: 68 };
 const AXIS = "fill-muted-foreground text-[12px] font-medium tabular-nums";
-const AXIS_VALUE = "fill-muted-foreground font-mono text-[11px] font-medium tabular-nums tracking-[-0.02em]";
+const AXIS_VALUE = "fill-muted-foreground text-[11px] font-medium tabular-nums";
 const BAR = "origin-bottom animate-bar-grow transition-opacity duration-150 [transform-box:fill-box] motion-reduce:animate-none";
 const SWATCH = "inline-block size-2 shrink-0 rounded-[3px] transition-opacity duration-150";
 const TOOLTIP_ROW = "flex items-center gap-1.5";

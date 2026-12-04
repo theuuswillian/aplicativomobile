@@ -25,7 +25,7 @@ type OverviewHeroProps = {
 };
 
 /** Cartão do topo: superfície com brilho esmeralda no canto superior direito. */
-const HERO_SURFACE = "grid min-w-0 gap-3 rounded-card border border-border bg-surface bg-[radial-gradient(120%_80%_at_100%_0%,var(--accent-primary-soft)_0%,transparent_60%)] p-4";
+const HERO_SURFACE = "grid min-w-0 gap-3 rounded-card border border-border-soft bg-surface shadow-surface bg-[radial-gradient(120%_80%_at_100%_0%,var(--accent-primary-soft)_0%,transparent_60%)] p-4";
 
 /** Variação contra o mês anterior; só aparece quando existe base de comparação. */
 function TrendChip({ trend, hidden }: { trend: Trend; hidden: boolean }) {

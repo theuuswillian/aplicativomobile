@@ -27,7 +27,7 @@ export function AccountCard({ account, bank, balance, balancesHidden, busy, onEd
   const TypeIcon = account.account_type === "cash" ? Banknote : account.account_type === "investment" ? TrendingUp : account.account_type === "savings" ? Wallet : Landmark;
   return <article className={cn(SURFACE, "finance-account-card content-start gap-3.5 p-4 [background:var(--finance-account-bg)] sm:p-5")} data-account-type={account.account_type}>
     <div className="flex items-center justify-between gap-3">
-      <span className={cn(ICON_TILE, "size-12 rounded-2xl sm:size-[54px]")} aria-hidden="true">
+      <span className={cn(ICON_TILE, "size-12 rounded-card sm:size-[54px]")} aria-hidden="true">
         {bank?.logoPath ? <img className="block size-full object-contain p-2" src={bank.logoPath} alt="" /> : <TypeIcon size={22} strokeWidth={1.8} className="text-primary" />}
       </span>
       <span className="flex min-w-0 items-center gap-1">

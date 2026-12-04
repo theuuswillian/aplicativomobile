@@ -135,6 +135,10 @@
   --color-input: var(--border-subtle);
   --color-ring: var(--border-focus);
   --color-focus: var(--focus-ring);
+  --color-border-soft: var(--border-soft);
+
+  /* Elevação das superfícies: brilho de 1px no topo (tema escuro) / sombra mínima (tema claro). */
+  --shadow-surface: var(--surface-highlight);
 
   /* Gráficos */
   --color-chart-income: var(--chart-income);
@@ -177,6 +181,15 @@
 @utility safe-px {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/*
+ * Ícones: traço único de 1.75 (2 nos glifos de até 16px, para manter o peso óptico).
+ * A propriedade CSS vence o atributo do lucide, então o padrão vale mesmo onde o componente não passa strokeWidth.
+ */
+@layer components {
+  .app-shell svg.lucide { stroke-width: 1.75; }
+  .app-shell svg.lucide:is([width="12"], [width="13"], [width="14"], [width="15"], [width="16"]) { stroke-width: 2; }
 }
 
 /*

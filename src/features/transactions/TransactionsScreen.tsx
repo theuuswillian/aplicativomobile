@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { FileText, Pencil, Plus, ReceiptText, SearchX, Trash2 } from "lucide-react";
+import { ChartPie, FileText, Pencil, Plus, ReceiptText, SearchX, Trash2 } from "lucide-react";
 import type { AccountRow, CardRow, CategoryRow, TransactionRow } from "../../types/app";
 import { formatDateBR } from "../../lib/date";
 import { formatBRL } from "../../lib/money";
@@ -30,16 +30,16 @@ export function TransactionsSummary({ hidden, loading, accountsCount, cardsCount
   const monthExpenses = transactions.filter((item) => item.kind === "expense" && item.status === "paid" && item.transaction_date.startsWith(monthKey)).reduce((sum, item) => sum + Number(item.amount), 0);
   const rows = expensesByCategory(transactions, categories, monthKey);
   const total = rows.reduce((sum, item) => sum + item.amount, 0);
-  const stat = "@container grid min-w-0 content-start gap-0.5 rounded-card border border-border bg-card p-4";
+  const stat = "@container grid min-w-0 content-start gap-0.5 rounded-card border border-border-soft bg-card shadow-surface p-4";
   const statLabel = "text-caption font-medium text-muted-foreground";
-  const statValue = "text-[clamp(18px,11cqi,24px)] leading-tight font-bold tracking-tight whitespace-nowrap tabular-nums text-foreground";
+  const statValue = "text-[clamp(22px,11cqi,28px)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums text-foreground";
   return <>
     <div className="area-summary grid grid-cols-2 gap-3 md:grid-cols-3" hidden={hidden} aria-label="Resumo da área de gastos" aria-busy={loading || undefined}>
       <article className={stat}><span className={statLabel}>Contas</span>{loading ? <Skeleton width={40} height={24} /> : <strong className={statValue}>{accountsCount}</strong>}<small className={statLabel}>{accountsCount === 1 ? "cadastrada" : "cadastradas"}</small></article>
       <article className={stat}><span className={statLabel}>Cartões</span>{loading ? <Skeleton width={40} height={24} /> : <strong className={statValue}>{cardsCount}</strong>}<small className={statLabel}>{cardsCount === 1 ? "cadastrado" : "cadastrados"}</small></article>
-      <article className={cn(stat, "col-span-2 md:col-span-1")}><span className={statLabel}>Despesas realizadas no mês</span>{loading ? <Skeleton width="60%" height={24} /> : <strong className={statValue}>{brl(monthExpenses)}</strong>}<small className={statLabel}>com base nos lançamentos carregados</small></article>
+      <article className={cn(stat, "col-span-2 md:col-span-1")}><span className={statLabel}>Despesas realizadas no mês</span>{loading ? <Skeleton width="60%" height={24} /> : <strong className={statValue}><Money value={monthExpenses} variant="figure" /></strong>}<small className={statLabel}>com base nos lançamentos carregados</small></article>
     </div>
-    <section className="expense-overview grid min-w-0 gap-4 rounded-card border border-border bg-card p-4 lg:p-6" hidden={hidden} aria-labelledby="expense-overview-title">
+    <section className="expense-overview grid min-w-0 gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={hidden} aria-labelledby="expense-overview-title">
       <SectionHeader title="Gastos por categoria" titleId="expense-overview-title" caption="Despesas realizadas no mês" />
       {loading ? <div className="flex items-center gap-5" aria-hidden="true"><Skeleton width={120} height={120} radius={999} /><ListSkeleton rows={3} className="flex-1" /></div>
         : total > 0 ? <div className="expense-chart-row grid grid-cols-1 items-center justify-items-center gap-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:justify-items-stretch">
@@ -47,11 +47,11 @@ export function TransactionsSummary({ hidden, loading, accountsCount, cardsCount
           <ul className="expense-legend m-0 grid w-full max-w-md list-none gap-0 p-0">{rows.map((item, index) => <li key={item.id} className="flex min-h-9 min-w-0 items-center gap-2.5 border-t border-border py-2 text-[13px] first:border-t-0">
             <i className="size-2.5 shrink-0 rounded-full" style={{ background: CHART_PALETTE[index % CHART_PALETTE.length] }} aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.name}</span>
-            <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{brl(item.amount)}</span>
+            <Money value={item.amount} variant="inline" className="shrink-0 text-muted-foreground" />
             <strong className="w-10 shrink-0 text-right font-semibold text-foreground tabular-nums">{Math.round(item.amount / total * 100)}%</strong>
           </li>)}</ul>
         </div>
-        : <EmptyState compact>As categorias aparecerão aqui quando houver despesas realizadas neste mês.</EmptyState>}
+        : <EmptyState icon={ChartPie} compact>As categorias aparecerão aqui quando houver despesas realizadas neste mês.</EmptyState>}
     </section>
   </>;
 }
@@ -88,7 +88,7 @@ export function TransactionsList({ hidden, loading, today, transactions, categor
   const accountName = (id: string | null) => accounts.find((account) => account.id === id)?.name;
   const cardName = (id: string | null) => cards.find((card) => card.id === id)?.name;
 
-  return <section className="subpanel transactions-section grid min-w-0 content-start gap-4 rounded-card border border-border bg-card p-4 lg:p-6" id="gastos-lancamentos" hidden={hidden} aria-labelledby="transactions-title" aria-busy={loading || undefined}>
+  return <section className="subpanel transactions-section grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" id="gastos-lancamentos" hidden={hidden} aria-labelledby="transactions-title" aria-busy={loading || undefined}>
     <SectionHeader className="transactions-heading" title="Lançamentos" titleId="transactions-title"
       caption={loading ? "Carregando…" : `${Math.min(limit, filtered.length)} de ${filtered.length}`}
       action={<Button variant="primary" icon={Plus} className="min-h-11 lg:min-h-10" onClick={onNew}>Novo lançamento</Button>} />

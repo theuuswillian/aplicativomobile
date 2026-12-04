@@ -52,7 +52,7 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
       </div>
       <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Landmark size={20} strokeWidth={1.75} /></span>
     </header>
-    <div className="@container grid gap-2 rounded-card border border-border bg-background p-4">
+    <div className="@container grid gap-2 rounded-card border border-border-soft bg-background p-4">
       <div className="grid gap-0.5">
         <span className={LABEL}>Capital aplicado</span>
         <Money value={totalInvested} variant="figure" className="text-[clamp(24px,9cqi,30px)] leading-tight text-foreground" />
@@ -100,7 +100,7 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
         const fgcEligible = ["CDB","LCI","LCA","LC","POUPANÇA"].includes(productKey);
         const hasPosition = summary.quantity > 0;
         const progressValue = maturity && daysLeft !== null && daysLeft < 0 ? 100 : progress;
-        return <article className="grid min-w-0 gap-3 rounded-card border border-border bg-background p-4" key={asset.id}>
+        return <article className="grid min-w-0 gap-3 rounded-card border border-border-soft bg-background p-4" key={asset.id}>
           <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3"><span className="grid size-10 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Landmark size={18} strokeWidth={1.75} /></span><div className="grid min-w-0"><strong className="truncate text-foreground">{asset.name}</strong><span className={LABEL}>{product}{issuer ? " · " + issuer : ""}</span></div><Badge className="col-span-full justify-self-start" tone={!maturity && daysLeft === null ? "neutral" : !maturityValid ? "warning" : daysLeft !== null && daysLeft < 0 ? "negative" : daysLeft !== null && daysLeft <= 30 ? "warning" : "positive"}>{!maturity ? "Prazo aberto" : !maturityValid ? "Revisar vencimento" : daysLeft !== null && daysLeft < 0 ? "Vencido" : daysLeft !== null && daysLeft <= 30 ? "Próximo do vencimento" : "Em andamento"}</Badge></div>
           <div className="grid gap-0.5 rounded-control bg-elevated p-3"><strong className="text-xl font-bold tabular-nums text-primary">{rateLabel}</strong><span className={LABEL}>{indexer === "CDI" ? "Acompanha o CDI; o percentual contratado não é uma taxa anual fixa" : indexer === "SELIC" ? "Acompanha a taxa Selic conforme a regra do título" : indexer === "IPCA" ? "Combina inflação medida pelo IPCA com uma taxa adicional" : indexer === "POUPANCA" ? "Segue a regra oficial da poupança (TR + 0,5% ao mês ou 70% da Selic)" : "Taxa definida na contratação, sujeita às condições de vencimento"}</span></div>
           <div className="grid grid-cols-3 gap-2"><div className={METRIC}><span className={LABEL}>Capital investido</span><strong className={METRIC_VALUE}><Money value={invested} /></strong></div><div className={METRIC}><span className={LABEL}>Rendimentos recebidos</span><strong className={METRIC_VALUE}><Money value={received} /></strong></div><div className={METRIC}><span className={LABEL}>Quantidade</span><strong className={METRIC_VALUE}>{summary.quantity.toLocaleString("pt-BR",{maximumFractionDigits:8})}</strong></div></div>

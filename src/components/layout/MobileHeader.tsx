@@ -19,7 +19,7 @@ type HeaderProps = {
 
 const HEADER_ICON_SIZE = 20;
 /** Botões fantasma: 44px de área de toque, sem borda, fundo suave só no hover/toque. */
-const GHOST = "size-11 rounded-xl focus-visible:outline-offset-[-2px]";
+const GHOST = "size-11 rounded-control focus-visible:outline-offset-[-2px]";
 
 /** Indica se a página já rolou, para mostrar o divisor do cabeçalho só quando há conteúdo por baixo. */
 function useScrolled(threshold = 4): boolean {

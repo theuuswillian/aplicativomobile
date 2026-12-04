@@ -260,7 +260,7 @@ export function DashboardOverview(props: DashboardOverviewProps) {
       <div className="grid grid-cols-2 gap-3">
         {[{ label: "Contas", icon: Landmark, onClick: props.onOpenAccounts }, { label: "Carteira", icon: TrendingUp, onClick: props.onOpenInvestments }].map(({ label, icon: Icon, onClick }) =>
           <button key={label} type="button" onClick={onClick}
-            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-card border border-border bg-surface px-4 text-[13px] font-semibold text-foreground transition-colors hover:border-ring">
+            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-card border border-border-soft bg-surface shadow-surface px-4 text-[13px] font-semibold text-foreground transition-colors hover:border-ring">
             <Icon className="text-primary" size={18} strokeWidth={1.75} aria-hidden="true" /><span className="flex-1 text-left">{label}</span><ChevronRight className="text-muted-foreground" size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>)}
       </div>

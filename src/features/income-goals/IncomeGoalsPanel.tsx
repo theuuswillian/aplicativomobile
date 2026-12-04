@@ -108,7 +108,7 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
       <Badge tone="accent" className="justify-self-start"><Sparkles size={14} aria-hidden="true" /> Visão inteligente</Badge>
     </header>
 
-    <div className="@container grid gap-2 rounded-card border border-border bg-background p-4">
+    <div className="@container grid gap-2 rounded-card border border-border-soft bg-background p-4">
       <div className="flex flex-wrap justify-between gap-2 text-caption text-muted-foreground"><span>Renda mensal estimada</span><span className="inline-flex items-center gap-1"><TrendingUp size={15} aria-hidden="true" /> Atualizada com sua carteira</span></div>
       <Money value={asCents(snapshot.projectedMonthlyCents)} variant="figure" className="text-[clamp(26px,10cqi,32px)] leading-tight text-foreground" />
       <small className={LABEL}>Proventos médios recebidos + estimativa de renda fixa prefixada</small>
@@ -131,7 +131,7 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
         const targetCents = Math.round(Number(goal.target_monthly_amount) * 100);
         const progress = targetCents > 0 ? Math.min(100, snapshot.projectedMonthlyCents / targetCents * 100) : 0;
         const reached = progress >= 100;
-        return <article className={cn("grid min-w-0 gap-2 rounded-card border border-border bg-background p-3", reached && "border-primary")} key={goal.id}>
+        return <article className={cn("grid min-w-0 gap-2 rounded-card border border-border-soft bg-background p-3", reached && "border-primary")} key={goal.id}>
           <div className="flex items-center justify-between"><span className="grid size-9 place-items-center rounded-lg bg-elevated text-[17px]" aria-hidden="true">{goal.icon}</span><IconButton icon={Trash2} iconSize={15} variant="ghost" className="-mr-1.5 size-11 hover:text-negative" label={`Excluir meta ${goal.name}`} onClick={() => void deleteGoal(goal)} disabled={busy} /></div>
           <strong className="text-[13px] font-semibold text-foreground">{goal.name}</strong><b className="text-[13px] font-semibold tabular-nums text-foreground"><Money value={asCents(snapshot.projectedMonthlyCents)} variant="inline" /> <small className="font-normal text-muted-foreground">de <Money value={asCents(targetCents)} variant="inline" /></small></b>
           <GoalProgress mode="goal" compact current={snapshot.projectedMonthlyCents} target={targetCents} label={`Progresso da meta ${goal.name}`} format={money} remainingSuffix="/mês" />

@@ -98,6 +98,9 @@
   --press-scale: .98;
   --press-brightness: 1.1;
   --skeleton-highlight: rgb(255 255 255 / 5.5%);
+  /* Superfícies: borda mais suave e brilho de 1px no topo dos cartões. */
+  --border-soft: color-mix(in srgb, var(--border-subtle) 78%, transparent);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 4%);
 
   /* Contas e cartões: superfícies em camadas (brilho sutil) e cores das bandeiras. */
   --finance-card-border: color-mix(in srgb, var(--border-subtle) 72%, #8c8ca8 28%);
@@ -183,6 +186,8 @@
   --shadow-overlay: 0 24px 64px rgb(9 9 11 / 18%);
   --press-brightness: .95;
   --skeleton-highlight: rgb(255 255 255 / 78%);
+  --border-soft: color-mix(in srgb, var(--border-subtle) 85%, transparent);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(9 9 11 / 4%);
 }
 
 .app-shell *,

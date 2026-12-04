@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { Clock, HandCoins, Undo2 } from "lucide-react";
 import { todayInBrazil } from "../../lib/date";
 import { decimalToCents, formatBrlInput, parseBrlAmount } from "../../lib/money";
 import { Card, DatePicker, EmptyState, FormGrid, FormSheet, FormSubmit, Money, RowItem, RowList, SectionHeader } from "../../components/ui";
@@ -236,7 +237,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
     } finally { setSaving(false); }
   }
 
-  const summaryTile = "@container grid gap-0.5 rounded-card border border-border bg-card p-4";
+  const summaryTile = "@container grid gap-0.5 rounded-card border border-border-soft bg-card shadow-surface p-4";
   const summaryValue = "whitespace-nowrap text-[clamp(16px,11cqi,20px)] font-bold tracking-tight tabular-nums text-foreground";
   const dateBR = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("pt-BR");
   return (
@@ -260,7 +261,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
               <FormSubmit disabled={!ready || saving || liquidAccounts.length===0}>Registrar empréstimo</FormSubmit>
             </FormGrid>
           </FormSheet>
-          {loans.length===0 ? <EmptyState compact>Nenhum valor emprestado em aberto.</EmptyState> : <RowList>{loans.map((loan) => {
+          {loans.length===0 ? <EmptyState icon={HandCoins} compact>Nenhum valor emprestado em aberto.</EmptyState> : <RowList>{loans.map((loan) => {
             const outstanding = outstandingByLoan.get(loan.id) ?? 0n;
             const account = accounts.find((item) => item.id===loan.source_account_id);
             return <RowItem key={loan.id} title={loan.person_name} value={<><Money value={outstanding} variant="inline" className="font-semibold text-foreground" /> a receber</>} meta={<>Emprestado em {dateBR(loan.loan_date)} · Origem: {account?.name ?? "Conta"}</>} />;
@@ -279,7 +280,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
             </FormGrid>
           </FormSheet>
           <div className="flex items-center justify-between gap-3"><strong className="text-body font-semibold text-foreground">Histórico de devoluções</strong><span className="text-caption font-medium text-muted-foreground tabular-nums">{repayments.length}</span></div>
-          {repayments.length===0 ? <EmptyState compact>As devoluções registradas aparecerão aqui.</EmptyState> : <RowList>{repayments.slice(0,8).map((repayment) => <RowItem key={repayment.id} title={loans.find((loan) => loan.id===repayment.loan_id)?.person_name ?? "Empréstimo"} value={money(centsOf(repayment.amount))} meta={dateBR(repayment.received_date)} />)}</RowList>}
+          {repayments.length===0 ? <EmptyState icon={Undo2} compact>As devoluções registradas aparecerão aqui.</EmptyState> : <RowList>{repayments.slice(0,8).map((repayment) => <RowItem key={repayment.id} title={loans.find((loan) => loan.id===repayment.loan_id)?.person_name ?? "Empréstimo"} value={money(centsOf(repayment.amount))} meta={dateBR(repayment.received_date)} />)}</RowList>}
         </Card>
 
         <Card>
@@ -294,7 +295,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
               <FormSubmit disabled={!ready || saving}>Registrar horas extras</FormSubmit>
             </FormGrid>
           </FormSheet>
-          {pendingOvertime.length===0 ? <EmptyState compact>Nenhuma hora extra pendente.</EmptyState> : <RowList className="gap-2">{pendingOvertime.map((entry) => <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          {pendingOvertime.length===0 ? <EmptyState icon={Clock} compact>Nenhuma hora extra pendente.</EmptyState> : <RowList className="gap-2">{pendingOvertime.map((entry) => <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-border bg-input-background p-3 text-[13px] font-normal text-muted-foreground"><input type="checkbox" checked={selectedOvertimeIds.includes(entry.id)} onChange={(event) => setSelectedOvertimeIds((current) => event.target.checked ? [...current,entry.id] : current.filter((id) => id!==entry.id))} /><span className="grid min-w-0"><strong className="text-foreground">{entry.description || "Horas extras"}</strong><small className="text-caption tabular-nums">{Number(entry.hours).toLocaleString("pt-BR")} h · +{Number(entry.premium_percent).toLocaleString("pt-BR")}% · {dateBR(entry.work_date)}</small></span></label>
             <Money value={centsOf(entry.expected_amount)} className="text-[13px] text-foreground" />
           </li>)}</RowList>}

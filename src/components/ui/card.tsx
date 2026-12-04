@@ -17,7 +17,7 @@ type CardProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
  * Sem `title`, é um contêiner simples compatível com o Card do shadcn (use CardHeader/CardContent).
  */
 export function Card({ title, titleId, icon, caption, action, className, children, ...rest }: CardProps) {
-  return <section data-slot="card" className={cn("grid min-w-0 content-start gap-3 rounded-card border border-border bg-card p-4 text-card-foreground lg:gap-4 lg:p-6", className)}
+  return <section data-slot="card" className={cn("grid min-w-0 content-start gap-3 rounded-card border border-border-soft bg-card shadow-surface p-4 text-card-foreground lg:gap-4 lg:p-6", className)}
     aria-labelledby={title && titleId ? titleId : undefined} {...rest}>
     {(title || action) && <SectionHeader title={title} titleId={titleId} icon={icon} caption={caption} action={action} />}
     {children}

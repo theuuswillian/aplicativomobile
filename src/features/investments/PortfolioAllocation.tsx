@@ -42,7 +42,7 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
     return { asset, amount: summary.quantity > 0 ? (manualValue > 0 ? manualValue : summary.costBasisCents / 100) : 0, estimated: asset.current_price == null };
   }).filter((item) => Number.isFinite(item.amount) && item.amount > 0);
 
-  return <div className="grid gap-4 rounded-card border border-border bg-background p-4" aria-label="Distribuição da carteira">
+  return <div className="grid gap-4 rounded-card border border-border-soft bg-background p-4" aria-label="Distribuição da carteira">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-section font-semibold text-foreground">Alocação da carteira</strong><span className="text-caption font-medium text-muted-foreground">Por ativo e classe</span></div>
     {baseRows.length > 0 ? (["BRL", "USD"] as const).map((currency) => {
       const rows = baseRows.filter((item) => item.asset.currency === currency);
