@@ -1,6 +1,6 @@
 # Migração para Tailwind CSS v4 + shadcn/ui
 
-**Status:** Fase 1 publicada (PR #33). Fase 2 concluída na branch `feat/tailwind-fase-2` (PR #34 em rascunho) — ver "Fase 2". Fase 3 planejada abaixo.
+**Status:** Fase 1 (PR #33) e Fase 2 (PR #34) publicadas. Polimento premium (Geist, `Money`, microinterações, superfícies) na branch `feat/premium-polish`. Fase 3 planejada abaixo.
 
 ## Como está montado
 
@@ -58,6 +58,27 @@ Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-exp
   - Ganchos de teste: `.money`, `.money-int`, `.money-cents`, `.money-symbol` e `data-money="positive|negative|zero|masked"`.
 - Textos que não são JSX (rótulos `aria-label`, `title`, opções de `<select>`, legendas compactas de gráfico) continuam com `formatBRL`/`formatCents`.
 - O antigo `NumberTicker` foi removido; use `<Money animate />`.
+
+## Movimento e superfícies (polimento premium)
+
+- **Toque:** botões, links, `summary` e `[role=button]` dentro de `.app-shell` encolhem para `--press-scale` (0,98) e ganham
+  `brightness(--press-brightness)` (1,1 no escuro, 0,95 no claro) enquanto pressionados — regra única em `src/styles/index.css`
+  (camada `components`), com a propriedade `scale` do Tailwind v4. Para excluir um elemento: `data-no-press`.
+- **Troca de tela:** `.panel`, `.reports-panel` e `.overview-grid` entram com `animate-screen-in` (180 ms, opacidade + 6px) quando
+  deixam de estar `hidden`; `.subpanel` só esmaece (160 ms). Sem `key` nem remontagem: formulários abertos não perdem estado.
+- **Folhas e diálogos:** entrada `animate-sheet-in` (200 ms, curva `--ease-sheet`), saída `animate-sheet-out` (140 ms);
+  menus, popovers e dicas continuam com `pop-in/out`.
+- **Esqueleto:** faixa de brilho suave (`--skeleton-highlight`, 1,6 s); parado e sem faixa com "reduzir movimento".
+- **Reduzir movimento:** todas as regras acima ficam em `@media (prefers-reduced-motion: no-preference)`; os componentes Radix usam
+  `motion-reduce:data-[state]:animate-none` (o variante `data-[state]` venceria um `motion-reduce:animate-none` simples).
+  Coberto por `tests/e2e/premium.spec.ts`.
+- **Superfícies:** cartões de seção usam `border-border-soft` + `shadow-surface` (brilho de 1px no topo no escuro, sombra mínima no
+  claro); blocos internos usam só `border-border-soft`. Raios: `rounded-card` (14), `rounded-control` (10), `rounded-lg` (8), `rounded-pill`.
+- **Estados vazios:** sempre `EmptyState` com um ícone do lucide (círculo com borda suave, ícone em `text-primary`), sem ilustrações.
+- **Ícones:** traço 1,75 (2 nos glifos de até 16px), garantido por CSS em `svg.lucide`.
+- **Select:** os `<select>` continuam nativos de propósito — no iPhone e no Android abrem o seletor do sistema, já têm 16px abaixo de
+  1024px, teclado e leitores de tela funcionam, e os formulários/testes dependem do valor nativo. A base em `app.css` desenha a seta,
+  borda, foco e as opções no tema escuro. O `Select` do shadcn fica para listas longas com busca (bancos, categorias já usam combobox).
 
 ## Como adicionar um componente do shadcn/ui ou do 21st.dev
 
