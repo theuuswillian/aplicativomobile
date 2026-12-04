@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayInBrazil } from "../../lib/date";
 import { decimalToCents, formatBrlInput, parseBrlAmount } from "../../lib/money";
-import { Card, DatePicker, EmptyState, FormGrid, FormSheet, FormSubmit, RowItem, RowList, SectionHeader } from "../../components/ui";
+import { Card, DatePicker, EmptyState, FormGrid, FormSheet, FormSubmit, Money, RowItem, RowList, SectionHeader } from "../../components/ui";
 
 type AccountOption = { id: string; name: string; account_type: string };
 type LoanRow = {
@@ -242,8 +242,8 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
   return (
     <section className="receivables-panel grid gap-4" aria-labelledby="receivables-title">
       <div className="receivables-summary grid grid-cols-2 gap-3">
-        <article className={summaryTile}><span className="text-caption font-medium text-muted-foreground">Empréstimos a receber</span><strong className={summaryValue}>{money(totalReceivable)}</strong></article>
-        <article className={summaryTile}><span className="text-caption font-medium text-muted-foreground">Previsão de horas extras</span><strong className={summaryValue}>{money(overtimeForecast)}</strong></article>
+        <article className={summaryTile}><span className="text-caption font-medium text-muted-foreground">Empréstimos a receber</span><strong className={summaryValue}><Money value={totalReceivable} variant="figure" /></strong></article>
+        <article className={summaryTile}><span className="text-caption font-medium text-muted-foreground">Previsão de horas extras</span><strong className={summaryValue}><Money value={overtimeForecast} variant="figure" /></strong></article>
       </div>
       {loadError && <p className="rounded-control border border-border bg-elevated px-4 py-3 text-[13px] text-foreground" role="status">{loadError}</p>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -263,7 +263,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
           {loans.length===0 ? <EmptyState compact>Nenhum valor emprestado em aberto.</EmptyState> : <RowList>{loans.map((loan) => {
             const outstanding = outstandingByLoan.get(loan.id) ?? 0n;
             const account = accounts.find((item) => item.id===loan.source_account_id);
-            return <RowItem key={loan.id} title={loan.person_name} value={<>{money(outstanding)} a receber</>} meta={<>Emprestado em {dateBR(loan.loan_date)} · Origem: {account?.name ?? "Conta"}</>} />;
+            return <RowItem key={loan.id} title={loan.person_name} value={<><Money value={outstanding} variant="inline" className="font-semibold text-foreground" /> a receber</>} meta={<>Emprestado em {dateBR(loan.loan_date)} · Origem: {account?.name ?? "Conta"}</>} />;
           })}</RowList>}
         </Card>
 
@@ -296,7 +296,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
           </FormSheet>
           {pendingOvertime.length===0 ? <EmptyState compact>Nenhuma hora extra pendente.</EmptyState> : <RowList className="gap-2">{pendingOvertime.map((entry) => <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-border bg-input-background p-3 text-[13px] font-normal text-muted-foreground"><input type="checkbox" checked={selectedOvertimeIds.includes(entry.id)} onChange={(event) => setSelectedOvertimeIds((current) => event.target.checked ? [...current,entry.id] : current.filter((id) => id!==entry.id))} /><span className="grid min-w-0"><strong className="text-foreground">{entry.description || "Horas extras"}</strong><small className="text-caption tabular-nums">{Number(entry.hours).toLocaleString("pt-BR")} h · +{Number(entry.premium_percent).toLocaleString("pt-BR")}% · {dateBR(entry.work_date)}</small></span></label>
-            <strong className="text-[13px] font-semibold whitespace-nowrap text-foreground tabular-nums">{money(centsOf(entry.expected_amount))}</strong>
+            <Money value={centsOf(entry.expected_amount)} className="text-[13px] text-foreground" />
           </li>)}</RowList>}
           {pendingOvertime.length > 0 && <form className="grid gap-3 border-t border-border pt-3" onSubmit={(event) => { event.preventDefault(); void convertOvertime(); }}>
             <label>Receber na conta<select value={overtimeAccountId} onChange={(event) => setOvertimeAccountId(event.target.value)} required><option value="">Selecione</option>{liquidAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>

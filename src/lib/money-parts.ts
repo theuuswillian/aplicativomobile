@@ -63,3 +63,8 @@ export function flowCents(kind: string, amount: string | number | bigint | null 
   const absolute = cents < 0n ? -cents : cents;
   return kind === "expense" ? -absolute : absolute;
 }
+
+/** Valor absoluto em centavos. */
+export function absCents(cents: bigint): bigint {
+  return cents < 0n ? -cents : cents;
+}
