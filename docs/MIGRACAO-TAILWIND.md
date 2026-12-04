@@ -19,7 +19,7 @@
 ### Primitivas disponíveis (`@/components/ui`)
 `Button`/`IconButton`, `Card` + `SectionHeader`, `Badge`, `Dialog`/`Modal`, `Skeleton`/`KpiSkeleton`/`ListSkeleton`, `ProgressBar`,
 `EmptyState`, `KpiCard`, `Sparkline`, `DropdownMenu`, `ActionsMenu` (botão ⋯), `Popover`, `Tooltip` + `InfoTip`, `Tabs` (pílula deslizante),
-`Toaster` + `toast` + `toastWithUndo`, `NumberTicker`, `Calendar` (pt-BR), `DatePicker`/`MonthPicker`.
+`Toaster` + `toast` + `toastWithUndo`, `Money`, `Calendar` (pt-BR), `DatePicker`/`MonthPicker`, `FormSheet`/`FormGrid`/`RowList`/`Disclosure`.
 
 Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-export-components`): as variantes `cva` ficam em
 `button-variants.ts` / `badge-variants.ts` e `toast`/`toastWithUndo` em `toast.ts`. Importe tudo pelo índice `@/components/ui`.
@@ -31,7 +31,7 @@ Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-exp
    `border-border`, `ring-ring` etc. (lista completa em `@theme inline`, `src/styles/index.css`).
 2. **Nenhum hex em `.tsx`** — nem em string (`"#10b981"`), nem em classe arbitrária (`bg-[#10b981]`). Cor nova = variável nova em
    `tokens.css` (tema escuro **e** claro) + nome em `@theme inline`. Os testes `tests/source-guards.test.ts` barram hex e paleta padrão.
-3. **Valores** sempre com `tabular-nums`; valores em destaque também com `whitespace-nowrap` e fonte fluida
+3. **Valores** sempre pelo componente `Money` (ver "Valores e fonte") e com `tabular-nums`; valores em destaque também com `whitespace-nowrap` e fonte fluida
    (`text-[clamp(...cqi...)]` dentro de `@container`) em vez de quebrar "R$ 10.300," / "00".
 4. **Campos** com 16px abaixo de 1024px (evita zoom do iOS) — já garantido por `.app-shell input` em `app.css`.
 5. **Toque**: alvos de 44px (`min-h-11`, `size-11`) no celular.
@@ -40,6 +40,24 @@ Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-exp
 7. **Classes de teste**: ao migrar uma tela, mantenha as classes que os testes e2e procuram (ex.: `.overview-hero`,
    `.overview-balance-value`, `.kpi-grid .kpi-card`, `.sidebar`, `.screen-header`) ao lado dos utilitários; depois apague a regra
    antiga correspondente em `app.css`.
+
+## Valores e fonte (polimento premium)
+
+- **Fonte:** Geist Sans e Geist Mono auto-hospedadas (`@fontsource-variable/geist` e `geist-mono`, OFL-1.1), só o subconjunto latino,
+  declaradas em `src/styles/fonts.css`. O build injeta `<link rel="preload">` da Geist Sans (plugin em `vite.config.ts`) e o
+  Service Worker (`public/sw.js`, `CACHE_NAME` v13) pré-carrega os `.woff2` referenciados pela folha, então a fonte funciona offline.
+  `font-mono` (Geist Mono) fica para finais de cartão e códigos; valores usam a Geist Sans com `tabular-nums`.
+- **`Money`** (`@/components/ui` → `money.tsx`, regras puras em `src/lib/money-parts.ts`): mesmo contrato de `formatBRL`
+  (bigint = centavos; número ou texto = reais), sem ponto flutuante. Divide o valor em sinal, símbolo, inteiro e centavos:
+  - `variant`: `display` (saldo principal), `figure` (totais de seção), `row` (linhas, padrão) e `inline` (texto corrido, herda tudo);
+  - `tone`: `inherit` (símbolo e centavos em cor secundária), `auto` (verde/vermelho pelo sinal), `positive`, `negative`, `foreground`, `muted`;
+  - `sign`: `auto` (só "−"), `always` ("+"/"−", ex.: recorrências e importação) ou `never`;
+  - `masked`: "Ocultar saldos" mostra `R$ ••••••`;
+  - `animate`: rola o valor ao mudar, nunca na primeira exibição nem com `prefers-reduced-motion`; leitores de tela leem só o valor final.
+  - O texto final é igual ao formatado (`−R$ 1.234,56`, sinal tipográfico U+2212), então buscas e testes continuam funcionando.
+  - Ganchos de teste: `.money`, `.money-int`, `.money-cents`, `.money-symbol` e `data-money="positive|negative|zero|masked"`.
+- Textos que não são JSX (rótulos `aria-label`, `title`, opções de `<select>`, legendas compactas de gráfico) continuam com `formatBRL`/`formatCents`.
+- O antigo `NumberTicker` foi removido; use `<Money animate />`.
 
 ## Como adicionar um componente do shadcn/ui ou do 21st.dev
 
@@ -63,7 +81,7 @@ Arquivos `.tsx` de `ui/` exportam só componentes (regra `react-refresh/only-exp
   Editar/Excluir de contas e cartões no menu ⋯; exclusão de lançamento com "Desfazer" (5 s; confirma ao sair da página/conta);
   textos de Conexões, Investimentos e Relatórios encurtados (detalhes em ⓘ); Metas com formulários de empréstimo, devolução e
   horas extras atrás de botões.
-- Visão Geral (`DashboardOverview`, `OverviewHero`) em Tailwind, com `NumberTicker`, esqueletos no formato real, grade bento
+- Visão Geral (`DashboardOverview`, `OverviewHero`) em Tailwind, com valores animados (hoje `Money`), esqueletos no formato real, grade bento
   ≥1024px, cartão de boas-vindas para conta nova, abas 6/12 meses no Fluxo mensal.
 - Relatórios em Tailwind, valores sem quebra e com fonte fluida.
 - Regras antigas sem uso removidas de `app.css` (verificado por varredura de classes em `src/`, `index.html` e `tests/`).
