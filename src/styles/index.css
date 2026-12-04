@@ -55,18 +55,21 @@
   --shadow-overlay: 0 24px 64px rgb(0 0 0 / 55%);
   --ease-out-soft: cubic-bezier(.2, .8, .2, 1);
 
-  --animate-shimmer: gv-tw-shimmer 1.4s ease-in-out infinite;
-  --animate-fade-in: gv-tw-fade-in .15s ease both;
-  --animate-fade-out: gv-tw-fade-out .12s ease both;
+  --ease-sheet: cubic-bezier(.32, .72, 0, 1);
+  --animate-shimmer: gv-tw-shimmer 1.6s cubic-bezier(.4, 0, .6, 1) infinite;
+  --animate-fade-in: gv-tw-fade-in .16s ease-out both;
+  --animate-fade-out: gv-tw-fade-out .14s ease-in both;
+  --animate-sheet-out: gv-tw-sheet-out .14s ease-in both;
+  --animate-screen-in: gv-tw-screen-in .18s var(--ease-out-soft) backwards;
   --animate-pop-in: gv-tw-pop-in .16s var(--ease-out-soft) both;
   --animate-pop-out: gv-tw-pop-out .1s ease both;
-  --animate-sheet-in: gv-tw-sheet-in .2s var(--ease-out-soft) both;
+  --animate-sheet-in: gv-tw-sheet-in .2s var(--ease-sheet) both;
   --animate-draw: gv-tw-draw 900ms var(--ease-out-soft) both;
   --animate-bar-grow: gv-tw-grow .5s var(--ease-out-soft) both;
   --animate-donut-in: gv-tw-donut 800ms var(--ease-out-soft) both;
   --animate-celebrate: gv-tw-celebrate 900ms ease-out 1;
 
-  @keyframes gv-tw-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @keyframes gv-tw-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
   @keyframes gv-tw-fade-in { from { opacity: 0; } to { opacity: 1; } }
   @keyframes gv-tw-fade-out { from { opacity: 1; } to { opacity: 0; } }
   @keyframes gv-tw-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
@@ -75,7 +78,9 @@
   @keyframes gv-tw-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
   @keyframes gv-tw-donut { from { opacity: 0; transform: rotate(-120deg) scale(.85); } to { opacity: 1; transform: none; } }
   @keyframes gv-tw-celebrate { 0% { transform: scale(.6) rotate(-20deg); opacity: 0; } 60% { transform: scale(1.25) rotate(8deg); opacity: 1; } 100% { transform: none; } }
-  @keyframes gv-tw-sheet-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @keyframes gv-tw-sheet-in { from { opacity: 0; transform: translateY(24px) scale(.985); } to { opacity: 1; transform: none; } }
+  @keyframes gv-tw-sheet-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(12px); } }
+  @keyframes gv-tw-screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
 
 /* Tokens → nomes do shadcn/ui e do GranaViva. "inline" usa a variável de tokens.css diretamente,
@@ -159,11 +164,43 @@
 
 /* Utilitários próprios */
 @utility skeleton-shimmer {
-  background: linear-gradient(90deg, var(--bg-elevated) 0%, var(--border-subtle) 50%, var(--bg-elevated) 100%);
+  background-color: var(--bg-elevated);
+  background-image: linear-gradient(100deg, transparent 25%, var(--skeleton-highlight) 50%, transparent 75%);
+  background-repeat: no-repeat;
   background-size: 200% 100%;
   animation: var(--animate-shimmer);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+  }
 }
 @utility safe-px {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/*
+ * Microinterações (sem bibliotecas): toque com escala + brilho, entrada de tela em até 180ms.
+ * Tudo fica dentro de "no-preference": com "reduzir movimento" nada escala, clareia ou desliza.
+ * A escala usa a propriedade `scale` (a mesma dos utilitários do Tailwind v4), então não soma com `translate`.
+ */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .app-shell :where(button, [role="button"], a[href], summary, [data-pressable]) {
+      transition-property: scale, filter, background-color, border-color, color, box-shadow, opacity;
+      transition-duration: 160ms;
+      transition-timing-function: var(--ease-out-soft);
+    }
+    .app-shell :where(button, [role="button"], a[href], summary, [data-pressable]):where(:not(:disabled, [aria-disabled="true"], [data-no-press])):active {
+      scale: var(--press-scale);
+      filter: brightness(var(--press-brightness));
+      transition-duration: 70ms;
+    }
+    .app-shell :is(.panel, .reports-panel, .overview-grid):not([hidden]) {
+      animation: var(--animate-screen-in);
+    }
+    .app-shell .subpanel:not([hidden]) {
+      animation: gv-tw-fade-in .16s ease-out backwards;
+    }
+  }
 }

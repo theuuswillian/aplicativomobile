@@ -6,7 +6,7 @@ import { cva } from "class-variance-authority";
  * componentes do 21st.dev funcionem sem adaptação, e as do GranaViva (primary, quiet, danger).
  */
 export const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent text-sm font-semibold leading-tight no-underline transition-[background-color,border-color,color,transform] duration-150 select-none active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 [&_svg]:shrink-0",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent text-sm font-semibold leading-tight no-underline transition-[background-color,border-color,color,scale,filter,box-shadow] duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

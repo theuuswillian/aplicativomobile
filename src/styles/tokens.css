@@ -94,6 +94,10 @@
   --text-xl: 20px;
   --text-kpi: clamp(26px, 2.2vw + 14px, 32px);
   --transition-fast: 150ms ease;
+  /* Microinterações: toque (escala + brilho) e brilho do esqueleto. */
+  --press-scale: .98;
+  --press-brightness: 1.1;
+  --skeleton-highlight: rgb(255 255 255 / 5.5%);
 
   /* Contas e cartões: superfícies em camadas (brilho sutil) e cores das bandeiras. */
   --finance-card-border: color-mix(in srgb, var(--border-subtle) 72%, #8c8ca8 28%);
@@ -177,6 +181,8 @@
   --brand-jcb: #0b4ea2;
   --brand-unionpay: #9f1239;
   --shadow-overlay: 0 24px 64px rgb(9 9 11 / 18%);
+  --press-brightness: .95;
+  --skeleton-highlight: rgb(255 255 255 / 78%);
 }
 
 .app-shell *,

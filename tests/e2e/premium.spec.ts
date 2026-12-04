@@ -61,6 +61,71 @@ test.describe("autenticado", () => {
     await expect(page.locator("#gastos-recorrencias .money", { hasText: "1.800,00" }).first()).toHaveText(/^−R\$\s1\.800,00$/);
   });
 
+  test("microinterações: toque com escala e brilho, tela entra em até 200ms e folha desliza", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await signIn(page);
+    await page.goto("/");
+    await expect(page.locator(".overview-balance-value")).toBeVisible();
+    await navigate(page, "lancamentos");
+    const panel = page.locator("#gastos");
+    await expect(panel.locator(".transaction-day").first()).toBeVisible();
+    const screen = await panel.evaluate((element) => ({ name: getComputedStyle(element).animationName, duration: getComputedStyle(element).animationDuration }));
+    expect(screen.name).toBe("gv-tw-screen-in");
+    expect(Number.parseFloat(screen.duration)).toBeLessThanOrEqual(0.2);
+
+    const trigger = page.locator("#gastos-lancamentos").getByRole("button", { name: "Novo lançamento" });
+    await trigger.scrollIntoViewIfNeeded();
+    const box = await trigger.boundingBox();
+    if (!box) throw new Error("Botão Novo lançamento sem caixa");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect.poll(() => trigger.evaluate((element) => getComputedStyle(element).scale)).toBe("0.98");
+    expect(await trigger.evaluate((element) => getComputedStyle(element).filter)).toContain("brightness");
+    await page.mouse.up();
+    const dialog = page.getByRole("dialog", { name: "Nova despesa" });
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((element) => getComputedStyle(element).animationName)).toBe("gv-tw-sheet-in");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("movimento reduzido: sem escala no toque, sem entrada de tela, esqueleto parado e folha sem animação", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    let release: () => void = () => undefined;
+    const holdTransactions = new Promise<void>((resolve) => { release = resolve; });
+    await signIn(page, { holdTransactions });
+    await page.goto("/");
+    await navigate(page, "lancamentos");
+    const section = page.locator("#gastos-lancamentos");
+    const skeleton = section.locator("[data-slot=skeleton]").first();
+    await expect(skeleton).toBeVisible();
+    expect(await skeleton.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    expect(await skeleton.evaluate((element) => getComputedStyle(element).backgroundImage)).toBe("none");
+    release();
+    await expect(section.locator(".transaction-day").first()).toBeVisible({ timeout: 15_000 });
+    expect(await page.locator("#gastos").evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    expect(await section.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+
+    const trigger = section.getByRole("button", { name: "Novo lançamento" });
+    await trigger.scrollIntoViewIfNeeded();
+    const box = await trigger.boundingBox();
+    if (!box) throw new Error("Botão Novo lançamento sem caixa");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    expect(await trigger.evaluate((element) => getComputedStyle(element).scale)).toBe("none");
+    expect(await trigger.evaluate((element) => getComputedStyle(element).filter)).toBe("none");
+    await page.mouse.up();
+    const dialog = page.getByRole("dialog", { name: "Nova despesa" });
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    expect(await page.locator("[data-slot=dialog-overlay]").evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+
   test("capturas r11 com dados fictícios", async ({ page }, testInfo) => {
     test.skip(!SHOTS || !["chromium-iphone", "chromium-desktop"].includes(testInfo.project.name), "capturas só com GRANAVIVA_SHOTS_DIR");
     test.setTimeout(90_000);

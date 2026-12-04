@@ -12,7 +12,7 @@ export const PopoverClose = PopoverPrimitive.Close;
 export function PopoverContent({ className, align = "start", sideOffset = 6, ...props }: ComponentProps<typeof PopoverPrimitive.Content>) {
   return <PopoverPrimitive.Portal container={portalContainer()}>
     <PopoverPrimitive.Content data-slot="popover-content" align={align} sideOffset={sideOffset} collisionPadding={8}
-      className={cn("z-[80] rounded-card border border-border bg-popover p-3 text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in", className)}
+      className={cn("z-[80] rounded-card border border-border bg-popover p-3 text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in motion-reduce:data-[state]:animate-none", className)}
       {...props} />
   </PopoverPrimitive.Portal>;
 }
