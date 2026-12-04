@@ -23,6 +23,8 @@ import { parseCsvStatement, parseOfxStatement, planImportBatch } from "./domain/
 import { calculateAccountBalance, calculateCardCommittedLimitCents, calculateInvoice, type InvoicePayment, type LedgerEntry } from "./domain/finance";
 import type { AccountBalanceRpcRow, AccountRow, BudgetRow, BudgetSpendRow, CardInvoiceInstallmentRow, CardInvoicePaymentRow, CardRow, CategoryRow, FinancialSummary, GoalContributionRow, GoalRow, ImportPreviewRow, IncomeEventRow, InvestmentAssetRow, InvestmentOperationRow, Profile, PushSubscriptionRow, RadarAlert, RadarFireRow, ReceiptDraft, ReceiptFileRow, RecurrenceRow, Theme, TransactionRow, WhatsappLinkState } from "./types/app";
 import { ReceivablesPanel } from "./features/receivables/ReceivablesPanel";
+import { ResetDataSection } from "./features/settings/ResetDataSection";
+import { requestDataReset, resetNotice } from "./features/settings/reset-data";
 import { IncomeGoalsPanel } from "./features/income-goals/IncomeGoalsPanel";
 import { DashboardOverview } from "./features/dashboard/DashboardOverview";
 import { WelcomeScreen } from "./features/auth/WelcomeScreen";
@@ -208,6 +210,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [receiptAccountId, setReceiptAccountId] = useState("");
   const [dataLoaded, setDataLoaded] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  /** Muda depois de "Apagar todos os dados" para remontar os painéis que carregam os próprios dados. */
+  const [dataResetVersion, setDataResetVersion] = useState(0);
   const [coreLoadError, setCoreLoadError] = useState<string | null>(null);
   const [unavailableModules, setUnavailableModules] = useState<readonly OptionalModule[]>([]);
   const retryLoad = () => { setCoreLoadError(null); setReloadToken((value) => value + 1); };
@@ -222,6 +226,24 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   useEffect(() => {
     try { window.localStorage.setItem(THEME_STORAGE_KEY, theme); } catch { /* sessão continua funcional */ }
   }, [theme]);
+
+  /**
+   * Limpa da tela todos os dados financeiros, seleções e rascunhos de formulário. Usado ao sair da conta,
+   * ao trocar de usuário e depois de "Apagar todos os dados" (perfil, preferências e vínculos ficam).
+   */
+  const clearFinancialState = useCallback(() => {
+    setAlerts([]); setRadarFires([]); setAccounts([]); setCards([]); setInvoicePayments([]); setCardInstallments([]); setFinancialSummary(null); setLedgerAccountBalances(null);
+    setCategories([]); setRecurrences([]); setBudgets([]); setGoals([]); setGoalContributions([]); setInvestmentAssets([]); setInvestmentOperations([]); setManualPriceInputs({}); setIncomeEvents([]); setIncomeSettlementReady(false);
+    setIncomeAssetId(""); setIncomeAmount(""); setIncomeReferenceDate(todayInBrazil()); setIncomePaymentDate(""); setIncomeDestinationAccountId("");
+    setInvestmentAssetId(""); setInvestmentQuantity(""); setInvestmentUnitPrice(""); setInvestmentFees("0,00"); setInvestmentDate(todayInBrazil()); setInvestmentDialog(null); setConfirmDeleteAssetId(null);
+    setAccountInstitutionKey(""); setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth(""); setGoalContributionAmounts({});
+    setImportFormat("CSV"); setImportDestinationType("account"); setImportDestinationId(""); setImportFileName(""); setImportPreview([]);
+    setBudgetSpend([]); setTransactions([]); setTxCategoryId(""); setBudgetCategoryId(""); setBudgetLimit("");
+    setRecurrenceCategoryId(""); setRecurrenceAccountId(""); setRecurrenceCardId(""); setRecurrenceName(""); setRecurrenceAmount(""); setRecurrenceEnd(""); setRecurrenceStart(todayInBrazil());
+    setTxAccountId(""); setTxCardId(""); setTxInstallmentCount("1"); setReceiptAccountId(""); setEditingTransactionId(null); setExpandedTransactionId(null);
+    setInvoicePaymentCardId(""); setInvoicePaymentAccountId(""); setInvoicePaymentOpenCardId(null); setEditingAccountId(null); setEditingCardId(null); setFormSheet(null);
+    setReceiptDraft(null); setReceiptFile(null); setReceiptFiles([]); setReceiptConsent(false);
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -241,15 +263,14 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setNotice("");
       if (event === "PASSWORD_RECOVERY") { setRecoveryMode(true); setActiveTab("conta"); }
       if (!nextSession || (event === "SIGNED_IN" && userChanged)) {
-        setProfile(null); setAlerts([]); setRadarFires([]); setAccounts([]); setCards([]); setCategories([]); setRecurrences([]); setBudgets([]); setGoals([]); setGoalContributions([]); setInvestmentAssets([]); setInvestmentOperations([]); setManualPriceInputs({}); setIncomeEvents([]); setPushSubscriptions([]); setWhatsappLink(null); setWhatsappLinkCode(""); setWhatsappSummaryEnabled(false); setIncomeAssetId(""); setIncomeAmount(""); setIncomeReferenceDate(todayInBrazil()); setIncomePaymentDate(""); setInvestmentAssetId(""); setInvestmentQuantity(""); setInvestmentUnitPrice(""); setInvestmentFees("0,00"); setInvestmentDate(todayInBrazil()); setInvestmentDialog(null); setConfirmDeleteAssetId(null); setAccountInstitutionKey(""); setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth(""); setGoalContributionAmounts({}); setImportFormat("CSV"); setImportDestinationType("account"); setImportDestinationId(""); setImportFileName(""); setImportPreview([]); setBudgetSpend([]); setTransactions([]); setTxCategoryId(""); setBudgetCategoryId(""); setBudgetLimit(""); setRecurrenceCategoryId(""); setRecurrenceAccountId(""); setRecurrenceCardId(""); setRecurrenceName(""); setRecurrenceAmount(""); setRecurrenceEnd(""); setRecurrenceStart(todayInBrazil());
-        setTxAccountId(""); setTxCardId(""); setTxInstallmentCount("1"); setReceiptAccountId(""); setEditingTransactionId(null);
+        clearFinancialState();
+        setProfile(null); setPushSubscriptions([]); setWhatsappLink(null); setWhatsappLinkCode(""); setWhatsappSummaryEnabled(false);
         setAssistantAnswer(""); setAssistantQuestion(""); setAssistantConsent(false);
-        setReceiptDraft(null); setReceiptFile(null); setReceiptFiles([]); setReceiptConsent(false);
         setDataLoaded(false); setCoreLoadError(null); setUnavailableModules([]);
       }
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
-  }, []);
+  }, [clearFinancialState]);
 
   useEffect(() => {
     const client = supabase;
@@ -629,6 +650,31 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         : "Conta excluída no servidor, mas não foi possível limpar o cache financeiro deste dispositivo.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
+  }
+
+  /** "Apagar todos os dados": limpa no servidor, no cache local e na tela, mantendo a conta. Lança Error para o diálogo. */
+  async function resetPersonalData() {
+    if (!supabase || !session) throw new Error("Entre novamente para apagar os dados.");
+    const client = supabase;
+    const userId = session.user.id;
+    // Exclusões de lançamento aguardando "Desfazer" vão antes, para não chegarem depois do reset.
+    flushPendingTransactionDeletes();
+    setBusy(true);
+    try {
+      const result = await requestDataReset((name, options) => client.functions.invoke(name, options));
+      let cacheCleared = true;
+      try { await clearFinancialRecordsForUser(userId); } catch { cacheCleared = false; }
+      clearFinancialState();
+      setDataLoaded(false); setCoreLoadError(null);
+      setDataResetVersion((version) => version + 1);
+      setReloadToken((value) => value + 1);
+      goTo("inicio");
+      const outcome = resetNotice(result);
+      const cacheWarning = cacheCleared ? undefined : "Não foi possível limpar o cache financeiro deste dispositivo.";
+      const description = [outcome.description, cacheWarning].filter(Boolean).join(" ") || undefined;
+      if (outcome.tone === "warning" || cacheWarning) toast.warning(outcome.message, { description });
+      else toast.success(outcome.message, { description });
+    } finally { setBusy(false); }
   }
 
   async function handleSignOut() {
@@ -1998,6 +2044,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               </div>
               <p className="helper-text m-0">A exportação inclui metadados dos comprovantes; os arquivos podem ser abertos individualmente no histórico. A exclusão exige autenticação recente (últimos 15 minutos), remove comprovantes do Storage e apaga os dados vinculados à conta. Essa ação não pode ser desfeita.</p>
               </Disclosure>
+              <ResetDataSection busy={busy} onExport={() => void exportPersonalData()} onReset={resetPersonalData} />
               <Button variant="danger" icon={LogOut} className="account-signout-button min-h-11 w-full lg:min-h-10" onClick={() => void handleSignOut()} disabled={busy}>Sair da conta</Button>
             </section>
             <section className="panel" id="patrimonio" hidden={activeTab !== "patrimonio"} aria-labelledby="radar-title">
@@ -2014,6 +2061,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 busy={busy}
               />
               {signedIn && supabase && session && <IncomeGoalsPanel
+                key={`income-goals-${dataResetVersion}`}
                 client={supabase}
                 userId={session.user.id}
                 assets={investmentAssets}
@@ -2137,7 +2185,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 })}</ul>}
                 <p className="helper-text m-0">O valor planejado por mês não conta como dinheiro guardado.</p>
               </section>
-              {signedIn && supabase && session && <ReceivablesPanel client={supabase} userId={session.user.id} accounts={accounts} onNotice={setNotice} onLedgerChange={requestLedgerRefresh} />}
+              {signedIn && supabase && session && <ReceivablesPanel key={`receivables-${dataResetVersion}`} client={supabase} userId={session.user.id} accounts={accounts} onNotice={setNotice} onLedgerChange={requestLedgerRefresh} />}
             </section>
             <section className="panel" id="gastos" hidden={activeTab !== "gastos"} aria-labelledby="accounts-title">
               <h2 id="accounts-title" className="sr-only">Gastos: lançamentos, contas, cartões e orçamentos</h2>
