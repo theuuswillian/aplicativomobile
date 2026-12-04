@@ -2,11 +2,9 @@ import type { ReactNode } from "react";
 import { Banknote, Landmark, Pencil, Trash2, TrendingUp, Wallet } from "lucide-react";
 import type { AccountRow, CardRow } from "../../types/app";
 import type { BankCatalogEntry } from "../../data/bank-catalog";
-import { ActionsMenu, ProgressBar } from "../../components/ui";
+import { ActionsMenu, Money, ProgressBar } from "../../components/ui";
 import { cn } from "../../lib/utils";
 
-const brl = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-const HIDDEN = "••••••";
 
 /** Superfície premium compartilhada por contas e cartões (brilho no topo, sombra em camadas, leve elevação no hover). */
 const SURFACE = "relative isolate grid min-w-0 overflow-hidden rounded-card border border-(--finance-card-border) [box-shadow:var(--finance-card-shadow)] transition-[border-color,box-shadow,transform] duration-200 before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-px before:[background:var(--finance-sheen)] before:opacity-80 before:content-[''] hover:border-primary/40 hover:[box-shadow:var(--finance-card-shadow-hover)] motion-safe:hover:-translate-y-0.5";
@@ -47,7 +45,7 @@ export function AccountCard({ account, bank, balance, balancesHidden, busy, onEd
     </div>
     <div className="@container grid gap-1 border-t border-border pt-3">
       <span className="text-caption font-medium text-muted-foreground">Saldo atual</span>
-      <b className="text-[clamp(20px,11cqi,28px)] leading-tight font-bold tracking-[-.035em] whitespace-nowrap text-foreground tabular-nums">{balancesHidden ? HIDDEN : brl(balance)}</b>
+      <Money className="text-[clamp(22px,11cqi,30px)] leading-tight text-foreground" variant="figure" value={balance} masked={balancesHidden} />
     </div>
   </article>;
 }
@@ -110,21 +108,21 @@ export function CreditCardTile({ card, issuerLogo, used, balancesHidden, busy, i
       </span>
     </div>
     <strong className="mt-2 truncate text-body font-semibold text-foreground">{card.name}</strong>
-    <small className="finance-card-institution truncate text-caption text-muted-foreground">{card.institution_name} · final {card.last_four}</small>
+    <small className="finance-card-institution truncate text-caption text-muted-foreground">{card.institution_name} · final <span className="font-mono tracking-[.02em]">{card.last_four}</span></small>
     <div className="@container mt-3 grid gap-0.5">
       <span className="text-caption font-medium text-muted-foreground">Limite disponível</span>
-      <b className="text-[clamp(20px,10cqi,26px)] leading-tight font-bold tracking-[-.02em] whitespace-nowrap text-foreground tabular-nums">{balancesHidden ? HIDDEN : brl(available)}</b>
+      <Money className="text-[clamp(22px,10cqi,28px)] leading-tight text-foreground" variant="figure" value={available} masked={balancesHidden} />
     </div>
     <ProgressBar className="finance-limit-track mt-2" value={total > 0 ? Math.min(100, ratio * 100) : 0} label={`Limite usado do cartão ${card.name}`} tone={ratio >= 0.9 ? "negative" : ratio >= 0.7 ? "warning" : "accent"} />
     <div className="mt-1 flex justify-between gap-2 text-caption text-muted-foreground tabular-nums">
-      <span>Usado {balancesHidden ? HIDDEN : brl(used)}</span><span>Total {balancesHidden ? HIDDEN : brl(total)}</span>
+      <span>Usado <Money value={used} variant="inline" masked={balancesHidden} /></span><span>Total <Money value={total} variant="inline" masked={balancesHidden} /></span>
     </div>
     <small className="mt-0.5 text-caption text-muted-foreground">Fecha dia {card.closing_day} · Vence dia {card.due_day}</small>
     <div className="finance-card-invoice mt-3.5 grid min-w-0 gap-3 rounded-[18px] border border-(--finance-card-border) p-3.5 [background:var(--finance-invoice-bg)]">
       <div className="grid min-w-0 grid-cols-1 items-center gap-x-3 gap-y-2 text-caption text-muted-foreground min-[421px]:grid-cols-[minmax(0,1fr)_auto]">
         <span className="min-w-0 leading-[1.45]">Fatura · fechamento {invoiceClosingLabel}</span>
         <strong className="inline-flex min-w-0 flex-wrap items-baseline gap-1 text-[15px] font-semibold text-foreground tabular-nums min-[421px]:justify-end min-[421px]:text-right">
-          {balancesHidden ? HIDDEN : brl(invoiceRemaining)} <small className="text-[10px] font-medium whitespace-nowrap text-muted-foreground">em aberto</small>
+          <Money value={invoiceRemaining} masked={balancesHidden} /> <small className="text-[10px] font-medium whitespace-nowrap text-muted-foreground">em aberto</small>
         </strong>
       </div>
       <button className="finance-pay-invoice-button inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-control border border-primary-foreground/10 bg-primary px-4 text-sm font-semibold tracking-[.01em] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/14%),0_5px_14px_rgb(0_0_0/12%)] transition-[filter,transform] duration-150 hover:not-disabled:brightness-110 motion-safe:hover:not-disabled:-translate-y-px disabled:cursor-not-allowed disabled:opacity-50"

@@ -38,7 +38,7 @@ export function KpiCard({ label, value, icon: Icon, trend, hint, action, classNa
       <span className="min-w-0 truncate text-caption font-medium text-muted-foreground">{label}</span>
       {action ?? (Icon && <span className={cn("grid size-8 shrink-0 place-items-center rounded-control", highlight ? "bg-primary-soft text-primary" : "bg-elevated text-muted-foreground")} aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>)}
     </div>
-    <strong className={cn("text-[clamp(24px,12cqi,30px)] leading-[1.15] font-bold tracking-tight whitespace-nowrap text-foreground tabular-nums", valueClassName)}>{value}</strong>
+    <strong className={cn("text-[clamp(24px,12cqi,30px)] leading-[1.15] font-semibold tracking-tight whitespace-nowrap text-foreground tabular-nums", valueClassName)}>{value}</strong>
     <div className={cn("flex min-h-[22px] items-center gap-1.5 text-caption font-medium text-muted-foreground", spark && spark.length > 1 ? "flex-nowrap items-end" : "flex-wrap")}>
       {trend && <span className={cn("inline-flex items-center gap-0.5 rounded-pill px-1.5 py-0.5 font-semibold tabular-nums", good === null ? "bg-elevated text-muted-foreground" : good ? "bg-positive-soft text-positive" : "bg-negative-soft text-negative-on-soft")}>
         {direction === "up" ? <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" /> : direction === "down" ? <ArrowDownRight size={14} strokeWidth={1.75} aria-hidden="true" /> : null}

@@ -29,7 +29,7 @@ export function DonutChart({ segments, label, centerValue, centerCaption, size =
         return element;
       })}
     </svg>
-    <span className="absolute inset-0 grid place-content-center justify-items-center text-center" aria-hidden="true"><strong className="text-[13px] font-bold tabular-nums text-foreground">{centerValue}</strong>{centerCaption && <small className="text-[11px] text-muted-foreground">{centerCaption}</small>}</span>
+    <span className="absolute inset-0 grid place-content-center justify-items-center text-center" aria-hidden="true"><strong className="text-[14px] font-semibold tracking-[-0.02em] tabular-nums text-foreground">{centerValue}</strong>{centerCaption && <small className="text-[11px] text-muted-foreground">{centerCaption}</small>}</span>
   </div>;
 }
 

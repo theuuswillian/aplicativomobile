@@ -3,11 +3,12 @@ import { FileText, Pencil, Plus, ReceiptText, SearchX, Trash2 } from "lucide-rea
 import type { AccountRow, CardRow, CategoryRow, TransactionRow } from "../../types/app";
 import { formatDateBR } from "../../lib/date";
 import { formatBRL } from "../../lib/money";
+import { flowCents } from "../../lib/money-parts";
 import { expensesByCategory } from "../../lib/finance-metrics";
 import { TransactionGlyph } from "../../components/transactions/TransactionGlyph";
 import { DonutChart } from "../../components/charts/DonutChart";
 import { CHART_PALETTE } from "../../components/charts/palette";
-import { ActionsMenu, Badge, Button, EmptyState, ListSkeleton, SectionHeader, Skeleton, type ActionsMenuItem } from "../../components/ui";
+import { ActionsMenu, Badge, Button, EmptyState, ListSkeleton, Money, SectionHeader, Skeleton, type ActionsMenuItem } from "../../components/ui";
 import { cn } from "../../lib/utils";
 import { FILTERS, PAYMENT_LABEL, STATUS_LABEL, dayLabel, dayNet, groupByDay, matchesFilter, type TransactionFilter } from "./transaction-groups";
 
@@ -110,7 +111,7 @@ export function TransactionsList({ hidden, loading, today, transactions, categor
           <header className="transaction-day-header sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-[2] flex items-center justify-between gap-3 border-y border-border bg-elevated/95 px-4 py-1.5 backdrop-blur-sm lg:top-0 lg:px-6">
             <h3 id={headingId} className="m-0 text-caption font-semibold tracking-wide text-muted-foreground uppercase">{dayLabel(group.day, today)}<span className="sr-only">, {formatDateBR(group.day)}</span></h3>
             <span className={cn("day-total text-caption font-semibold whitespace-nowrap tabular-nums", net > 0 ? "text-positive" : net < 0 ? "text-foreground" : "text-muted-foreground")} aria-label={`Saldo do dia ${net < 0 ? "−" : net > 0 ? "+" : ""}${formatBRL(Math.abs(net))}`}>
-              {net > 0 ? "+" : net < 0 ? "−" : ""}{formatBRL(Math.abs(net))}
+              <Money value={net} sign="always" variant="inline" />
             </span>
           </header>
           <ul className="transaction-list m-0 grid list-none p-0">{group.items.map((item) => {
@@ -136,9 +137,8 @@ export function TransactionsList({ hidden, loading, today, transactions, categor
                   <small className="truncate text-caption text-muted-foreground">{subtitle}</small>
                 </span>
                 <span className="grid shrink-0 justify-items-end gap-1">
-                  <strong className={cn("text-body font-semibold whitespace-nowrap tabular-nums", item.kind === "income" ? "text-positive" : item.kind === "transfer" ? "text-muted-foreground" : "text-foreground", item.status === "cancelled" && "line-through opacity-60")}>
-                    {item.kind === "income" ? "+" : item.kind === "expense" ? "−" : ""}{formatBRL(item.amount)}
-                  </strong>
+                  <Money className={cn("text-amount", item.status === "cancelled" && "line-through opacity-60")} tone={item.kind === "income" ? "positive" : item.kind === "transfer" ? "muted" : "foreground"}
+                    value={flowCents(item.kind, item.amount)} sign={item.kind === "transfer" ? "never" : "always"} />
                   {item.status !== "paid" && <Badge tone={item.status === "planned" ? "warning" : "neutral"} className={cn("status-pill", item.status === "planned" ? "planned" : "cancelled")}>{STATUS_LABEL[item.status]}</Badge>}
                 </span>
               </button>

@@ -3,6 +3,7 @@ import { formatBRL } from "../../lib/money";
 import { formatCompactCurrency } from "../../lib/format";
 import type { MonthlyFlowPoint } from "../../lib/finance-metrics";
 import { cn } from "@/lib/utils";
+import { Money } from "@/components/ui/money";
 
 type CashflowChartProps = {
   data: readonly MonthlyFlowPoint[];
@@ -12,10 +13,11 @@ type CashflowChartProps = {
 
 const PAD = { top: 12, right: 8, bottom: 28, left: 68 };
 const AXIS = "fill-muted-foreground text-[12px] font-medium tabular-nums";
+const AXIS_VALUE = "fill-muted-foreground font-mono text-[11px] font-medium tabular-nums tracking-[-0.02em]";
 const BAR = "origin-bottom animate-bar-grow transition-opacity duration-150 [transform-box:fill-box] motion-reduce:animate-none";
 const SWATCH = "inline-block size-2 shrink-0 rounded-[3px] transition-opacity duration-150";
 const TOOLTIP_ROW = "flex items-center gap-1.5";
-const TOOLTIP_VALUE = "ml-auto font-semibold tabular-nums text-foreground";
+const TOOLTIP_VALUE = "ml-auto text-foreground";
 
 function niceMax(value: number): number {
   if (value <= 0) return 1;
@@ -59,7 +61,7 @@ export function CashflowChart({ data, hidden, height = 220 }: CashflowChartProps
     <svg width={width} height={height} role="group" aria-label="Receitas e despesas realizadas nos últimos meses" className="block max-w-full overflow-visible">
       {ticks.map((tick) => <g key={tick} aria-hidden="true">
         <line x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} className={tick === 0 ? "stroke-border [stroke-width:1]" : "stroke-chart-grid [stroke-dasharray:2_4] [stroke-width:1]"} />
-        {!hidden && <text x={PAD.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className={AXIS}>{formatCompactCurrency(tick)}</text>}
+        {!hidden && <text x={PAD.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className={AXIS_VALUE}>{formatCompactCurrency(tick)}</text>}
       </g>)}
       {data.map((point, index) => {
         const center = PAD.left + groupWidth * index + groupWidth / 2;
@@ -77,9 +79,9 @@ export function CashflowChart({ data, hidden, height = 220 }: CashflowChartProps
     </svg>
     {activePoint && <div className="pointer-events-none absolute top-1 z-[2] grid min-w-[168px] -translate-x-1/2 gap-1 rounded-control border border-border bg-elevated px-3 py-2.5 text-caption text-muted-foreground shadow-overlay" style={{ left: tooltipLeft }} aria-hidden="true">
       <strong className="text-[13px] capitalize text-foreground">{activePoint.label}</strong>
-      {visible.income && <span className={TOOLTIP_ROW}><i className={cn(SWATCH, "bg-chart-income")} />Receitas <b className={TOOLTIP_VALUE}>{money(activePoint.income)}</b></span>}
-      {visible.expense && <span className={TOOLTIP_ROW}><i className={cn(SWATCH, "bg-chart-expense")} />Despesas <b className={TOOLTIP_VALUE}>{money(activePoint.expense)}</b></span>}
-      <span className={cn(TOOLTIP_ROW, "border-t border-border pt-1")}>Resultado <b className={TOOLTIP_VALUE}>{hidden ? "••••" : formatBRL(activePoint.income - activePoint.expense)}</b></span>
+      {visible.income && <span className={TOOLTIP_ROW}><i className={cn(SWATCH, "bg-chart-income")} />Receitas <Money className={TOOLTIP_VALUE} value={activePoint.income} masked={hidden} /></span>}
+      {visible.expense && <span className={TOOLTIP_ROW}><i className={cn(SWATCH, "bg-chart-expense")} />Despesas <Money className={TOOLTIP_VALUE} value={activePoint.expense} masked={hidden} /></span>}
+      <span className={cn(TOOLTIP_ROW, "border-t border-border pt-1")}>Resultado <Money className="ml-auto" value={activePoint.income - activePoint.expense} tone="auto" masked={hidden} /></span>
     </div>}
     <div className="flex flex-wrap gap-4 text-caption font-medium text-muted-foreground" role="group" aria-label="Séries do gráfico">
       {(["income", "expense"] as const).map((series) => <button key={series} type="button" aria-pressed={visible[series]} onClick={() => toggle(series)}

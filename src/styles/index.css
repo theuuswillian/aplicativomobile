@@ -17,6 +17,7 @@
 @layer theme, base, legacy, components, utilities;
 
 @import "tailwindcss/theme.css" layer(theme);
+@import "./fonts.css";
 @import "./app.css" layer(legacy);
 @import "tailwindcss/utilities.css" layer(utilities);
 
@@ -25,9 +26,19 @@
 
 @theme {
   --color-*: initial;
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Escala de valores: saldo principal > totais de seção > valores de linha */
+  --text-display: 40px;
+  --text-display--line-height: 1;
+  --text-figure: 24px;
+  --text-figure--line-height: 1.15;
+  --text-amount: 15px;
+  --text-amount--line-height: 1.3;
 
   /* Escala de títulos do app: 24 / 18 / 14 */
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
   --text-title: 24px;
   --text-title--line-height: 1.2;
   --text-section: 18px;
