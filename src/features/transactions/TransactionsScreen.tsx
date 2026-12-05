@@ -137,7 +137,7 @@ export function TransactionsList({ hidden, loading, today, transactions, categor
                   <small className="truncate text-caption text-muted-foreground">{subtitle}</small>
                 </span>
                 <span className="grid shrink-0 justify-items-end gap-1">
-                  <Money className={cn("text-amount", item.status === "cancelled" && "line-through opacity-60")} tone={item.kind === "income" ? "positive" : item.kind === "transfer" ? "muted" : "foreground"}
+                  <Money className={cn("text-amount", item.status === "cancelled" && "line-through opacity-60")} tone={item.kind === "income" ? "positive" : item.kind === "transfer" ? "muted" : "negative"}
                     value={flowCents(item.kind, item.amount)} sign={item.kind === "transfer" ? "never" : "always"} />
                   {item.status !== "paid" && <Badge tone={item.status === "planned" ? "warning" : "neutral"} className={cn("status-pill", item.status === "planned" ? "planned" : "cancelled")}>{STATUS_LABEL[item.status]}</Badge>}
                 </span>
