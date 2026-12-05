@@ -84,7 +84,7 @@ async function openResetDialog(page: Page) {
   await zone.getByRole("button", { name: "Apagar todos os dados" }).click();
   const dialog = page.getByRole("dialog", { name: "Apagar todos os dados?" });
   await expect(dialog).toBeVisible();
-  await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
   return dialog;
 }
 

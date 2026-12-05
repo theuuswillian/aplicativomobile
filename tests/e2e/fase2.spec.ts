@@ -133,7 +133,7 @@ test("formulários de cadastro abrem em folha: diálogo nomeado, foco preso, Esc
     const field = dialog.getByLabel(sheet.field, { exact: true });
     await expect(field).toBeVisible();
     if (mobile) await expect(field).toHaveCSS("font-size", "16px");
-    await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+    await dialog.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
     await expectAccessible(page, `Folha ${sheet.label}`);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
@@ -184,7 +184,7 @@ test("novo lançamento: tipos, formulário com logo do estabelecimento e categor
   await form.getByLabel("Data").fill("");
   await form.getByLabel("Data").pressSequentially("05032026");
   await expect(form.getByLabel("Data")).toHaveValue("05/03/2026");
-  await form.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  await form.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
   await expectAccessible(page, "Novo lançamento");
   const path = shotPath(testInfo, "novo-lancamento", page.viewportSize()?.width ?? 0);
   if (path && testInfo.project.name === "chromium-iphone") { await form.evaluate((element) => element.scrollTo(0, 0)); await page.screenshot({ path }); }
