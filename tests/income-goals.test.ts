@@ -41,6 +41,22 @@ describe("passive income snapshot", () => {
     expect(result.projectedMonthlyCents).toBe(result.fixedIncomeEstimatedMonthlyCents);
   });
 
+  it("keeps funds, pension and other investments out of the fixed-income estimate, new or legacy rows", () => {
+    const result = calculatePassiveIncomeSnapshot({
+      today,
+      assets: [
+        { id: "legacy-fund", asset_class: "fixed_income", currency: "BRL", metadata: { investment_kind: "fund", fund: { cnpj: null } } },
+        { id: "fund", asset_class: "fund", currency: "BRL", metadata: { investment_kind: "fund" } },
+        { id: "pension", asset_class: "pension", currency: "BRL", metadata: { investment_kind: "pension" } },
+        { id: "other", asset_class: "other", currency: "BRL", metadata: { investment_kind: "other" } },
+      ],
+      operations: [],
+      events: [],
+    });
+    expect(result.fixedIncomeEstimatedMonthlyCents).toBe(0);
+    expect(result.unsupportedFixedIncomeCount).toBe(0);
+  });
+
   it("does not count old, foreign-currency, cancelled or unreceived income as BRL provents", () => {
     const result = calculatePassiveIncomeSnapshot({
       today,

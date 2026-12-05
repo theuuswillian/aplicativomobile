@@ -13,7 +13,6 @@ type Post = { table: string; body: Record<string, unknown> };
 type Options = {
   failingFunctions?: boolean;
   failAccountsOnce?: boolean;
-  rejectNewAssetClasses?: boolean;
   assets?: Record<string, unknown>[];
 };
 
@@ -49,9 +48,6 @@ async function signIn(page: Page, posts: Post[], options: Options = {}) {
     if (request.method() === "POST") {
       const body = JSON.parse(request.postData() ?? "{}") as Record<string, unknown>;
       posts.push({ table, body });
-      if (table === "investment_assets" && options.rejectNewAssetClasses && ["fund", "pension", "other"].includes(String(body.asset_class))) {
-        return json({ code: "23514", details: null, hint: null, message: 'new row for relation "investment_assets" violates check constraint "investment_assets_asset_class_check"' }, 400);
-      }
       const id = `99999999-0000-4000-8000-${String(nextId++).padStart(12, "0")}`;
       return json({ id, current_price: null, price_as_of: null, price_source: null, ...body }, 201);
     }
@@ -91,12 +87,14 @@ test("falha em dado essencial mostra aviso com Tentar novamente que recarrega", 
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
 });
 
-test("adiciona ação, renda fixa e fundo com campos por tipo, validação e fallback de classe", async ({ page, browserName }) => {
+test("adiciona ação, renda fixa e fundo com campos por tipo, validação e classe real", async ({ page, browserName }) => {
   // A data já é um campo pt-BR que funciona no WebKit; o motivo agora é o mock: no WebKit de Linux do
   // Playwright, o POST interceptado com preflight CORS chega sem corpo (status -1), e o teste confere os corpos.
   test.skip(browserName === "webkit", "POST interceptado sem corpo no WebKit de Linux do Playwright");
   const posts: Post[] = [];
-  await signIn(page, posts, { rejectNewAssetClasses: true });
+  // Linha antiga: fundo gravado como renda fixa com o tipo real só nos metadados. Continua aparecendo como fundo.
+  const legacyFund = { id: "90000000-0000-4000-8000-000000000002", symbol: "FDLEGADO1", name: "Fundo Legado", asset_class: "fixed_income", currency: "BRL", current_price: null, price_as_of: null, price_source: null, metadata: { investment_kind: "fund", fund: { cnpj: null, fund_type: null } } };
+  await signIn(page, posts, { assets: [legacyFund] });
   await page.goto("/");
   await openInvestments(page);
   await page.getByRole("button", { name: "Adicionar investimento" }).first().click();
@@ -135,7 +133,7 @@ test("adiciona ação, renda fixa e fundo com campos por tipo, validação e fal
   expect(cdb?.body).toMatchObject({ asset_class: "fixed_income", name: "CDB Banco Exemplo", metadata: { investment_kind: "fixed_income", fixed_income: { product: "CDB", indexer: "CDI", annual_rate_percent: "110" } } });
   expect(posts.filter((post) => post.table === "investment_operations").at(-1)?.body).toMatchObject({ gross_amount: "10000.00", quantity: "1.00000000" });
 
-  // Fundo: o banco ainda recusa a classe nova → grava como renda fixa com o tipo real nos metadados.
+  // Fundo: grava a classe real (fund) e mantém o tipo em metadata.investment_kind.
   await dialog.getByRole("button", { name: "Adicionar outro" }).click();
   await dialog.locator(".investment-kind-option[data-kind='fund']").click();
   await dialog.getByLabel("Nome do fundo").fill("Fundo Exemplo Multimercado");
@@ -145,7 +143,7 @@ test("adiciona ação, renda fixa e fundo com campos por tipo, validação e fal
   await dialog.getByRole("button", { name: "Adicionar investimento" }).click();
   await expect(dialog.getByText("Investimento adicionado")).toBeVisible();
   const fundPosts = posts.filter((post) => post.table === "investment_assets" && (post.body.metadata as Record<string, unknown>)?.investment_kind === "fund");
-  expect(fundPosts.map((post) => post.body.asset_class)).toEqual(["fund", "fixed_income"]);
+  expect(fundPosts.map((post) => post.body.asset_class)).toEqual(["fund"]);
   await dialog.getByRole("button", { name: "Ver carteira" }).click();
 
   // Carteira: total, distribuição por classe e ações de editar/excluir.
@@ -153,6 +151,7 @@ test("adiciona ação, renda fixa e fundo com campos por tipo, validação e fal
   await expect(portfolio.locator(".portfolio-total")).toContainText("44.950,00");
   await expect(portfolio.locator(".portfolio-class-bars")).toContainText("Fundos");
   await expect(portfolio.locator(".investment-asset-card", { hasText: "Fundo Exemplo Multimercado" })).toContainText("Fundo");
+  await expect(portfolio.locator(".investment-asset-card", { hasText: "Fundo Legado" })).toContainText("Fundo");
   await portfolio.locator(".investment-asset-card", { hasText: "PETR4" }).getByRole("button", { name: "Excluir", exact: true }).click();
   await portfolio.locator(".investment-asset-card", { hasText: "PETR4" }).getByRole("button", { name: "Sim, excluir" }).click();
   await expect(portfolio.locator(".investment-asset-card", { hasText: "PETR4" })).toHaveCount(0);

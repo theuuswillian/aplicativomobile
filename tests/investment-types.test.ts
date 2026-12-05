@@ -86,16 +86,17 @@ describe("cadastro de investimentos", () => {
     const result = create({ kind: "fund", name: "Fundo Exemplo RF", cnpj: "11.222.333/0001-81", amount: "2.500,00", cotas: "1.000" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.asset).toMatchObject({ asset_class: "fund", fallback_class: "fixed_income", symbol: "FDABC123" });
+    expect(result.asset).toMatchObject({ asset_class: "fund", symbol: "FDABC123" });
+    expect(result.asset).not.toHaveProperty("fallback_class");
     expect(result.asset.metadata).toMatchObject({ investment_kind: "fund", fund: { cnpj: "11222333000181" } });
     expect(result.opening).toMatchObject({ quantity: "1000.00000000", unit_price: "2.50000000", gross_amount: "2500.00" });
   });
 
-  it("previdência e outros usam valor aplicado e classe com fallback", () => {
+  it("previdência e outros usam valor aplicado e gravam a própria classe", () => {
     const pension = create({ kind: "pension", name: "Plano Exemplo", planType: "VGBL", amount: "300" });
-    expect(pension.ok && pension.asset).toMatchObject({ asset_class: "pension", fallback_class: "fixed_income", metadata: { pension: { plan_type: "VGBL" } } });
+    expect(pension.ok && pension.asset).toMatchObject({ asset_class: "pension", metadata: { investment_kind: "pension", pension: { plan_type: "VGBL" } } });
     const other = create({ kind: "other", name: "COE Exemplo", amount: "1.000" });
-    expect(other.ok && other.asset).toMatchObject({ asset_class: "other", fallback_class: "fixed_income" });
+    expect(other.ok && other.asset).toMatchObject({ asset_class: "other", metadata: { investment_kind: "other" } });
   });
 
   it("não aceita data futura", () => {
@@ -120,5 +121,33 @@ describe("cadastro de investimentos", () => {
     expect(effectiveKind({ asset_class: "stock" })).toBe("stock");
     expect(isAssetClassCheckViolation({ code: "23514", message: 'new row for relation "investment_assets" violates check constraint "investment_assets_asset_class_check"' })).toBe(true);
     expect(isAssetClassCheckViolation({ code: "23505", message: "duplicate" })).toBe(false);
+    expect(isAssetClassCheckViolation({ code: "23514", message: "violates check constraint gross_amount" })).toBe(false);
+    expect(isAssetClassCheckViolation({ code: "23514" })).toBe(false);
+  });
+
+  it("lê linhas novas e antigas de fundos, previdência e outros com o mesmo tipo", () => {
+    for (const kind of ["fund", "pension", "other"] as const) {
+      expect(effectiveKind({ asset_class: kind, metadata: { investment_kind: kind } })).toBe(kind);
+      expect(effectiveKind({ asset_class: kind })).toBe(kind);
+      expect(effectiveKind({ asset_class: "fixed_income", metadata: { investment_kind: kind } })).toBe(kind);
+    }
+    expect(effectiveKind({ asset_class: "fixed_income" })).toBe("fixed_income");
+    expect(effectiveKind({ asset_class: "fixed_income", metadata: { investment_kind: "fixed_income" } })).toBe("fixed_income");
+    expect(effectiveKind({ asset_class: "fixed_income", metadata: { investment_kind: "desconhecido" } })).toBe("fixed_income");
+    expect(effectiveKind({ asset_class: "fund", metadata: { investment_kind: "fixed_income" } })).toBe("fund");
+    expect(effectiveKind({ asset_class: "desconhecida" })).toBe("other");
+  });
+
+  it("editar uma linha antiga (fixed_income + tipo nos metadados) grava a classe real e mantém os dados", () => {
+    const legacy = { symbol: "FDOLD1", name: "Fundo Antigo", asset_class: "fixed_income", currency: "BRL" as const, metadata: { investment_kind: "fund", fund: { cnpj: "11222333000181", fund_type: "Multimercado" }, extra: true } };
+    const editing = draftFromAsset(legacy, today);
+    expect(editing).toMatchObject({ kind: "fund", name: "Fundo Antigo", cnpj: "11.222.333/0001-81", fundType: "Multimercado" });
+    const result = validateInvestmentDraft(editing, { today, mode: "edit", currentSymbol: legacy.symbol, currentMetadata: legacy.metadata });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.asset).toMatchObject({ symbol: "FDOLD1", asset_class: "fund", metadata: { investment_kind: "fund", extra: true, fund: { cnpj: "11222333000181", fund_type: "Multimercado" } } });
+    const pension = draftFromAsset({ symbol: "PVOLD1", name: "Plano Antigo", asset_class: "fixed_income", currency: "BRL", metadata: { investment_kind: "pension", pension: { plan_type: "VGBL", institution: "Seguradora" } } }, today);
+    const pensionResult = validateInvestmentDraft(pension, { today, mode: "edit", currentSymbol: "PVOLD1" });
+    expect(pensionResult.ok && pensionResult.asset).toMatchObject({ asset_class: "pension", metadata: { investment_kind: "pension", pension: { plan_type: "VGBL", institution: "Seguradora" } } });
   });
 });

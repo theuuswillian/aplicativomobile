@@ -95,8 +95,8 @@ export function calculatePassiveIncomeSnapshot(input: {
   let unsupportedFixedIncomeCount = 0;
   for (const asset of input.assets) {
     if (asset.asset_class !== "fixed_income" || asset.currency !== "BRL") continue;
-    // Fundos/previdência/outros gravados como fixed_income enquanto a migration das classes novas
-    // não está aplicada não são títulos de renda fixa: ficam fora da estimativa.
+    // Linhas antigas de fundos/previdência/outros gravadas como fixed_income (tipo real nos metadados)
+    // não são títulos de renda fixa: ficam fora da estimativa. As novas já têm a própria classe.
     const declaredKind = asset.metadata?.investment_kind;
     if (typeof declaredKind === "string" && declaredKind !== "fixed_income") continue;
     const config = asset.metadata?.fixed_income;
