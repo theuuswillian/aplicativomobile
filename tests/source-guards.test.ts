@@ -18,6 +18,11 @@ const components = files.filter((file) => file.endsWith(".tsx")).map((file) => r
 const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
 
 describe("guardas de regressão no código-fonte", () => {
+  it("despesas na lista de Lançamentos usam o tom negativo, como na Home", () => {
+    const screen = readFileSync(new URL("../src/features/transactions/TransactionsScreen.tsx", import.meta.url), "utf8");
+    expect(screen).toContain('tone={item.kind === "income" ? "positive" : item.kind === "transfer" ? "muted" : "negative"}');
+  });
+
   it("varre o App e os componentes extraídos", () => {
     expect(files.some((file) => file.endsWith("App.tsx"))).toBe(true);
     expect(files.length).toBeGreaterThan(10);
