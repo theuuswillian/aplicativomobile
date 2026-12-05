@@ -88,7 +88,26 @@ export const navigate = async (page: Page, id: string) => {
   await page.locator(`.sidebar [data-nav="${id}"]`).click();
 };
 
+/**
+ * Espera as animações finitas (entrada de tela, folhas, gráficos) terminarem. O axe mede contraste com a opacidade
+ * do momento; no WebKit a entrada de tela de 180 ms ainda pode estar no meio quando a verificação começa.
+ * As infinitas (brilho do esqueleto) são ignoradas.
+ */
+export async function settleAnimations(page: Page) {
+  await page.evaluate(async () => {
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    // Dois quadros antes de olhar: no WebKit a animação de um elemento recém-exibido só aparece depois do recálculo de estilo.
+    for (let round = 0; round < 10; round += 1) {
+      await frame(); await frame();
+      const finite = document.getAnimations().filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity));
+      if (finite.length === 0) return;
+      await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
+    }
+  });
+}
+
 export async function expectAccessible(page: Page, label: string) {
+  await settleAnimations(page);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(results.violations.map((violation) => ({ id: violation.id, impact: violation.impact, help: violation.help, targets: violation.nodes.map((node) => node.target) })), label).toEqual([]);
 }

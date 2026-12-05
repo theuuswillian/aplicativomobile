@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { settleAnimations } from "./support/fake-app";
 
 // "Apagar todos os dados" na Zona de perigo de Ajustes, com Supabase simulado e dados fictícios.
 // Captura do diálogo aberto em GRANAVIVA_SHOTS_DIR (perfil chromium-iphone, 390px).
@@ -71,6 +72,7 @@ const navigate = async (page: Page, id: string) => {
 };
 
 async function expectAccessible(page: Page, label: string) {
+  await settleAnimations(page);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(results.violations.map((violation) => ({ id: violation.id, impact: violation.impact, help: violation.help, targets: violation.nodes.map((node) => node.target) })), label).toEqual([]);
 }

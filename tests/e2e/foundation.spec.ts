@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { settleAnimations } from "./support/fake-app";
 import { expect, test } from "@playwright/test";
 
 test("renders the public foundation without exposing authenticated navigation", async ({ page }) => {
@@ -41,6 +42,7 @@ test("passes automated WCAG 2.2 AA checks in dark and light themes", async ({ pa
       await page.reload();
       await expect(shell).toHaveAttribute("data-theme", "light");
     }
+    await settleAnimations(page);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
@@ -391,6 +393,7 @@ test("renders authenticated sections with accessible navigation in dark and ligh
         content: document.documentElement.scrollWidth,
       }));
       expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+      await settleAnimations(page);
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();

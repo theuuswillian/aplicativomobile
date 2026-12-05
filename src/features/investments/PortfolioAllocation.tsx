@@ -63,7 +63,7 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
             <span className="text-foreground">{item.label}</span>
             <Money value={item.amount} currency={currency} className="text-foreground" />
             <span className="h-1.5 overflow-hidden rounded-pill bg-elevated" aria-hidden="true"><span className="block h-full rounded-[inherit]" style={{ width: `${Math.max(2, item.amount / total * 100)}%`, background: CHART_PALETTE[byClass.findIndex((entry) => entry.key === item.key) % CHART_PALETTE.length] }} /></span>
-            <small className="text-right tabular-nums text-muted-foreground">{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</small>
+            <small className="text-right text-caption tabular-nums text-muted-foreground">{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</small>
           </li>)}
         </ul>
         <AllocationGroup title="Por classe" rows={byClass} currency={currency} />
