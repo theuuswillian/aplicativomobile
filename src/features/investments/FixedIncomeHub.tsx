@@ -3,7 +3,7 @@ import { Droplets, Landmark, Plus, ShieldCheck } from "lucide-react";
 import type { IncomeEventRow, InvestmentAssetRow } from "../../types/app";
 import { addIsoDays, daysBetweenIsoDates, formatDateBR, isIsoDate, todayInBrazil } from "../../lib/date";
 import type { calculateInvestmentSummary } from "../../domain/investments";
-import { Badge, Button, Card, Disclosure, EmptyState, ProgressBar } from "../../components/ui";
+import { Badge, Button, Card, Disclosure, EmptyState, Money, ProgressBar } from "../../components/ui";
 import { effectiveKind } from "../../domain/investment-types";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,6 @@ type FixedIncomeHubProps = {
 /** Renda fixa: capital aplicado, prazos, taxas e referência manual por título. */
 export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manualPriceInputs, onManualPriceChange, onUpdateReference, onAddTitle, renderActions, busy }: FixedIncomeHubProps) {
   const fixedIncomeAssets = assets.filter((asset) => effectiveKind(asset) === "fixed_income");
-  const money = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
   const totalInvested = fixedIncomeAssets.reduce((total, asset) => total + Number(investmentSummary(asset.id).costBasisCents) / 100, 0);
   const totalReceived = fixedIncomeAssets.reduce((total, asset) => total + incomeEvents.filter((event) => event.asset_id === asset.id && event.status === "received").reduce((sum, event) => sum + Number(event.received_amount), 0), 0);
   const maturityDates = fixedIncomeAssets.map((asset) => String((asset.metadata?.fixed_income as Record<string, unknown> | undefined)?.maturity_date ?? "")).filter(Boolean);
@@ -53,14 +52,14 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
       </div>
       <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Landmark size={20} strokeWidth={1.75} /></span>
     </header>
-    <div className="@container grid gap-2 rounded-card border border-border bg-background p-4">
+    <div className="@container grid gap-2 rounded-card border border-border-soft bg-background p-4">
       <div className="grid gap-0.5">
         <span className={LABEL}>Capital aplicado</span>
-        <strong className="whitespace-nowrap text-[clamp(22px,9cqi,28px)] font-bold tracking-tight tabular-nums text-foreground">{money(totalInvested)}</strong>
+        <Money value={totalInvested} variant="figure" className="text-[clamp(24px,9cqi,30px)] leading-tight text-foreground" />
         <small className={LABEL}>{fixedIncomeAssets.length} {fixedIncomeAssets.length === 1 ? "título na carteira" : "títulos na carteira"}</small>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <div className={TILE}><span className={LABEL}>Rendimentos recebidos</span><strong className="text-body font-semibold tabular-nums text-foreground">{money(totalReceived)}</strong></div>
+        <div className={TILE}><span className={LABEL}>Rendimentos recebidos</span><Money value={totalReceived} className="text-body text-foreground" /></div>
         <div className={TILE}><span className={LABEL}>Vencimentos em 30 dias</span><strong className="text-body font-semibold tabular-nums text-foreground">{upcoming}</strong></div>
       </div>
     </div>
@@ -101,10 +100,10 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
         const fgcEligible = ["CDB","LCI","LCA","LC","POUPANÇA"].includes(productKey);
         const hasPosition = summary.quantity > 0;
         const progressValue = maturity && daysLeft !== null && daysLeft < 0 ? 100 : progress;
-        return <article className="grid min-w-0 gap-3 rounded-card border border-border bg-background p-4" key={asset.id}>
+        return <article className="grid min-w-0 gap-3 rounded-card border border-border-soft bg-background p-4" key={asset.id}>
           <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3"><span className="grid size-10 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Landmark size={18} strokeWidth={1.75} /></span><div className="grid min-w-0"><strong className="truncate text-foreground">{asset.name}</strong><span className={LABEL}>{product}{issuer ? " · " + issuer : ""}</span></div><Badge className="col-span-full justify-self-start" tone={!maturity && daysLeft === null ? "neutral" : !maturityValid ? "warning" : daysLeft !== null && daysLeft < 0 ? "negative" : daysLeft !== null && daysLeft <= 30 ? "warning" : "positive"}>{!maturity ? "Prazo aberto" : !maturityValid ? "Revisar vencimento" : daysLeft !== null && daysLeft < 0 ? "Vencido" : daysLeft !== null && daysLeft <= 30 ? "Próximo do vencimento" : "Em andamento"}</Badge></div>
           <div className="grid gap-0.5 rounded-control bg-elevated p-3"><strong className="text-xl font-bold tabular-nums text-primary">{rateLabel}</strong><span className={LABEL}>{indexer === "CDI" ? "Acompanha o CDI; o percentual contratado não é uma taxa anual fixa" : indexer === "SELIC" ? "Acompanha a taxa Selic conforme a regra do título" : indexer === "IPCA" ? "Combina inflação medida pelo IPCA com uma taxa adicional" : indexer === "POUPANCA" ? "Segue a regra oficial da poupança (TR + 0,5% ao mês ou 70% da Selic)" : "Taxa definida na contratação, sujeita às condições de vencimento"}</span></div>
-          <div className="grid grid-cols-3 gap-2"><div className={METRIC}><span className={LABEL}>Capital investido</span><strong className={METRIC_VALUE}>{money(invested)}</strong></div><div className={METRIC}><span className={LABEL}>Rendimentos recebidos</span><strong className={METRIC_VALUE}>{money(received)}</strong></div><div className={METRIC}><span className={LABEL}>Quantidade</span><strong className={METRIC_VALUE}>{summary.quantity.toLocaleString("pt-BR",{maximumFractionDigits:8})}</strong></div></div>
+          <div className="grid grid-cols-3 gap-2"><div className={METRIC}><span className={LABEL}>Capital investido</span><strong className={METRIC_VALUE}><Money value={invested} /></strong></div><div className={METRIC}><span className={LABEL}>Rendimentos recebidos</span><strong className={METRIC_VALUE}><Money value={received} /></strong></div><div className={METRIC}><span className={LABEL}>Quantidade</span><strong className={METRIC_VALUE}>{summary.quantity.toLocaleString("pt-BR",{maximumFractionDigits:8})}</strong></div></div>
           <div className="grid gap-2">
             <div className={TIMELINE_ROW}><span>{maturityValid ? daysLeft !== null && daysLeft < 0 ? "Prazo encerrado" : "Prazo até o vencimento" : maturity ? "Data de vencimento inválida" : "Prazo de vencimento não cadastrado"}</span><strong className="font-semibold tabular-nums text-foreground">{maturityValid ? Math.round(progressValue) + "%" : "—"}</strong></div>
             <ProgressBar value={progressValue} label={"Prazo decorrido de " + asset.name} />
@@ -112,7 +111,7 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
           </div>
           <div className="flex flex-wrap gap-2"><span className={TAG}><ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />{fgcEligible ? "Pode ter cobertura FGC*" : "Sem cobertura FGC"}</span><span className={TAG}><Droplets size={14} strokeWidth={1.75} aria-hidden="true" />{String(metadata.liquidity ?? "unknown") === "daily" ? "Liquidez diária" : String(metadata.liquidity ?? "unknown") === "at_maturity" ? "Resgate no vencimento" : String(metadata.liquidity ?? "unknown") === "grace_period" ? "Após carência" + (metadata.grace_period_days ? " de " + metadata.grace_period_days + " dias" : "") : "Liquidez não informada"}</span></div>
           <Disclosure summary="Detalhes, impostos e atualização" className="bg-surface"><div className="grid grid-cols-2 gap-3"><div className={METRIC}><span className={LABEL}>Indexador</span><strong className={DETAIL_VALUE}>{indexer || "Não informado"}</strong></div><div className={METRIC}><span className={LABEL}>Periodicidade</span><strong className={DETAIL_VALUE}>{frequency}</strong></div><div className={cn(METRIC, "col-span-full")}><span className={LABEL}>Tributação</span><strong className={DETAIL_VALUE}>{taxLabel}</strong></div><div className={cn(METRIC, "col-span-full")}><span className={LABEL}>Garantia</span><strong className={DETAIL_VALUE}>{fgcEligible ? "Verifique elegibilidade do emissor e limites do FGC (até R$ 250 mil por CPF e conglomerado)" : "Não é coberto pelo FGC"}</strong></div></div>
-            {hasPosition && <p className="text-[13px] text-muted-foreground">A carteira registra {money(invested)} de custo investido. O rendimento acumulado só será apresentado quando houver dados suficientes para calculá-lo corretamente.</p>}
+            {hasPosition && <p className="text-[13px] text-muted-foreground">A carteira registra <Money value={invested} variant="inline" className="text-foreground" /> de custo investido. O rendimento acumulado só será apresentado quando houver dados suficientes para calculá-lo corretamente.</p>}
             <form className="grid gap-2" onSubmit={(event) => onUpdateReference(event, asset)}><label>Valor unitário de referência informado manualmente<input className="tabular-nums" inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => onManualPriceChange(asset.id, event.target.value)} placeholder="Ex.: 15.000,00" disabled={busy}/></label><Button variant="secondary" type="submit" className="min-h-11 lg:min-h-10" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Atualizar referência</Button></form>
             <p className="text-caption text-muted-foreground">*A cobertura do FGC depende do produto e da instituição, respeita o limite de R$ 250 mil por CPF por instituição ou conglomerado e o teto global de R$ 1 milhão em quatro anos. A barra mostra o tempo decorrido, não o rendimento.</p>
           </Disclosure>

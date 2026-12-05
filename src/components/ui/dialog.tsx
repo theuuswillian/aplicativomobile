@@ -14,7 +14,7 @@ export function DialogPortal(props: ComponentProps<typeof DialogPrimitive.Portal
 }
 
 export function DialogOverlay({ className, ...props }: ComponentProps<typeof DialogPrimitive.Overlay>) {
-  return <DialogPrimitive.Overlay data-slot="dialog-overlay" className={cn("fixed inset-0 z-[70] bg-overlay backdrop-blur-[4px] data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in", className)} {...props} />;
+  return <DialogPrimitive.Overlay data-slot="dialog-overlay" className={cn("fixed inset-0 z-[70] bg-overlay backdrop-blur-[4px] data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in motion-reduce:data-[state]:animate-none", className)} {...props} />;
 }
 
 type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> & {
@@ -34,7 +34,7 @@ export function DialogContent({ className, children, showClose = true, placement
     <DialogPrimitive.Content data-slot="dialog-content" aria-modal="true"
       className={cn(
         "fixed z-[70] grid w-[min(calc(100%-24px),460px)] gap-4 rounded-card border border-border bg-card p-5 text-card-foreground shadow-overlay outline-none",
-        "left-1/2 -translate-x-1/2 data-[state=closed]:animate-fade-out data-[state=open]:animate-sheet-in",
+        "left-1/2 -translate-x-1/2 data-[state=closed]:animate-sheet-out data-[state=open]:animate-sheet-in motion-reduce:data-[state]:animate-none",
         placement === "sheet" ? "bottom-3 pb-[max(20px,env(safe-area-inset-bottom,0px))] min-[560px]:top-1/2 min-[560px]:bottom-auto min-[560px]:-translate-y-1/2" : "top-1/2 -translate-y-1/2",
         className,
       )} {...props}>

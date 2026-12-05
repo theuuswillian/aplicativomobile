@@ -10,7 +10,7 @@
  * texto informativo. Rótulos e metadados usam --text-secondary.
  */
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -86,7 +86,7 @@
   --space-6: 24px;
   --space-8: 32px;
   /* Tipografia */
-  --font-page-title: 700 24px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-page-title: 700 24px/1.2 Geist, ui-sans-serif, system-ui, sans-serif;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
@@ -94,6 +94,13 @@
   --text-xl: 20px;
   --text-kpi: clamp(26px, 2.2vw + 14px, 32px);
   --transition-fast: 150ms ease;
+  /* Microinterações: toque (escala + brilho) e brilho do esqueleto. */
+  --press-scale: .98;
+  --press-brightness: 1.1;
+  --skeleton-highlight: rgb(255 255 255 / 5.5%);
+  /* Superfícies: borda mais suave e brilho de 1px no topo dos cartões. */
+  --border-soft: color-mix(in srgb, var(--border-subtle) 78%, transparent);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 4%);
 
   /* Contas e cartões: superfícies em camadas (brilho sutil) e cores das bandeiras. */
   --finance-card-border: color-mix(in srgb, var(--border-subtle) 72%, #8c8ca8 28%);
@@ -177,6 +184,10 @@
   --brand-jcb: #0b4ea2;
   --brand-unionpay: #9f1239;
   --shadow-overlay: 0 24px 64px rgb(9 9 11 / 18%);
+  --press-brightness: .95;
+  --skeleton-highlight: rgb(255 255 255 / 78%);
+  --border-soft: color-mix(in srgb, var(--border-subtle) 85%, transparent);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(9 9 11 / 4%);
 }
 
 .app-shell *,

@@ -1,8 +1,7 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Minus, Plus, TrendingUp, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { Sparkline } from "../../components/ui/sparkline";
-import { NumberTicker, Skeleton } from "../../components/ui";
-import { formatBRL } from "../../lib/money";
+import { Money, Skeleton } from "../../components/ui";
 import { formatSignedPercent } from "../../lib/format";
 import { cn } from "../../lib/utils";
 
@@ -25,10 +24,8 @@ type OverviewHeroProps = {
   onNewTransaction: (kind: "income" | "expense" | "transfer") => void;
 };
 
-const MASK = "R$ ••••••";
-
 /** Cartão do topo: superfície com brilho esmeralda no canto superior direito. */
-const HERO_SURFACE = "grid min-w-0 gap-3 rounded-card border border-border bg-surface bg-[radial-gradient(120%_80%_at_100%_0%,var(--accent-primary-soft)_0%,transparent_60%)] p-4";
+const HERO_SURFACE = "grid min-w-0 gap-3 rounded-card border border-border-soft bg-surface shadow-surface bg-[radial-gradient(120%_80%_at_100%_0%,var(--accent-primary-soft)_0%,transparent_60%)] p-4";
 
 /** Variação contra o mês anterior; só aparece quando existe base de comparação. */
 function TrendChip({ trend, hidden }: { trend: Trend; hidden: boolean }) {
@@ -47,7 +44,7 @@ function HeroStat({ label, tone, icon, value, trend, hidden }: { label: string; 
       <span className="min-w-0 truncate">{label}<span className="max-[359.98px]:hidden"> do mês</span></span>
     </span>
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1">
-      <NumberTicker className="hero-stat-value text-[18px] leading-tight font-bold tracking-[-.01em] whitespace-nowrap text-foreground max-[359.98px]:text-base" value={value} format={formatBRL} masked={hidden} mask={MASK} />
+      <Money className="hero-stat-value text-[19px] leading-tight text-foreground max-[359.98px]:text-base" variant="figure" value={value} masked={hidden} animate />
       <TrendChip trend={trend} hidden={hidden} />
     </span>
   </div>;
@@ -86,8 +83,7 @@ export function OverviewHero(props: OverviewHeroProps) {
   if (loading) return <><HeroSkeleton /><QuickActions onNewTransaction={props.onNewTransaction} /></>;
 
   const netClass = monthNet > 0 ? "bg-positive-soft text-positive" : monthNet < 0 ? "bg-negative-soft text-negative-on-soft" : "bg-elevated text-muted-foreground";
-  const netText = hidden ? "••••" : (monthNet > 0 ? "+" : monthNet < 0 ? "−" : "") + formatBRL(Math.abs(monthNet));
-  const usd = props.investedUsd > 0 ? (hidden ? "US$ ••••" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" }).format(props.investedUsd)) : null;
+  const hasUsd = props.investedUsd > 0;
   const hasInvestments = props.investedBrl > 0 || props.investedUsd > 0;
 
   return <>
@@ -97,10 +93,10 @@ export function OverviewHero(props: OverviewHeroProps) {
         <span className="shrink-0 rounded-pill bg-elevated px-2 py-0.5 text-caption font-medium text-muted-foreground tabular-nums">{accountCount} {accountCount === 1 ? "conta" : "contas"}</span>
       </div>
       <div className="flex min-w-0 items-end justify-between gap-3">
-        <div className="grid min-w-0 flex-auto justify-items-start gap-1.5">
-          <NumberTicker className="hero-balance overview-balance-value text-[clamp(26px,8vw,30px)] leading-[1.1] font-bold tracking-tight whitespace-nowrap text-foreground" value={balance} format={formatBRL} masked={hidden} mask={MASK} />
+        <div className="grid min-w-0 flex-auto justify-items-start gap-2 @container">
+          <Money className="hero-balance overview-balance-value text-[clamp(30px,15cqi,42px)] leading-none text-foreground" variant="display" value={balance} masked={hidden} animate />
           <span className={cn("hero-net inline-flex items-baseline gap-1 rounded-pill px-2 py-0.5 text-caption font-semibold whitespace-nowrap", netClass)}>
-            <span className="tabular-nums">{netText}</span><span className="font-medium opacity-85">no mês</span>
+            <Money value={monthNet} sign="always" variant="inline" masked={hidden} /><span className="font-medium opacity-85">no mês</span>
           </span>
         </div>
         {!hidden && props.balanceSpark && <Sparkline className="hero-spark mb-1 shrink-0 text-primary max-[374.98px]:hidden" values={props.balanceSpark} label="Resultado acumulado dos últimos meses" width={84} height={36} />}
@@ -111,9 +107,9 @@ export function OverviewHero(props: OverviewHeroProps) {
       </div>
       <button type="button" className="hero-invested m-0 flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control border border-border bg-elevated px-2.5 py-2 text-left text-muted-foreground transition-colors hover:border-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" onClick={props.onOpenInvestments}>
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-secondary-soft text-secondary-text" aria-hidden="true"><TrendingUp size={16} strokeWidth={1.75} /></span>
-        <span className="grid min-w-0 flex-auto text-caption font-medium">Patrimônio investido{usd && <small className="text-[11px] font-normal text-muted-foreground tabular-nums">{usd} em USD</small>}</span>
+        <span className="grid min-w-0 flex-auto text-caption font-medium">Patrimônio investido{hasUsd && <small className="text-[11px] font-normal text-muted-foreground"><Money value={props.investedUsd} currency="USD" variant="inline" masked={hidden} /> em USD</small>}</span>
         {hasInvestments
-          ? <b className="shrink-0 text-body font-semibold text-foreground tabular-nums">{hidden ? MASK : formatBRL(props.investedBrl)}</b>
+          ? <Money className="shrink-0 text-amount text-foreground" value={props.investedBrl} masked={hidden} />
           : <span className="shrink-0 text-caption font-semibold text-primary">Adicionar</span>}
         <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>

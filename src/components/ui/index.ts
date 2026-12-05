@@ -7,7 +7,7 @@ export { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 export { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./dropdown-menu";
 export { EmptyState } from "./empty-state";
 export { KpiCard } from "./kpi-card";
-export { NumberTicker } from "./number-ticker";
+export { Money } from "./money";
 export { Popover, PopoverAnchor, PopoverClose, PopoverContent, PopoverTrigger } from "./popover";
 export { ProgressBar } from "./progress-bar";
 export { KpiSkeleton, ListSkeleton, Skeleton } from "./skeleton";

@@ -2,8 +2,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import type { InvestmentAssetRow, InvestmentOperationRow } from "../../types/app";
 import { formatDateBR } from "../../lib/date";
 import { decimalToCents } from "../../lib/money";
-import { formatInvestmentCents } from "../../lib/format";
-import { Button, Disclosure, IconButton } from "../../components/ui";
+import { Button, Disclosure, IconButton, Money } from "../../components/ui";
 
 type Props = {
   asset: InvestmentAssetRow;
@@ -28,7 +27,7 @@ export function InvestmentAssetActions({ asset, operations, busy, confirmingDele
         const total = decimalToCents(operation.gross_amount) + (operation.operation_type === "sell" ? -decimalToCents(operation.fees) : decimalToCents(operation.fees));
         return <li key={operation.id} className="grid grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-2 border-t border-border py-1 text-[13px]">
           <span className="grid min-w-0"><strong className="text-foreground">{OPERATION_LABEL[operation.operation_type]}</strong><small className="text-caption tabular-nums text-muted-foreground">{formatDateBR(operation.operation_date)} · {Number(operation.quantity).toLocaleString("pt-BR", { maximumFractionDigits: 8 })} un.</small></span>
-          <b className="font-semibold tabular-nums text-foreground">{formatInvestmentCents(total, asset.currency)}</b>
+          <Money value={total} currency={asset.currency} className="text-foreground" />
           <IconButton icon={Trash2} iconSize={16} variant="ghost" className="size-11 hover:text-negative" label={`Excluir ${OPERATION_LABEL[operation.operation_type].toLowerCase()} de ${formatDateBR(operation.operation_date)}`} disabled={busy} onClick={() => onDeleteOperation(operation)} />
         </li>;
       })}</ul>

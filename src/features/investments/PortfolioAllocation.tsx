@@ -3,7 +3,7 @@ import type { InvestmentAssetRow } from "../../types/app";
 import type { calculateInvestmentSummary } from "../../domain/investments";
 import { DonutChart } from "../../components/charts/DonutChart";
 import { CHART_PALETTE } from "../../components/charts/palette";
-import { EmptyState } from "../../components/ui";
+import { EmptyState, Money } from "../../components/ui";
 import { KIND_BY_ID, effectiveKind } from "../../domain/investment-types";
 
 type PortfolioAllocationProps = {
@@ -42,7 +42,7 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
     return { asset, amount: summary.quantity > 0 ? (manualValue > 0 ? manualValue : summary.costBasisCents / 100) : 0, estimated: asset.current_price == null };
   }).filter((item) => Number.isFinite(item.amount) && item.amount > 0);
 
-  return <div className="grid gap-4 rounded-card border border-border bg-background p-4" aria-label="Distribuição da carteira">
+  return <div className="grid gap-4 rounded-card border border-border-soft bg-background p-4" aria-label="Distribuição da carteira">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-section font-semibold text-foreground">Alocação da carteira</strong><span className="text-caption font-medium text-muted-foreground">Por ativo e classe</span></div>
     {baseRows.length > 0 ? (["BRL", "USD"] as const).map((currency) => {
       const rows = baseRows.filter((item) => item.asset.currency === currency);
@@ -52,19 +52,18 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
       rows.forEach((item) => { const kind = effectiveKind(item.asset); byClassMap.set(kind, (byClassMap.get(kind) ?? 0) + item.amount); });
       const byClass = [...byClassMap.entries()].map(([key, amount]) => ({ key, label: KIND_BY_ID[key as keyof typeof KIND_BY_ID]?.label ?? key, amount }));
       const total = rows.reduce((sum, item) => sum + item.amount, 0);
-      const format = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(value);
       return <div className="grid gap-5" key={currency}>
         <div className="portfolio-total @container grid gap-0.5 rounded-card border border-border bg-elevated p-4">
           <span className="text-[13px] text-muted-foreground">Total na carteira · {currency}</span>
-          <strong className="whitespace-nowrap text-[clamp(18px,8cqi,20px)] font-bold tracking-tight tabular-nums text-foreground">{format(total)}</strong>
+          <strong className="text-[clamp(22px,8cqi,26px)] leading-tight tabular-nums text-foreground"><Money value={total} currency={currency} variant="figure" /></strong>
           <small className="text-[13px] text-muted-foreground">{rows.length} {rows.length === 1 ? "investimento com posição" : "investimentos com posição"}</small>
         </div>
         <ul className="portfolio-class-bars m-0 grid list-none gap-3 p-0" aria-label={`Distribuição por classe em ${currency}`}>
           {[...byClass].sort((a, b) => b.amount - a.amount).map((item) => <li key={item.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]">
             <span className="text-foreground">{item.label}</span>
-            <b className="font-semibold tabular-nums text-foreground">{format(item.amount)}</b>
+            <Money value={item.amount} currency={currency} className="text-foreground" />
             <span className="h-1.5 overflow-hidden rounded-pill bg-elevated" aria-hidden="true"><span className="block h-full rounded-[inherit]" style={{ width: `${Math.max(2, item.amount / total * 100)}%`, background: CHART_PALETTE[byClass.findIndex((entry) => entry.key === item.key) % CHART_PALETTE.length] }} /></span>
-            <small className="text-right tabular-nums text-muted-foreground">{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</small>
+            <small className="text-right text-caption tabular-nums text-muted-foreground">{(item.amount / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</small>
           </li>)}
         </ul>
         <AllocationGroup title="Por classe" rows={byClass} currency={currency} />

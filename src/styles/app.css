@@ -129,7 +129,9 @@ body { min-width: 320px; }
   padding-right: 36px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a1a1aa' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center;
+  cursor: pointer;
 }
+.app-shell select option { background-color: var(--bg-surface); color: var(--text-primary); }
 .app-shell input::placeholder, .app-shell textarea::placeholder { color: var(--text-muted); opacity: 1; }
 .app-shell input:hover:not(:disabled):not(:focus), .app-shell select:hover:not(:disabled):not(:focus), .app-shell textarea:hover:not(:disabled):not(:focus) { border-color: var(--border-focus); }
 .app-shell input:focus, .app-shell select:focus, .app-shell textarea:focus { border-color: var(--accent-primary); box-shadow: 0 0 0 3px var(--accent-primary-soft); outline: none; }

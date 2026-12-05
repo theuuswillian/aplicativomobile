@@ -19,7 +19,7 @@ type HeaderProps = {
 
 const HEADER_ICON_SIZE = 20;
 /** Botões fantasma: 44px de área de toque, sem borda, fundo suave só no hover/toque. */
-const GHOST = "size-11 rounded-xl focus-visible:outline-offset-[-2px]";
+const GHOST = "size-11 rounded-control focus-visible:outline-offset-[-2px]";
 
 /** Indica se a página já rolou, para mostrar o divisor do cabeçalho só quando há conteúdo por baixo. */
 function useScrolled(threshold = 4): boolean {
@@ -52,7 +52,7 @@ export function MobileHeader({ title, subtitle, description, alertsLabel, hasAct
       <IconButton icon={Bell} iconSize={HEADER_ICON_SIZE} variant="ghost" className={GHOST} label={alertsLabel} badge={hasActiveAlerts} onClick={onOpenAlerts} />
       <button type="button" aria-label="Novo lançamento" onClick={onQuickAdd}
         className="group ml-1 inline-grid h-11 min-w-11 shrink-0 cursor-pointer place-items-center rounded-pill border-0 bg-transparent p-0 text-primary-foreground focus-visible:outline-offset-[-2px]">
-        <span className="inline-flex size-9 items-center justify-center gap-1.5 rounded-pill bg-primary text-[13px] font-semibold whitespace-nowrap transition-[background-color,transform] duration-150 group-hover:bg-primary-hover group-active:scale-[.96] md:w-auto md:pr-4 md:pl-3">
+        <span className="inline-flex size-9 items-center justify-center gap-1.5 rounded-pill bg-primary text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 group-hover:bg-primary-hover md:w-auto md:pr-4 md:pl-3">
           <Plus size={HEADER_ICON_SIZE} strokeWidth={2.25} aria-hidden="true" />
           <span className="hidden md:inline">Novo lançamento</span>
         </span>

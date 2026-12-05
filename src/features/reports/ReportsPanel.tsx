@@ -15,7 +15,7 @@ const currency = (value: number) => new Intl.NumberFormat("pt-BR", { style: "cur
 
 /** Valor de um indicador: nunca quebra ("R$ 10.300," / "00"); a fonte encolhe com a largura do cartão. */
 function Metric({ label, value, tone, className }: { label: string; value: number; tone?: "income" | "expense"; className?: string }) {
-  return <article className={cn("@container grid min-w-0 gap-0.5 rounded-card border border-border bg-background p-4", className)}>
+  return <article className={cn("@container grid min-w-0 gap-0.5 rounded-card border border-border-soft bg-background p-4", className)}>
     <span className="text-caption font-medium text-muted-foreground">{label}</span>
     <strong className={cn("text-[clamp(15px,12.5cqi,22px)] leading-tight font-bold tracking-tight whitespace-nowrap tabular-nums",
       tone === "income" ? "text-positive" : tone === "expense" ? "text-negative-on-soft" : value < 0 ? "text-negative-on-soft" : "text-foreground")}>{currency(value)}</strong>

@@ -4,13 +4,14 @@ import { ArrowDownLeft, ArrowUpRight, BarChart3, ChevronRight, CreditCard, Landm
 import type { AccountRow, BudgetRow, BudgetSpendRow, CardRow, CategoryRow, GoalRow, TransactionRow } from "../../types/app";
 import { CategoryIcon } from "../../components/categories/CategoryIcon";
 import { formatBRL, decimalToCents } from "../../lib/money";
+import { flowCents } from "../../lib/money-parts";
 import { formatDateBR } from "../../lib/date";
 import { formatCents, formatCompactCurrency } from "../../lib/format";
 import { expensesByCategory, monthKeyOf, monthlyFlow, monthTotals, percentChange, previousMonthKey, trendSeries } from "../../lib/finance-metrics";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { cn } from "../../lib/utils";
 import { OverviewHero } from "./OverviewHero";
-import { Badge, Button, Card, EmptyState, GoalProgress, KpiCard, KpiSkeleton, ListSkeleton, NumberTicker, ProgressBar, Skeleton, Tabs, TabsList, TabsTrigger } from "../../components/ui";
+import { Badge, Button, Card, EmptyState, GoalProgress, KpiCard, KpiSkeleton, ListSkeleton, Money, ProgressBar, Skeleton, Tabs, TabsList, TabsTrigger } from "../../components/ui";
 import { CashflowChart } from "../../components/charts/CashflowChart";
 import { DonutChart } from "../../components/charts/DonutChart";
 import { CHART_PALETTE } from "../../components/charts/palette";
@@ -53,7 +54,7 @@ const LIST = "m-0 grid min-w-0 list-none p-0";
 const SUMMARY_LIST = cn(LIST, "gap-4");
 const SUMMARY_ROW = "flex min-w-0 items-baseline justify-between gap-3";
 const SUMMARY_TITLE = "min-w-0 truncate text-body font-medium text-foreground";
-const SUMMARY_VALUE = "shrink-0 text-body font-semibold tabular-nums";
+const SUMMARY_VALUE = "shrink-0 text-amount font-semibold tabular-nums";
 const SUMMARY_META = "flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-caption text-muted-foreground tabular-nums";
 
 /** Esqueleto do Fluxo mensal: barras em pares, no formato do gráfico. */
@@ -87,7 +88,6 @@ function SummarySkeleton({ rows }: { rows: number }) {
 /** Visão Geral: KPIs do mês, gráficos e listas resumidas. Somente leitura; não altera dados. */
 export function DashboardOverview(props: DashboardOverviewProps) {
   const { loading, balancesHidden, currentDate, accounts, accountBalances, cards, cardCommittedAmounts, transactions, categories, goals, investedBrl, investedUsd } = props;
-  const hide = (text: string) => balancesHidden ? "R$ ••••••" : text;
   const liquidAccounts = accounts.filter((account) => account.account_type !== "investment");
   const balance = liquidAccounts.reduce((sum, account) => sum + (accountBalances[account.id] ?? 0), 0);
   const monthKey = monthKeyOf(currentDate);
@@ -126,7 +126,7 @@ export function DashboardOverview(props: DashboardOverviewProps) {
   const hasInvestments = investedBrl > 0 || investedUsd > 0;
   // Conta nova (sem contas, lançamentos nem investimentos): em vez de "R$ 0,00" solto, um cartão de boas-vindas.
   const isBlank = !loading && accounts.length === 0 && transactions.length === 0 && !hasInvestments;
-  const ticker = (value: number) => <NumberTicker value={value} format={formatBRL} masked={balancesHidden} />;
+  const ticker = (value: number, variant: "display" | "figure" = "figure") => <Money value={value} variant={variant} masked={balancesHidden} animate />;
 
   const blankCard = <Card className="overview-empty lg:col-span-12 bg-[radial-gradient(120%_90%_at_100%_0%,var(--accent-primary-soft)_0%,transparent_60%)]" title="Seu painel começa aqui" titleId="overview-empty-title" icon={Wallet}
     caption="Cadastre uma conta para ver saldo, receitas e despesas.">
@@ -139,10 +139,10 @@ export function DashboardOverview(props: DashboardOverviewProps) {
   return <section className="overview-grid grid min-w-0 gap-3 lg:grid-cols-12 lg:gap-5" aria-label="Resumo financeiro">
     {isBlank ? blankCard : isDesktop ? <div className="kpi-grid grid min-w-0 gap-4 lg:col-span-12 lg:grid-cols-2 xl:grid-cols-4" aria-busy={loading ? "true" : "false"}>
       {loading ? <><KpiSkeleton /><KpiSkeleton /><KpiSkeleton /><KpiSkeleton /></> : <>
-        <KpiCard className="overview-balance" valueClassName="overview-balance-value" label="Saldo atual" icon={Wallet} highlight
+        <KpiCard className="overview-balance" valueClassName="overview-balance-value text-[clamp(28px,14cqi,38px)] leading-[1.05]" label="Saldo atual" icon={Wallet} highlight
           spark={!balancesHidden ? balanceSpark : null} sparkLabel="Resultado acumulado dos últimos meses"
-          value={ticker(balance)}
-          hint={<>{liquidAccounts.length} {liquidAccounts.length === 1 ? "conta" : "contas"} · resultado do mês <b className={cn("tabular-nums", current.net >= 0 ? "text-positive" : "text-negative-on-soft")}>{balancesHidden ? "••••" : (current.net >= 0 ? "+" : "−") + formatBRL(Math.abs(current.net))}</b></>} />
+          value={ticker(balance, "display")}
+          hint={<>{liquidAccounts.length} {liquidAccounts.length === 1 ? "conta" : "contas"} · resultado do mês <Money className="font-semibold" value={current.net} sign="always" tone={current.net >= 0 ? "positive" : "negative"} variant="inline" masked={balancesHidden} /></>} />
         <KpiCard label="Receitas do mês" icon={ArrowDownLeft} value={ticker(current.income)}
           spark={!balancesHidden ? incomeSpark : null} sparkTone="income" sparkLabel="Receitas dos últimos meses"
           trend={!balancesHidden && incomeTrend !== null ? { percent: incomeTrend, higherIsBetter: true, caption: "vs. mês anterior" } : null} />
@@ -151,7 +151,7 @@ export function DashboardOverview(props: DashboardOverviewProps) {
           trend={!balancesHidden && expenseTrend !== null ? { percent: expenseTrend, higherIsBetter: false, caption: "vs. mês anterior" } : null} />
         {hasInvestments
           ? <KpiCard label="Patrimônio investido" icon={TrendingUp} value={ticker(investedBrl)}
-            hint={investedUsd > 0 ? (balancesHidden ? "US$ •••• em USD" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" }).format(investedUsd) + " em USD") : "Separado do saldo livre"} />
+            hint={investedUsd > 0 ? <><Money value={investedUsd} currency="USD" variant="inline" masked={balancesHidden} /> em USD</> : "Separado do saldo livre"} />
           : <KpiCard label="Patrimônio investido" icon={TrendingUp} valueClassName="text-section text-muted-foreground font-semibold" value="Nenhum ainda"
             hint={<button type="button" className="inline-flex min-h-8 cursor-pointer items-center gap-0.5 border-0 bg-transparent p-0 font-semibold text-primary hover:text-primary-hover" onClick={props.onOpenInvestments}>Adicionar investimento<ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /></button>} />}
       </>}
@@ -205,7 +205,7 @@ export function DashboardOverview(props: DashboardOverviewProps) {
               <small className="truncate text-caption text-muted-foreground">{item.kind === "transfer" ? "Transferência" : category?.name ?? (item.kind === "income" ? "Receita" : "Despesa")} · <span className="tabular-nums">{formatDateBR(item.transaction_date)}</span></small>
             </span>
             <span className="grid justify-items-end gap-[3px]">
-              <strong className={cn("text-body font-semibold whitespace-nowrap tabular-nums", item.kind === "income" ? "text-positive" : item.kind === "transfer" ? "text-foreground" : "text-negative-on-soft")}>{balancesHidden ? "••••" : (item.kind === "income" ? "+" : item.kind === "expense" ? "−" : "") + formatBRL(item.amount)}</strong>
+              <Money className="text-amount" value={flowCents(item.kind, item.amount)} sign={item.kind === "transfer" ? "never" : "always"} tone={item.kind === "income" ? "positive" : item.kind === "transfer" ? "foreground" : "negative"} masked={balancesHidden} />
               {item.status === "planned" && <Badge tone="warning">Previsto</Badge>}
               {item.status === "cancelled" && <Badge>Cancelado</Badge>}
             </span>
@@ -224,9 +224,9 @@ export function DashboardOverview(props: DashboardOverviewProps) {
             const available = Math.max(0, total - used);
             const usage = total > 0 ? Math.min(100, used / total * 100) : 0;
             return <li key={card.id} className="grid gap-2">
-              <div className={SUMMARY_ROW}><strong className={SUMMARY_TITLE}>{card.name} <small className="text-caption font-normal text-muted-foreground">final {card.last_four}</small></strong><b className={SUMMARY_VALUE}>{hide(formatBRL(used))}</b></div>
+              <div className={SUMMARY_ROW}><strong className={SUMMARY_TITLE}>{card.name} <small className="text-caption font-normal text-muted-foreground">final {card.last_four}</small></strong><Money className={SUMMARY_VALUE} value={used} tone="foreground" masked={balancesHidden} /></div>
               <ProgressBar value={usage} label={`Limite usado do cartão ${card.name}`} tone={usage >= 90 ? "negative" : usage >= 70 ? "warning" : "accent"} />
-              <div className={SUMMARY_META}><span>Disponível {hide(formatBRL(available))}</span><span>Fecha dia {card.closing_day} · vence dia {card.due_day}</span></div>
+              <div className={SUMMARY_META}><span>Disponível <Money value={available} variant="inline" masked={balancesHidden} /></span><span>Fecha dia {card.closing_day} · vence dia {card.due_day}</span></div>
             </li>;
           })}</ul>}
       </Card>
@@ -252,7 +252,7 @@ export function DashboardOverview(props: DashboardOverviewProps) {
             return <li key={goal.id} className="grid gap-2">
               <div className={SUMMARY_ROW}><strong className={SUMMARY_TITLE}>{goal.name}</strong><b className={SUMMARY_VALUE}>{Math.min(100, percent)}%</b></div>
               <GoalProgress mode="goal" compact current={Number(saved)} target={Number(target)} label={`Progresso da meta ${goal.name}`} format={centsLabel} />
-              <div className={SUMMARY_META}><span>{balancesHidden ? "••••" : formatCents(saved)} de {balancesHidden ? "••••" : formatCents(target)}</span></div>
+              <div className={SUMMARY_META}><span><Money value={saved} variant="inline" masked={balancesHidden} /> de <Money value={target} variant="inline" masked={balancesHidden} /></span></div>
             </li>;
           })}</ul>}
       </Card>
@@ -260,7 +260,7 @@ export function DashboardOverview(props: DashboardOverviewProps) {
       <div className="grid grid-cols-2 gap-3">
         {[{ label: "Contas", icon: Landmark, onClick: props.onOpenAccounts }, { label: "Carteira", icon: TrendingUp, onClick: props.onOpenInvestments }].map(({ label, icon: Icon, onClick }) =>
           <button key={label} type="button" onClick={onClick}
-            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-card border border-border bg-surface px-4 text-[13px] font-semibold text-foreground transition-colors hover:border-ring">
+            className="flex min-h-12 cursor-pointer items-center gap-2 rounded-card border border-border-soft bg-surface shadow-surface px-4 text-[13px] font-semibold text-foreground transition-colors hover:border-ring">
             <Icon className="text-primary" size={18} strokeWidth={1.75} aria-hidden="true" /><span className="flex-1 text-left">{label}</span><ChevronRight className="text-muted-foreground" size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>)}
       </div>

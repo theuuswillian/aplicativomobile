@@ -15,7 +15,7 @@ export function Skeleton({ width, height, radius, className, style, ...props }: 
 
 /** Cartão de KPI em carregamento, no formato do cartão real. */
 export function KpiSkeleton({ className }: { className?: string }) {
-  return <div className={cn("kpi-card grid content-start gap-3 rounded-card border border-border bg-card p-5", className)} aria-hidden="true">
+  return <div className={cn("kpi-card grid content-start gap-3 rounded-card border border-border-soft bg-card shadow-surface p-5", className)} aria-hidden="true">
     <div className="flex items-center justify-between"><Skeleton width="45%" height={12} /><Skeleton width={32} height={32} radius={10} /></div>
     <Skeleton width="70%" height={30} />
     <Skeleton width="55%" height={12} />

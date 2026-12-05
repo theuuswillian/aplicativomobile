@@ -11,7 +11,7 @@ export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 export function DropdownMenuContent({ className, sideOffset = 6, align = "end", ...props }: ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return <DropdownMenuPrimitive.Portal container={portalContainer()}>
     <DropdownMenuPrimitive.Content data-slot="dropdown-menu-content" sideOffset={sideOffset} align={align}
-      className={cn("z-[80] grid min-w-44 gap-0.5 rounded-control border border-border bg-popover p-1 text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in", className)}
+      className={cn("z-[80] grid min-w-44 gap-0.5 rounded-control border border-border bg-popover p-1 text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in motion-reduce:data-[state]:animate-none", className)}
       {...props} />
   </DropdownMenuPrimitive.Portal>;
 }

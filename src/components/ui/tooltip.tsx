@@ -12,7 +12,7 @@ export const TooltipTrigger = TooltipPrimitive.Trigger;
 export function TooltipContent({ className, sideOffset = 6, children, ...props }: ComponentProps<typeof TooltipPrimitive.Content>) {
   return <TooltipPrimitive.Portal container={portalContainer()}>
     <TooltipPrimitive.Content data-slot="tooltip-content" sideOffset={sideOffset} collisionPadding={8}
-      className={cn("z-[90] max-w-[min(280px,calc(100vw-24px))] rounded-lg border border-border bg-popover px-3 py-2 text-[13px] leading-snug font-normal text-popover-foreground shadow-overlay data-[state=closed]:animate-pop-out data-[state=delayed-open]:animate-pop-in data-[state=instant-open]:animate-pop-in", className)}
+      className={cn("z-[90] max-w-[min(280px,calc(100vw-24px))] rounded-lg border border-border bg-popover px-3 py-2 text-[13px] leading-snug font-normal text-popover-foreground shadow-overlay data-[state=closed]:animate-pop-out data-[state=delayed-open]:animate-pop-in motion-reduce:data-[state]:animate-none data-[state=instant-open]:animate-pop-in", className)}
       {...props}>
       {children}
     </TooltipPrimitive.Content>

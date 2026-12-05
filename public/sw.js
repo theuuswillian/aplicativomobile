@@ -1,4 +1,4 @@
-const CACHE_NAME = "granaviva-shell-v12";
+const CACHE_NAME = "granaviva-shell-v13";
 const SHELL = ["/manifest.webmanifest", "/icon.svg", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
