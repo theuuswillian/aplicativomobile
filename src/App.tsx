@@ -131,7 +131,6 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [investmentDialog, setInvestmentDialog] = useState<{ mode: "create"; kind: InvestmentKind | null } | { mode: "edit"; asset: InvestmentAssetRow } | null>(null);
   const [confirmDeleteAssetId, setConfirmDeleteAssetId] = useState<string | null>(null);
   /** null = ainda não sabemos se o banco aceita as classes fund/pension/other. */
-  const extendedAssetClassesRef = useRef<boolean | null>(null);
   const [goalName, setGoalName] = useState("");
   const [goalTarget, setGoalTarget] = useState("");
   const [goalMonthly, setGoalMonthly] = useState("0,00");
@@ -1186,6 +1185,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
     if (code === "23505") return "Você já tem esse investimento na carteira. Para somar uma nova compra, use “Registrar operação”.";
     if (code === "42501" || code === "PGRST301") return "Sua sessão expirou. Entre novamente para salvar.";
+    if (code === "23514" && isAssetClassCheckViolation(error as { code?: string; message?: string })) return "O servidor ainda não aceita este tipo de investimento. Tente de novo mais tarde.";
     if (code === "23514") return "Algum valor ficou fora do permitido. Confira os campos e tente de novo.";
     const message = errorMessage(error);
     if (/failed to fetch|network|load failed/i.test(message)) return "Sem conexão com o servidor. Verifique sua internet e tente de novo.";
@@ -1203,7 +1203,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (investmentDialog?.mode === "edit") {
         const target = investmentDialog.asset;
         const { data, error } = await client.from("investment_assets")
-          .update({ symbol: asset.symbol, name: asset.name, currency: asset.currency, metadata: asset.metadata })
+          // Grava a classe real também na edição: linhas antigas (fixed_income + tipo nos metadados) passam à classe nova.
+          .update({ symbol: asset.symbol, name: asset.name, asset_class: asset.asset_class, currency: asset.currency, metadata: asset.metadata })
           .eq("id", target.id).eq("user_id", userId).select(assetSelect).single();
         if (error) return investmentErrorMessage(error);
         setInvestmentAssets((current) => current.map((item) => item.id === target.id ? data as InvestmentAssetRow : item).sort((a, b) => a.symbol.localeCompare(b.symbol)));
@@ -1217,18 +1218,9 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         : undefined;
       let created: InvestmentAssetRow | null = existing ?? null;
       if (!created) {
-        const insertAsset = (assetClass: string) => client.from("investment_assets").insert({
-          user_id: userId, symbol: asset.symbol, name: asset.name, asset_class: assetClass, currency: asset.currency, metadata: asset.metadata,
+        const result = await client.from("investment_assets").insert({
+          user_id: userId, symbol: asset.symbol, name: asset.name, asset_class: asset.asset_class, currency: asset.currency, metadata: asset.metadata,
         }).select(assetSelect).single();
-        const preferNew = asset.asset_class !== asset.fallback_class && extendedAssetClassesRef.current !== false;
-        let result = await insertAsset(preferNew ? asset.asset_class : asset.fallback_class);
-        if (result.error && preferNew && isAssetClassCheckViolation(result.error)) {
-          // Migration das classes novas ainda não aplicada: grava como renda fixa com o tipo real nos metadados.
-          extendedAssetClassesRef.current = false;
-          result = await insertAsset(asset.fallback_class);
-        } else if (!result.error && preferNew) {
-          extendedAssetClassesRef.current = true;
-        }
         if (result.error) return investmentErrorMessage(result.error);
         const createdAsset = result.data as InvestmentAssetRow;
         created = createdAsset;

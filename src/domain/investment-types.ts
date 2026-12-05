@@ -1,11 +1,11 @@
 // Tipos de investimento do cadastro, campos por tipo, validação em português e montagem do
 // payload para `investment_assets` (+ posição inicial em `investment_operations`).
 //
-// Compatibilidade com o schema remoto: a coluna `asset_class` aceita hoje apenas
-// stock, fii, etf, bdr, fixed_income e crypto. Fundos, previdência e "outros" preferem as novas
-// classes (fund, pension, other — migration 20261130020000) e, enquanto ela não for aplicada,
-// são gravados como `fixed_income` (sem cotação automática nem Radar) com o tipo real em
-// `metadata.investment_kind`. A interface sempre lê o tipo por `effectiveKind`.
+// Classes gravadas em `asset_class`: stock, fii, etf, bdr, fixed_income, crypto e, desde a migration
+// 20261130020000, fund, pension e other. Cadastros e edições gravam sempre a classe real e mantêm o
+// tipo em `metadata.investment_kind`. Linhas antigas de fundos, previdência e "outros" foram gravadas
+// como `fixed_income` com o tipo real só nos metadados; a interface lê o tipo por `effectiveKind`,
+// que entende os dois formatos.
 import { isIsoDate } from "../lib/date";
 import { parseDecimalInput, normalizeInvestmentQuantity } from "../lib/investment-input";
 
@@ -19,23 +19,21 @@ export type KindInfo = {
   singular: string;
   hint: string;
   mode: InvestmentMode;
-  /** Classe gravada quando o banco já aceita as classes novas. */
+  /** Classe gravada em `investment_assets.asset_class`. */
   storageClass: StorageAssetClass;
-  /** Classe usada enquanto a migration das classes novas não estiver aplicada. */
-  fallbackClass: StorageAssetClass;
   symbolPrefix: string;
 };
 
 export const INVESTMENT_KINDS: readonly KindInfo[] = [
-  { kind: "fixed_income", label: "Renda fixa", singular: "Renda fixa", hint: "CDB, LCI, LCA, Tesouro, poupança, debêntures, CRI/CRA", mode: "amount", storageClass: "fixed_income", fallbackClass: "fixed_income", symbolPrefix: "RF" },
-  { kind: "fund", label: "Fundos", singular: "Fundo", hint: "Renda fixa, multimercado, ações, cambial", mode: "amount", storageClass: "fund", fallbackClass: "fixed_income", symbolPrefix: "FD" },
-  { kind: "stock", label: "Ações", singular: "Ação", hint: "Ex.: PETR4, VALE3, ITUB4", mode: "market", storageClass: "stock", fallbackClass: "stock", symbolPrefix: "" },
-  { kind: "fii", label: "FIIs", singular: "FII", hint: "Fundos imobiliários. Ex.: MXRF11, HGLG11", mode: "market", storageClass: "fii", fallbackClass: "fii", symbolPrefix: "" },
-  { kind: "etf", label: "ETFs", singular: "ETF", hint: "Ex.: BOVA11, IVVB11", mode: "market", storageClass: "etf", fallbackClass: "etf", symbolPrefix: "" },
-  { kind: "bdr", label: "BDRs", singular: "BDR", hint: "Ex.: AAPL34, MSFT34", mode: "market", storageClass: "bdr", fallbackClass: "bdr", symbolPrefix: "" },
-  { kind: "crypto", label: "Cripto", singular: "Cripto", hint: "Ex.: BTC, ETH, SOL", mode: "market", storageClass: "crypto", fallbackClass: "crypto", symbolPrefix: "" },
-  { kind: "pension", label: "Previdência", singular: "Previdência", hint: "PGBL ou VGBL", mode: "amount", storageClass: "pension", fallbackClass: "fixed_income", symbolPrefix: "PV" },
-  { kind: "other", label: "Outros", singular: "Outro investimento", hint: "COE, consórcio, participação, etc.", mode: "amount", storageClass: "other", fallbackClass: "fixed_income", symbolPrefix: "OT" },
+  { kind: "fixed_income", label: "Renda fixa", singular: "Renda fixa", hint: "CDB, LCI, LCA, Tesouro, poupança, debêntures, CRI/CRA", mode: "amount", storageClass: "fixed_income", symbolPrefix: "RF" },
+  { kind: "fund", label: "Fundos", singular: "Fundo", hint: "Renda fixa, multimercado, ações, cambial", mode: "amount", storageClass: "fund", symbolPrefix: "FD" },
+  { kind: "stock", label: "Ações", singular: "Ação", hint: "Ex.: PETR4, VALE3, ITUB4", mode: "market", storageClass: "stock", symbolPrefix: "" },
+  { kind: "fii", label: "FIIs", singular: "FII", hint: "Fundos imobiliários. Ex.: MXRF11, HGLG11", mode: "market", storageClass: "fii", symbolPrefix: "" },
+  { kind: "etf", label: "ETFs", singular: "ETF", hint: "Ex.: BOVA11, IVVB11", mode: "market", storageClass: "etf", symbolPrefix: "" },
+  { kind: "bdr", label: "BDRs", singular: "BDR", hint: "Ex.: AAPL34, MSFT34", mode: "market", storageClass: "bdr", symbolPrefix: "" },
+  { kind: "crypto", label: "Cripto", singular: "Cripto", hint: "Ex.: BTC, ETH, SOL", mode: "market", storageClass: "crypto", symbolPrefix: "" },
+  { kind: "pension", label: "Previdência", singular: "Previdência", hint: "PGBL ou VGBL", mode: "amount", storageClass: "pension", symbolPrefix: "PV" },
+  { kind: "other", label: "Outros", singular: "Outro investimento", hint: "COE, consórcio, participação, etc.", mode: "amount", storageClass: "other", symbolPrefix: "OT" },
 ];
 
 export const KIND_BY_ID: Record<InvestmentKind, KindInfo> = Object.fromEntries(INVESTMENT_KINDS.map((info) => [info.kind, info])) as Record<InvestmentKind, KindInfo>;
@@ -44,11 +42,19 @@ export function isInvestmentKind(value: unknown): value is InvestmentKind {
   return typeof value === "string" && value in KIND_BY_ID;
 }
 
-/** Tipo exibido de um ativo: o tipo real salvo nos metadados, senão a classe do banco. */
+const LEGACY_FIXED_INCOME_KINDS: readonly InvestmentKind[] = ["fund", "pension", "other"];
+
+/**
+ * Tipo exibido de um ativo. A classe gravada vale, exceto em `fixed_income`: linhas antigas de
+ * fundos, previdência e "outros" usavam essa classe com o tipo real em `metadata.investment_kind`.
+ */
 export function effectiveKind(asset: { asset_class: string; metadata?: Record<string, unknown> | null }): InvestmentKind {
   const declared = asset.metadata?.investment_kind;
-  if (isInvestmentKind(declared)) return declared;
-  return isInvestmentKind(asset.asset_class) ? asset.asset_class : "other";
+  if (asset.asset_class === "fixed_income") {
+    return isInvestmentKind(declared) && LEGACY_FIXED_INCOME_KINDS.includes(declared) ? declared : "fixed_income";
+  }
+  if (isInvestmentKind(asset.asset_class)) return asset.asset_class;
+  return isInvestmentKind(declared) ? declared : "other";
 }
 
 export const FIXED_INCOME_PRODUCTS = ["CDB", "LCI", "LCA", "Tesouro Direto", "Poupança", "Debênture", "CRI", "CRA", "LC"] as const;
@@ -161,7 +167,6 @@ export type AssetPayload = {
   symbol: string;
   name: string;
   asset_class: StorageAssetClass;
-  fallback_class: StorageAssetClass;
   currency: "BRL" | "USD";
   metadata: Record<string, unknown>;
 };
@@ -321,7 +326,7 @@ export function validateInvestmentDraft(draft: InvestmentDraft, options: Validat
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    asset: { symbol, name, asset_class: info.storageClass, fallback_class: info.fallbackClass, currency: info.mode === "amount" ? "BRL" : draft.currency, metadata: metadataBase },
+    asset: { symbol, name, asset_class: info.storageClass, currency: info.mode === "amount" ? "BRL" : draft.currency, metadata: metadataBase },
     opening: creating ? opening : null,
   };
 }
@@ -365,8 +370,8 @@ export function draftFromAsset(asset: { symbol: string; name: string; asset_clas
   return draft;
 }
 
-/** Erro do Postgres de violação de CHECK na classe do ativo (migration das classes novas ausente). */
+/** Erro do Postgres de violação de CHECK na classe do ativo (banco sem a migration 20261130020000). */
 export function isAssetClassCheckViolation(error: { code?: string; message?: string } | null | undefined): boolean {
   if (!error) return false;
-  return error.code === "23514" && /asset_class/i.test(error.message ?? "asset_class");
+  return error.code === "23514" && /asset_class/i.test(error.message ?? "");
 }
