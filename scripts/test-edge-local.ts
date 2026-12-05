@@ -153,6 +153,14 @@ try {
     "Exclusão de conta deve exigir confirmação explícita.");
   const deleteWithoutJwt = await invoke("excluir-conta", null, { confirmation: "EXCLUIR_CONTA" });
   assert(deleteWithoutJwt.response.status === 401, "Exclusão de conta deve exigir autenticação.");
+  const resetWithoutConfirmation = await invoke("apagar-dados", tokenA, {});
+  assert(resetWithoutConfirmation.response.status === 400,
+    "Apagar dados deve exigir a confirmação APAGAR.");
+  const resetWithWrongConfirmation = await invoke("apagar-dados", tokenA, { confirmation: "apagar" });
+  assert(resetWithWrongConfirmation.response.status === 400,
+    "Apagar dados deve recusar confirmação diferente de APAGAR.");
+  const resetWithoutJwt = await invoke("apagar-dados", null, { confirmation: "APAGAR" });
+  assert(resetWithoutJwt.response.status === 401, "Apagar dados deve exigir autenticação.");
 
   const updatedProfile = await invoke("minha-conta", tokenA, {
     action: "atualizar",
