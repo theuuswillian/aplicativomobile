@@ -244,6 +244,7 @@ export type Database = {
       whatsapp_summary_job_enqueue: { Args: { p_user_id: string; p_week: string; p_phone: string; p_message: string }; Returns: boolean };
       whatsapp_summary_job_skip: { Args: { p_user_id: string; p_week: string }; Returns: boolean };
       whatsapp_summary_job_claim: { Args: { p_user_id: string; p_week: string; p_lease_seconds?: number }; Returns: { reservation_status: string; fencing_token: string | null; phone: string | null; message: string | null; attempt_number: number }[] };
+      reset_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
       whatsapp_summary_job_finalize: { Args: { p_user_id: string; p_week: string; p_fencing_token: string; p_status: string; p_error?: string | null }; Returns: boolean };
     };
     Enums: Record<string, never>;

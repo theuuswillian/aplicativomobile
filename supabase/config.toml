@@ -44,3 +44,6 @@ verify_jwt = true
 
 [functions.quote-feed-worker]
 verify_jwt = true
+
+[functions.apagar-dados]
+verify_jwt = true

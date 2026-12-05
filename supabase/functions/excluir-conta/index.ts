@@ -1,13 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { authenticateRequest } from "../_shared/auth.ts";
 import { hasRecentAuthentication } from "../_shared/recent-auth.ts";
+import { listUserReceiptPaths, RECEIPT_BUCKET, removeReceiptPaths } from "../_shared/receipt-storage.ts";
 import {
   handleOptions, internalError, isAllowedOrigin, isJsonRequest, jsonResponse,
   methodNotAllowed, originNotAllowedResponse, readJsonObject,
 } from "../_shared/http.ts";
-
-const PAGE_SIZE = 500;
-const MAX_RECEIPTS = 10_000;
 
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
@@ -47,40 +45,23 @@ Deno.serve(async (request: Request) => {
   });
   const userId = auth.context.user.id;
   try {
-    const bucket = admin.storage.from("receipt-files");
-    const folders: string[] = [];
-    for (let offset = 0; offset <= MAX_RECEIPTS; offset += PAGE_SIZE) {
-      const { data, error } = await bucket.list(userId, { limit: PAGE_SIZE, offset });
-      if (error) return internalError(origin);
-      folders.push(...(data ?? []).map((item) => item.name));
-      if (folders.length > MAX_RECEIPTS) {
+    const bucket = admin.storage.from(RECEIPT_BUCKET);
+    const listing = await listUserReceiptPaths(bucket, userId);
+    if (!listing.ok) {
+      if (listing.reason === "too_many") {
         return jsonResponse({ error: { code: "TOO_MANY_RECEIPTS", message: "Há muitos comprovantes para excluir com segurança nesta operação." } }, 413, origin);
       }
-      if ((data?.length ?? 0) < PAGE_SIZE) break;
+      return internalError(origin);
     }
-
-    const paths: string[] = [];
-    for (const folder of folders) {
-      for (let offset = 0; offset <= MAX_RECEIPTS; offset += PAGE_SIZE) {
-        const { data, error } = await bucket.list(`${userId}/${folder}`, { limit: PAGE_SIZE, offset });
-        if (error) return internalError(origin);
-        paths.push(...(data ?? []).map((item) => `${userId}/${folder}/${item.name}`));
-        if (paths.length > MAX_RECEIPTS) {
-          return jsonResponse({ error: { code: "TOO_MANY_RECEIPTS", message: "Há muitos comprovantes para excluir com segurança nesta operação." } }, 413, origin);
-        }
-        if ((data?.length ?? 0) < PAGE_SIZE) break;
-      }
-    }
+    const paths = listing.paths;
 
     // Só limpa os registros financeiros depois de confirmar que todos os
     // comprovantes podem ser enumerados dentro do limite de segurança.
     const { error: cleanupError } = await admin.rpc("delete_user_financial_data", { p_user_id: userId });
     if (cleanupError) return internalError(origin);
 
-    for (let offset = 0; offset < paths.length; offset += 100) {
-      const { error } = await bucket.remove(paths.slice(offset, offset + 100));
-      if (error) return internalError(origin);
-    }
+    const removal = await removeReceiptPaths(bucket, paths, { stopOnError: true });
+    if (removal.pending > 0) return internalError(origin);
 
     const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
     if (deleteError) return internalError(origin);
