@@ -5,12 +5,22 @@ import {
   buildJournalLines,
   sumSpendableAccounts
 } from "../src/domain/accounting";
+import { splitInstallments } from "../src/domain/finance";
 
 describe("financial accounting invariants", () => {
-  it("allocates installments exactly and places all residual cents in the first installment", () => {
+  it("allocates installments exactly and distributes residual cents one per installment, starting with the first", () => {
     expect(allocateInstallments(10_000, 3)).toEqual([3_334, 3_333, 3_333]);
     expect(allocateInstallments(1_001, 4)).toEqual([251, 250, 250, 250]);
     expect(allocateInstallments(9_999, 1)).toEqual([9_999]);
+    // A regra única distribui o resto (2 centavos) nas duas primeiras parcelas,
+    // em vez de jogar tudo na primeira (regra antiga de allocateInstallments).
+    expect(allocateInstallments(10_001, 3)).toEqual([3_334, 3_334, 3_333]);
+  });
+
+  it("allocateInstallments delegates to the single splitInstallments rule", () => {
+    for (const [total, count] of [[10_000, 3], [10_001, 3], [1_001, 4], [100, 7]] as const) {
+      expect(allocateInstallments(total, count)).toEqual(splitInstallments(total, count));
+    }
   });
 
   it("rejects unsafe values and invalid installment counts", () => {
