@@ -1,3 +1,5 @@
+import { splitInstallments } from "./finance";
+
 export type MoneyCents = number;
 export type LiquidAccountKind = "bank" | "cash";
 export type LedgerAccountKind =
@@ -33,26 +35,18 @@ function assertCents(value: number): asserts value is MoneyCents {
   }
 }
 
+/**
+ * @deprecated A regra única de rateio é `splitInstallments` (src/domain/finance.ts):
+ * o resto em centavos é distribuído com 1 centavo por parcela, começando pela primeira
+ * (ex.: R$ 100,01 em 3x vira [3334, 3334, 3333]). A regra antiga jogava o resto inteiro
+ * na primeira parcela ([3335, 3333, 3333]) e divergia da outra quando o resto era >= 2.
+ * Esta função foi mantida como alias para compatibilidade; prefira `splitInstallments`.
+ */
 export function allocateInstallments(
   totalCents: MoneyCents,
   count: number
 ): MoneyCents[] {
-  assertCents(totalCents);
-  if (!Number.isInteger(count) || count < 1 || count > 48) {
-    throw new TypeError("A quantidade de parcelas deve estar entre 1 e 48.");
-  }
-
-  const base = Math.floor(totalCents / count);
-  const remainder = totalCents % count;
-  const installments = Array.from({ length: count }, (_, index) =>
-    base + (index === 0 ? remainder : 0)
-  );
-
-  if (installments.some((amount) => !Number.isSafeInteger(amount) || amount <= 0) ||
-      installments.reduce((sum, amount) => sum + amount, 0) !== totalCents) {
-    throw new RangeError("Não foi possível distribuir o valor sem perda de centavos.");
-  }
-  return installments;
+  return splitInstallments(totalCents, count);
 }
 
 export function buildJournalLines(operation: AccountingOperation): readonly JournalLineCents[] {

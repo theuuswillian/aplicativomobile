@@ -392,7 +392,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             goalContributions: (goalContributionRows.data ?? []) as GoalContributionRow[], investmentAssets: (investmentAssetRows.data ?? []) as InvestmentAssetRow[],
             investmentOperations: (investmentOperationRows.data ?? []) as InvestmentOperationRow[], incomeEvents: incomeEventsWithSettlement,
           };
-          void saveFinancialSnapshot(session.user.id, snapshot).catch(() => undefined);
+          void saveFinancialSnapshot(session.user.id, snapshot).catch((error) => { console.error("Falha ao salvar o retrato financeiro local.", error); });
         }
         let restoredFromCache = false;
         if (cacheQueries.some((result) => result.error) && typeof navigator !== "undefined" && !navigator.onLine) {
@@ -409,7 +409,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               setNotice("Sem conexão. Exibindo o último retrato financeiro sincronizado, armazenado localmente com criptografia. Atualize quando voltar à internet.");
               restoredFromCache = true;
             }
-          } catch { /* Cache ausente, expirado ou corrompido: não usa dados sem criptografia. */ }
+          } catch (error) {
+            // Cache ausente, expirado ou corrompido: não usa dados sem criptografia.
+            console.error("Falha ao ler o retrato financeiro local em cache.", error);
+          }
         }
         // Com o retrato local restaurado, o aviso de "sem conexão" substitui o de dados essenciais.
         if (restoredFromCache) setCoreLoadError(null);
@@ -431,7 +434,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 setNotice("Sem conexão. Exibindo o último retrato financeiro sincronizado, armazenado localmente com criptografia. Atualize quando voltar à internet.");
                 restored = true;
               }
-            } catch { /* Cache ausente, expirado ou corrompido: não usa dados sem criptografia. */ }
+            } catch (error) {
+              // Cache ausente, expirado ou corrompido: não usa dados sem criptografia.
+              console.error("Falha ao ler o retrato financeiro local em cache.", error);
+            }
           }
           if (!restored) { setCoreLoadError("Não conseguimos carregar seus dados agora. Verifique a conexão."); setDataLoaded(true); }
         }
@@ -447,7 +453,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       id: item.id,
       kind: item.card_id ? "card_expense" : item.kind,
       status: item.status,
-      amountCents: Math.round(Number(item.amount) * 100),
+      amountCents: Number(decimalToCents(item.amount)),
       date: item.transaction_date,
       accountId: item.account_id,
       cardId: item.card_id,
@@ -457,7 +463,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     })),
     ...invoicePayments.map((payment): LedgerEntry => ({
       id: payment.id, kind: "card_payment", status: "paid",
-      amountCents: Math.round(Number(payment.amount) * 100), date: payment.payment_date,
+      amountCents: Number(decimalToCents(payment.amount)), date: payment.payment_date,
       accountId: payment.account_id, cardId: payment.card_id,
     })),
   ], [transactions, invoicePayments]);
@@ -479,7 +485,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     return Object.fromEntries(accounts.map((account) => [
       account.id,
       calculateAccountBalance(
-        Math.round(Number(account.opening_balance) * 100),
+        Number(decimalToCents(account.opening_balance)),
         account.id,
         ledgerEntries.filter((entry) => entry.date >= account.opening_balance_date),
         currentBudgetDate
@@ -491,7 +497,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     for (const payment of invoicePayments) {
       const key = `${payment.card_id}:${payment.invoice_closing_date}`;
       const rows = grouped.get(key) ?? [];
-      rows.push({ amountCents: Math.round(Number(payment.amount) * 100), date: payment.payment_date, accountId: payment.account_id });
+      rows.push({ amountCents: Number(decimalToCents(payment.amount)), date: payment.payment_date, accountId: payment.account_id });
       grouped.set(key, rows);
     }
     return grouped;
@@ -1492,9 +1498,9 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setNotice("Selecione cartão, conta, fechamento da fatura e uma data de pagamento válida (até hoje).");
       return;
     }
-    const paymentCents = Math.round(Number(amount) * 100);
+    const paymentCents = Number(decimalToCents(amount));
     const existingPayments = invoicePayments.filter((item) => item.card_id === card.id && item.invoice_closing_date === invoiceClosingDate)
-      .map((item) => ({ amountCents: Math.round(Number(item.amount) * 100), date: item.payment_date, accountId: item.account_id }));
+      .map((item) => ({ amountCents: Number(decimalToCents(item.amount)), date: item.payment_date, accountId: item.account_id }));
     const invoice = calculateInvoice(card.id, card.closing_day, card.due_day, cardInvoiceEntries, invoiceClosingDate, existingPayments, today);
     if (invoice.totalCents <= 0 || paymentCents > invoice.remainingCents) {
       setNotice(invoice.totalCents <= 0
@@ -2217,7 +2223,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cards.map((card) => {
                     const issuer = findBankByName(card.institution_name) ?? findBankByName(card.name);
                     const isDmIssuer = /\bdm\b|dmcard/i.test(card.institution_name) || /\bdm\b|dmcard/i.test(card.name);
-                    const invoicePaymentsForCard = invoicePayments.filter((item) => item.card_id === card.id && item.invoice_closing_date === invoiceClosingDate).map((item) => ({ amountCents: Math.round(Number(item.amount) * 100), date: item.payment_date, accountId: item.account_id }));
+                    const invoicePaymentsForCard = invoicePayments.filter((item) => item.card_id === card.id && item.invoice_closing_date === invoiceClosingDate).map((item) => ({ amountCents: Number(decimalToCents(item.amount)), date: item.payment_date, accountId: item.account_id }));
                     const cardInvoice = calculateInvoice(card.id, card.closing_day, card.due_day, cardInvoiceEntries, invoiceClosingDate, invoicePaymentsForCard, todayInBrazil());
                     return <CreditCardTile key={card.id} card={card} used={cardCommittedAmounts[card.id] ?? 0} balancesHidden={balancesHidden} busy={busy}
                       issuerLogo={isDmIssuer ? { src: "https://www.vocedm.com.br/portal/wp-content/uploads/2025/06/logo_main_white_small-1.svg", alt: "DM" } : issuer ? { src: issuer.logoPath, alt: `Logo ${issuer.name}` } : null}

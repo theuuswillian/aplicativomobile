@@ -1,3 +1,5 @@
+import { divideRounded, quantityToAtoms } from "../lib/money";
+
 export type IncomeAssetClass = "stock" | "fii" | "fixed_income" | "etf" | "bdr" | "crypto" | "fund" | "pension" | "other";
 export interface IncomeAsset {
   id: string;
@@ -59,7 +61,7 @@ function investmentCostBasisCents(assetId: string, operations: readonly IncomeOp
       quantity += amount;
       cost += Number(cents(item.gross_amount)) + Number(cents(item.fees));
     } else if (item.operation_type === "sell" && amount <= quantity && quantity > 0) {
-      const removed = Math.round(cost * amount / quantity);
+      const removed = divideRounded(BigInt(cost) * quantityToAtoms(amount), quantityToAtoms(quantity));
       cost -= removed;
       quantity -= amount;
     }
