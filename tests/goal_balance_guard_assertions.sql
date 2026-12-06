@@ -78,7 +78,19 @@ end $$;
 -- O RPC continua sendo o único caminho do usuário: soma o saldo e registra
 -- a contribuição no histórico, na mesma transação.
 select set_config('request.jwt.claim.sub','60000000-0000-4000-8000-0000000000a1',false);
-select public.add_goal_contribution('60000000-0000-4000-8000-0000000000c1',150,current_date);
+do $rpc_contribution$
+declare
+  v_result record;
+begin
+  select * into v_result
+    from public.add_goal_contribution('60000000-0000-4000-8000-0000000000c1',150,current_date);
+  if v_result.current_amount <> 150 then
+    raise exception 'RPC deveria devolver current_amount 150, devolveu %', v_result.current_amount;
+  end if;
+  if v_result.contribution_id is null then
+    raise exception 'RPC deveria devolver o id da contribuição';
+  end if;
+end $rpc_contribution$;
 select set_config('request.jwt.claim.sub','',false);
 
 do $$
