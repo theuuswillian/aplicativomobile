@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importDedupeKey, parseCsvStatement, parseOfxStatement, planImportBatch, planImportUndo } from "../src/domain/imports";
+import { importDedupeKey, parseCsvStatement, parseOfxStatement, planImportBatch, planImportUndo, suggestImportCategoryName } from "../src/domain/imports";
 
 const row = {
   date: "2026-11-22", amountCents: 12500, kind: "expense" as const, description: "  Café   da manhã ",
@@ -91,5 +91,36 @@ describe("CSV/OFX import semantics", () => {
       restoreLinkedSnapshots: [{ transactionId: "tx-linked", snapshot: { description: "original" } }],
       untouchedItemIds: ["c", "d"]
     });
+  });
+});
+
+describe("suggested category on import preview", () => {
+  const base = {
+    date: "2026-11-22", amountCents: 8990, kind: "expense" as const,
+    destinationType: "account" as const, destinationId: "account-1"
+  };
+
+  it("applies the catalog suggestion when the row has no category", () => {
+    const decisions = planImportBatch([{ ...base, description: "IFOOD *PEDIDO 123" }], new Set());
+    expect(decisions[0].result).toBe("created");
+    expect(decisions[0].row.suggestedCategoryName).toBe("Delivery");
+    expect(decisions[0].row.categoryId).toBeUndefined();
+  });
+
+  it("does not overwrite a manually chosen category", () => {
+    const decisions = planImportBatch([{ ...base, description: "IFOOD *PEDIDO 123", categoryId: "cat-delivery" }], new Set());
+    expect(decisions[0].row.categoryId).toBe("cat-delivery");
+    expect(decisions[0].row.suggestedCategoryName).toBeNull();
+  });
+
+  it("applies nothing for an unknown merchant", () => {
+    const decisions = planImportBatch([{ ...base, description: "Padaria do bairro" }], new Set());
+    expect(decisions[0].row.suggestedCategoryName).toBeNull();
+    expect(suggestImportCategoryName({ description: "Padaria do bairro" })).toBeNull();
+  });
+
+  it("applies nothing when the merchant has no suggested category", () => {
+    const decisions = planImportBatch([{ ...base, description: "AMAZON" }], new Set());
+    expect(decisions[0].row.suggestedCategoryName).toBeNull();
   });
 });
