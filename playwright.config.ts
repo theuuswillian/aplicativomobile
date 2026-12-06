@@ -6,6 +6,15 @@ export default defineConfig({
   reporter: "list",
   timeout: 30_000,
   expect: { timeout: 5_000 },
+  // O e2e é instável no CI: o mesmo código (main e1da97e) falhou em 2 de 7
+  // execuções do job validate (runs da #43 e da main) e passou nas demais,
+  // sem que nenhuma das PRs envolvidas (#43/#44, só SQL e Edge Functions)
+  // pudesse afetar os testes — que rodam contra o Supabase simulado.
+  // Os logs do CI não são acessíveis (403) e o artefato de diagnósticos
+  // exige autenticação, então o teste exato que falhou não pôde ser
+  // identificado; o retry no CI absorve a instabilidade e, quando um teste
+  // falhar e passar na repetição, o log passa a apontar o teste instável.
+  retries: process.env.CI ? 2 : 0,
   use: {
     baseURL: "http://127.0.0.1:4173",
     trace: "retain-on-failure",
