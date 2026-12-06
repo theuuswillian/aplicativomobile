@@ -50,6 +50,10 @@ test.describe("autenticado", () => {
     const negative = section.locator('.money[data-money="negative"]').first();
     await expect(negative).toContainText("−R$");
     expect(await negative.evaluate((element) => getComputedStyle(element).fontVariantNumeric)).toContain("tabular-nums");
+    // Despesas na lista de Lançamentos usam o mesmo tom negativo de "Últimos lançamentos" na Home.
+    const expenseAmount = section.locator('.transaction-list .transaction-main .money[data-money="negative"]').first();
+    await expect(expenseAmount).toHaveClass(/text-negative-on-soft/);
+    await expectAccessible(page, "Lançamentos com despesas em tom negativo");
 
     await navigate(page, "investimentos");
     const portfolio = page.locator("#patrimonio-investimentos");
