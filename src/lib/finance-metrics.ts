@@ -43,14 +43,14 @@ export function monthTotals(transactions: readonly MetricTransaction[], monthKey
 
 /** Série mensal de receitas e despesas realizadas, terminando no mês da data de referência. */
 export function monthlyFlow(transactions: readonly MetricTransaction[], referenceDate: string, months = 6): MonthlyFlowPoint[] {
-  const reference = new Date(referenceDate + "T12:00:00");
+  const reference = new Date(referenceDate + "T12:00:00Z");
   return Array.from({ length: months }, (_, index) => {
-    const date = new Date(reference.getFullYear(), reference.getMonth() - (months - 1 - index), 1, 12);
-    const key = String(date.getFullYear()) + "-" + String(date.getMonth() + 1).padStart(2, "0");
+    const date = new Date(Date.UTC(reference.getUTCFullYear(), reference.getUTCMonth() - (months - 1 - index), 1, 12));
+    const key = String(date.getUTCFullYear()) + "-" + String(date.getUTCMonth() + 1).padStart(2, "0");
     const totals = monthTotals(transactions, key);
     return {
       key,
-      label: new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(date).replace(".", ""),
+      label: new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(date).replace(".", ""),
       income: totals.income,
       expense: totals.expense,
     };
