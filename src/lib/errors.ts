@@ -54,7 +54,7 @@ export function errorMessage(error: unknown): string {
 export function authErrorMessage(error: unknown): string {
   const raw = rawMessage(error) ?? "";
   const normalized = raw.toLowerCase();
-  if (normalized.includes("invalid login credentials")) return "E-mail ou senha incorretos. Confira os dados ou use “Esqueci minha senha”.”;
+  if (normalized.includes("invalid login credentials")) return "E-mail ou senha incorretos. Confira os dados ou use “Esqueci minha senha”.";
   if (normalized.includes("email not confirmed")) return "Seu e-mail ainda não foi confirmado. Abra o link enviado para sua caixa de entrada.";
   if (normalized.includes("user already registered")) return "Já existe uma conta com este e-mail. Entre ou recupere sua senha.";
   if (normalized.includes("password should be at least")) return "A senha precisa ter pelo menos 8 caracteres.";
