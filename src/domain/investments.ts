@@ -1,5 +1,6 @@
 import { isIsoDate } from "../lib/date";
 import { parseDecimalInput } from "../lib/investment-input";
+import { divideRounded, QUANTITY_SCALE, quantityCostCents, quantityToAtoms } from "../lib/money";
 
 export type InvestmentOperation =
   | { type: "opening"; date: string; quantity: number; costCents: number }
@@ -30,14 +31,14 @@ export function calculateInvestmentSummary(operations: readonly InvestmentOperat
     } else if (operation.type === "buy") {
       if (!Number.isFinite(operation.quantity) || operation.quantity <= 0 || !Number.isSafeInteger(operation.unitPriceCents) || operation.unitPriceCents < 0 || !Number.isSafeInteger(operation.feesCents ?? 0) || (operation.feesCents ?? 0) < 0) throw new TypeError("Compra inválida.");
       quantity = roundQuantity(quantity + operation.quantity);
-      costBasisCents += Math.round(operation.quantity * operation.unitPriceCents) + (operation.feesCents ?? 0);
+      costBasisCents += quantityCostCents(operation.quantity, operation.unitPriceCents) + (operation.feesCents ?? 0);
     } else if (operation.type === "sell") {
       if (!Number.isFinite(operation.quantity) || operation.quantity <= 0 || !Number.isSafeInteger(operation.unitPriceCents) || operation.unitPriceCents < 0 || !Number.isSafeInteger(operation.feesCents ?? 0) || (operation.feesCents ?? 0) < 0 || operation.quantity > quantity + 1e-9) {
         error ??= "Venda superior à posição disponível na data da operação.";
         continue;
       }
-      const costRemoved = quantity > 0 ? Math.round(costBasisCents * operation.quantity / quantity) : 0;
-      realizedProfitCents += Math.round(operation.quantity * operation.unitPriceCents) - (operation.feesCents ?? 0) - costRemoved;
+      const costRemoved = quantity > 0 ? divideRounded(BigInt(costBasisCents) * quantityToAtoms(operation.quantity), quantityToAtoms(quantity)) : 0;
+      realizedProfitCents += quantityCostCents(operation.quantity, operation.unitPriceCents) - (operation.feesCents ?? 0) - costRemoved;
       costBasisCents -= costRemoved;
       quantity = roundQuantity(quantity - operation.quantity);
       if (quantity <= 0) { quantity = 0; costBasisCents = 0; }
@@ -49,7 +50,7 @@ export function calculateInvestmentSummary(operations: readonly InvestmentOperat
   return {
     quantity,
     costBasisCents,
-    averageCostCents: quantity > 0 ? Math.round(costBasisCents / quantity) : 0,
+    averageCostCents: quantity > 0 ? divideRounded(BigInt(costBasisCents) * QUANTITY_SCALE, quantityToAtoms(quantity)) : 0,
     realizedProfitCents,
     dividendsReceivedCents,
     error
