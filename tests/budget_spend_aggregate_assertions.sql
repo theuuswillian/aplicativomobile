@@ -1,6 +1,5 @@
 -- Agregado de gasto por categoria no servidor (get_budget_spend): soma no
 -- banco só as despesas pagas do mês, por categoria, do usuário autenticado.
--- (Re-disparo do CI para confirmar se a falha do job sql era do ambiente.)
 \set ON_ERROR_STOP on
 
 insert into auth.users(id,email) values
