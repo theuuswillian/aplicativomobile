@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { TransactionGlyph } from "../../components/transactions/TransactionGlyph";
-import { ArrowDownLeft, ArrowUpRight, BarChart3, ChevronRight, CreditCard, Landmark, PieChart, PiggyBank, Plus, ReceiptText, Target, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, BarChart3, CalendarClock, ChevronLeft, ChevronRight, CreditCard, Landmark, PieChart, PiggyBank, Plus, ReceiptText, Target, TrendingUp, Wallet } from "lucide-react";
 import type { AccountRow, BudgetRow, BudgetSpendRow, CardRow, CategoryRow, GoalRow, TransactionRow } from "../../types/app";
 import { CategoryIcon } from "../../components/categories/CategoryIcon";
 import { formatBRL, decimalToCents } from "../../lib/money";
 import { flowCents } from "../../lib/money-parts";
-import { formatDateBR } from "../../lib/date";
+import { formatDateBR, isIsoMonth } from "../../lib/date";
 import { formatCents, formatCompactCurrency } from "../../lib/format";
-import { expensesByCategory, monthKeyOf, monthlyFlow, monthTotals, percentChange, previousMonthKey, trendSeries } from "../../lib/finance-metrics";
+import { expensesByCategory, monthKeyOf, monthLabel, monthlyFlow, monthTotals, nextMonthKey, percentChange, plannedMonthTotals, previousMonthKey, trendSeries } from "../../lib/finance-metrics";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { cn } from "../../lib/utils";
 import { OverviewHero } from "./OverviewHero";
@@ -50,8 +50,23 @@ function CardLink({ children, onClick }: { children: ReactNode; onClick: () => v
   </button>;
 }
 
-const LIST = "m-0 grid min-w-0 list-none p-0";
-const SUMMARY_LIST = cn(LIST, "gap-4");
+/** Seletor do mês da Visão Geral: anterior/próximo sem sair da tela, volta ao mês atual e salto direto. */
+function MonthSelector({ selected, current, onSelect }: { selected: string; current: string; onSelect: (key: string) => void }) {
+  const isCurrent = selected === current;
+  const stepButton = "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-control border border-border bg-surface text-foreground transition-colors hover:bg-elevated disabled:cursor-default disabled:opacity-40";
+  return <div className="overview-month flex min-w-0 flex-wrap items-center gap-2 rounded-card border border-border-soft bg-surface px-2 py-2 shadow-surface lg:col-span-12" role="group" aria-label="Mês da visão geral">
+    <button type="button" className={stepButton} onClick={() => onSelect(previousMonthKey(selected))} aria-label="Mês anterior"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+    <span className="min-w-0 flex-1 text-center text-body font-semibold text-foreground" aria-live="polite">{monthLabel(selected)}</span>
+    <button type="button" className={stepButton} onClick={() => onSelect(nextMonthKey(selected))} disabled={isCurrent} aria-label="Próximo mês"><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+    <input type="month" className="min-h-11 shrink-0 rounded-control border border-border bg-surface px-2 text-[13px] font-medium text-foreground" value={selected} max={current}
+      onChange={(event) => { if (isIsoMonth(event.target.value) && event.target.value <= current) onSelect(event.target.value); }} aria-label="Ir para um mês" />
+    {isCurrent
+      ? <span className="shrink-0 rounded-pill bg-positive-soft px-2 py-1 text-caption font-semibold text-positive">Mês atual</span>
+      : <button type="button" className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-control border-0 bg-transparent px-2 text-[13px] font-semibold text-primary hover:text-primary-hover" onClick={() => onSelect(current)}>Voltar ao mês atual</button>}
+  </div>;
+}
+
+const LIST = "m-0 grid min-w-0 list-none p-0";const SUMMARY_LIST = cn(LIST, "gap-4");
 const SUMMARY_ROW = "flex min-w-0 items-baseline justify-between gap-3";
 const SUMMARY_TITLE = "min-w-0 truncate text-body font-medium text-foreground";
 const SUMMARY_VALUE = "shrink-0 text-amount font-semibold tabular-nums";
@@ -90,13 +105,29 @@ export function DashboardOverview(props: DashboardOverviewProps) {
   const { loading, balancesHidden, currentDate, accounts, accountBalances, cards, cardCommittedAmounts, transactions, categories, goals, investedBrl, investedUsd } = props;
   const liquidAccounts = accounts.filter((account) => account.account_type !== "investment");
   const balance = liquidAccounts.reduce((sum, account) => sum + (accountBalances[account.id] ?? 0), 0);
-  const monthKey = monthKeyOf(currentDate);
-  const current = monthTotals(transactions, monthKey);
-  const previous = monthTotals(transactions, previousMonthKey(monthKey));
-  const flow = monthlyFlow(transactions, currentDate, 6);
+  const currentMonthKey = monthKeyOf(currentDate);
+  // O mês exibido começa no atual e só muda pelo seletor; tudo que é "do mês" (KPIs,
+  // rosca, fluxo, lançamentos e previstos) segue o mês selecionado. Saldo, cartões,
+  // metas e patrimônio são o estado atual, não do mês.
+  const [selectedMonthKey, setSelectedMonthKey] = useState(currentMonthKey);
+  const isCurrentMonth = selectedMonthKey === currentMonthKey;
+  const selectedMonthDate = `${selectedMonthKey}-01`;
+  const selectedMonthName = monthLabel(selectedMonthKey);
+  const current = monthTotals(transactions, selectedMonthKey);
+  const previous = monthTotals(transactions, previousMonthKey(selectedMonthKey));
+  const flow = monthlyFlow(transactions, selectedMonthDate, 6);
   const [flowRange, setFlowRange] = useState<FlowRange>("6");
-  const chartFlow = flowRange === "12" ? monthlyFlow(transactions, currentDate, 12) : flow;
-  const categorySpend = expensesByCategory(transactions, categories, monthKey);
+  const chartFlow = flowRange === "12" ? monthlyFlow(transactions, selectedMonthDate, 12) : flow;
+  const categorySpend = expensesByCategory(transactions, categories, selectedMonthKey);
+  const planned = plannedMonthTotals(transactions, selectedMonthKey);
+  const dueItems = transactions
+    .filter((item) => item.kind === "expense" && item.status === "planned" && item.transaction_date.startsWith(selectedMonthKey))
+    .slice()
+    .sort((a, b) => a.transaction_date.localeCompare(b.transaction_date));
+  const monthTransactions = transactions.filter((item) => item.transaction_date.startsWith(selectedMonthKey));
+  // Patrimônio total: saldo livre das contas + investido em BRL. O investido em USD fica
+  // separado no detalhamento, sem conversão cambial.
+  const totalPatrimony = balance + investedBrl;
   const categoryTotal = categorySpend.reduce((sum, item) => sum + item.amount, 0);
   const topCategories = categorySpend.slice(0, 5);
   const otherCategories = categorySpend.slice(5).reduce((sum, item) => sum + item.amount, 0);
@@ -137,6 +168,16 @@ export function DashboardOverview(props: DashboardOverviewProps) {
   </Card>;
 
   return <section className="overview-grid grid min-w-0 gap-3 lg:grid-cols-12 lg:gap-5" aria-label="Resumo financeiro">
+    {!isBlank && <MonthSelector selected={selectedMonthKey} current={currentMonthKey} onSelect={setSelectedMonthKey} />}
+    {!isBlank && !loading && <Card className="overview-patrimony lg:col-span-12" title="Patrimônio total" titleId="overview-patrimony-title" icon={Landmark} caption="Saldo das contas + investido · valores atuais">
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <Money className="text-[clamp(28px,14cqi,38px)] leading-[1.05]" variant="display" value={totalPatrimony} masked={balancesHidden} animate />
+        <div className="grid gap-0.5 text-right text-caption text-muted-foreground tabular-nums">
+          <span>Saldo em contas <Money value={balance} variant="inline" masked={balancesHidden} /></span>
+          <span>Investido <Money value={investedBrl} variant="inline" masked={balancesHidden} />{investedUsd > 0 && <> · <Money value={investedUsd} currency="USD" variant="inline" masked={balancesHidden} /> em USD</>}</span>
+        </div>
+      </div>
+    </Card>}
     {isBlank ? blankCard : isDesktop ? <div className="kpi-grid grid min-w-0 gap-4 lg:col-span-12 lg:grid-cols-2 xl:grid-cols-4" aria-busy={loading ? "true" : "false"}>
       {loading ? <><KpiSkeleton /><KpiSkeleton /><KpiSkeleton /><KpiSkeleton /></> : <>
         <KpiCard className="overview-balance" valueClassName="overview-balance-value text-[clamp(28px,14cqi,38px)] leading-[1.05]" label="Saldo atual" icon={Wallet} highlight
@@ -177,26 +218,29 @@ export function DashboardOverview(props: DashboardOverviewProps) {
         : <EmptyState icon={BarChart3} title="Sem movimentação realizada" action={<Button variant="secondary" onClick={() => props.onNewTransaction("expense")}>Registrar lançamento</Button>}>O gráfico aparece quando houver receitas ou despesas realizadas.</EmptyState>}
     </Card>
 
-    <Card className="overview-categories lg:col-span-5 xl:col-span-4" title="Despesas por categoria" titleId="overview-categories-title" icon={PieChart} caption="Mês atual · realizadas">
+    <Card className="overview-categories lg:col-span-5 xl:col-span-4" title="Despesas por categoria" titleId="overview-categories-title" icon={PieChart} caption={`${selectedMonthName} · realizadas`}>
       {loading ? <DonutSkeleton /> : categoryTotal > 0 ? <div className="category-breakdown grid grid-cols-[auto_minmax(0,1fr)] items-center gap-5 lg:grid-cols-1 lg:justify-items-center">
-        <DonutChart segments={visibleDonut} label={"Despesas do mês por categoria, total " + (balancesHidden ? "oculto" : formatBRL(visibleTotal))}
+        <DonutChart segments={visibleDonut} label={"Despesas de " + selectedMonthName + " por categoria, total " + (balancesHidden ? "oculto" : formatBRL(visibleTotal))}
           centerValue={balancesHidden ? "••••" : formatCompactCurrency(visibleTotal)} centerCaption={hiddenSlices.length ? "selecionadas" : "no mês"} />
         <ul className={cn(LIST, "w-full")}>{donutRows.map((item) => { const off = hiddenSlices.includes(item.key); return <li key={item.key} className="border-t border-border py-0.5 first:border-t-0">
           <button type="button" aria-pressed={!off} onClick={() => toggleSlice(item.key)} title={`${balancesHidden ? "" : formatBRL(item.value) + " · "}${off ? "Mostrar" : "Ocultar"} ${item.label}`}
             className={cn("flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 text-left text-[13px] text-foreground transition-colors hover:bg-elevated", off && "line-through")}>
             <i className={cn("inline-block size-2 shrink-0 rounded-[3px]", off && "opacity-25")} style={{ background: item.color }} />
             <span className="min-w-0 flex-auto truncate">{item.label}</span>
-            <b className="font-semibold tabular-nums">{Math.round(item.value / categoryTotal * 100)}%</b>
+            <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+              <span className="font-semibold">{balancesHidden ? "••••" : formatBRL(item.value)}</span>
+              <span className="text-caption text-muted-foreground">{Math.round(item.value / categoryTotal * 100)}%</span>
+            </span>
           </button>
         </li>; })}</ul>
-      </div> : <EmptyState icon={PieChart} compact title="Nada por aqui ainda">As categorias aparecem quando houver despesas realizadas neste mês.</EmptyState>}
+      </div> : <EmptyState icon={PieChart} compact title="Nada por aqui ainda">As categorias aparecem quando houver despesas realizadas em {selectedMonthName}.</EmptyState>}
     </Card>
 
-    <Card className="overview-recent lg:col-span-7 lg:self-start" title="Últimos lançamentos" titleId="overview-recent-title" icon={ReceiptText}
+    <Card className="overview-recent lg:col-span-7 lg:self-start" title="Últimos lançamentos" titleId="overview-recent-title" icon={ReceiptText} caption={selectedMonthName}
       action={<CardLink onClick={props.onOpenTransactions}>Ver todos</CardLink>}>
-      {loading ? <ListSkeleton rows={5} /> : transactions.length === 0
-        ? <EmptyState icon={ReceiptText} title="Nenhum lançamento ainda" action={<Button variant="primary" onClick={() => props.onNewTransaction("expense")}>Registrar o primeiro</Button>}>Seus lançamentos aparecerão aqui assim que você registrar receitas ou despesas.</EmptyState>
-        : <ul className={cn("recent-list", LIST)}>{transactions.slice(0, isDesktop ? 8 : 6).map((item) => {
+      {loading ? <ListSkeleton rows={5} /> : monthTransactions.length === 0
+        ? <EmptyState icon={ReceiptText} title={transactions.length === 0 ? "Nenhum lançamento ainda" : "Nenhum lançamento neste mês"} action={<Button variant="primary" onClick={() => props.onNewTransaction("expense")}>Registrar lançamento</Button>}>{transactions.length === 0 ? "Seus lançamentos aparecerão aqui assim que você registrar receitas ou despesas." : `Não há lançamentos em ${selectedMonthName}.`}</EmptyState>
+        : <ul className={cn("recent-list", LIST)}>{monthTransactions.slice(0, isDesktop ? 8 : 6).map((item) => {
           const category = categories.find((entry) => entry.id === item.category_id);
           return <li key={item.id} className="flex min-w-0 items-center gap-3 border-t border-border py-2.5 first:border-t-0 first:pt-0">
             <TransactionGlyph kind={item.kind} description={item.description} category={category} />
@@ -233,12 +277,35 @@ export function DashboardOverview(props: DashboardOverviewProps) {
 
       <Card className="overview-budgets" title="Orçamentos do mês" titleId="overview-budgets-title" icon={PiggyBank}
         action={props.onOpenBudgets && <CardLink onClick={props.onOpenBudgets}>Ajustar</CardLink>}>
-        {loading ? <SummarySkeleton rows={2} /> : budgetRows.length === 0
+        {loading ? <SummarySkeleton rows={2} /> : !isCurrentMonth
+          ? <EmptyState icon={PiggyBank} compact title="Orçamentos do mês atual" action={<Button variant="secondary" onClick={() => setSelectedMonthKey(currentMonthKey)}>Voltar ao mês atual</Button>}>Os orçamentos valem para o mês atual — aqui você está vendo {selectedMonthName}.</EmptyState>
+          : budgetRows.length === 0
           ? <EmptyState icon={PiggyBank} compact title="Sem limites definidos" action={props.onOpenBudgets && <Button variant="secondary" onClick={props.onOpenBudgets}>Definir orçamento</Button>}>Defina um limite por categoria para ver aqui quanto já foi usado no mês.</EmptyState>
           : <ul className={SUMMARY_LIST}>{budgetRows.slice(0, 5).map((row) => <li key={row.id} className="grid gap-2">
             <div className={SUMMARY_ROW}><strong className={cn(SUMMARY_TITLE, "flex items-center gap-2")}>{row.category && <CategoryIcon category={row.category} size={24} />}<span className="truncate">{row.category?.name ?? "Categoria"}</span></strong><b className={cn(SUMMARY_VALUE, row.ratio > 1 && "text-negative-on-soft")}>{Math.round(row.ratio * 100)}%</b></div>
             <GoalProgress mode="budget" hidePercent current={row.spent} target={row.limit} label={`Uso do orçamento de ${row.category?.name ?? "categoria"}`} format={centsLabel} />
           </li>)}</ul>}
+      </Card>
+
+      <Card className="overview-due" title="A pagar este mês" titleId="overview-due-title" icon={CalendarClock} caption={`${selectedMonthName} · previstos`}
+        action={<CardLink onClick={props.onOpenTransactions}>Ver todos</CardLink>}>
+        {loading ? <SummarySkeleton rows={2} /> : planned.expenseCount === 0
+          ? <EmptyState icon={CalendarClock} compact title="Nada previsto">Nenhuma despesa prevista para {selectedMonthName}.</EmptyState>
+          : <>
+            <div className={SUMMARY_ROW}><strong className={SUMMARY_TITLE}>Total a pagar</strong><Money className={SUMMARY_VALUE} value={planned.expense} masked={balancesHidden} /></div>
+            <ul className={cn(LIST, "mt-1")}>{dueItems.slice(0, 5).map((item) => {
+              const category = categories.find((entry) => entry.id === item.category_id);
+              return <li key={item.id} className="flex min-w-0 items-center gap-3 border-t border-border py-2 first:border-t-0">
+                <span className="grid min-w-0 flex-1 gap-px">
+                  <strong className="truncate text-body font-medium text-foreground">{item.description}</strong>
+                  <small className="truncate text-caption text-muted-foreground">{category?.name ?? "Despesa"} · <span className="tabular-nums">{formatDateBR(item.transaction_date)}</span></small>
+                </span>
+                <Money className="text-amount" value={Number(decimalToCents(item.amount)) / 100} masked={balancesHidden} />
+              </li>;
+            })}</ul>
+            {planned.expenseCount > 5 && <p className="m-0 mt-1 text-caption text-muted-foreground">+ {planned.expenseCount - 5} {planned.expenseCount - 5 === 1 ? "outro previsto" : "outros previstos"}</p>}
+            {planned.incomeCount > 0 && <p className="m-0 mt-2 text-caption text-muted-foreground">A receber: <Money value={planned.income} variant="inline" masked={balancesHidden} /> · {planned.incomeCount} {planned.incomeCount === 1 ? "previsto" : "previstos"}</p>}
+          </>}
       </Card>
 
       <Card className="overview-goals" title="Metas" titleId="overview-goals-title" icon={Target}
