@@ -1,3 +1,6 @@
+/** Fuso horário de negócio do app: todas as datas de exibição e de referência usam São Paulo. */
+export const BUSINESS_TIME_ZONE = "America/Sao_Paulo";
+
 export function todayInBrazil(now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
@@ -15,6 +18,40 @@ export function formatDateBR(value: string | null | undefined): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   if (!match) return value;
   return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+/**
+ * Converte uma data ISO (AAAA-MM-DD) em Date ao meio-dia UTC; lança TypeError se inválida.
+ * Regra única de parsing usada por finanças e recorrências (antes duplicada em cada módulo).
+ */
+export function parseIsoDate(value: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new TypeError("Data inválida.");
+  const date = new Date(`${value}T12:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new TypeError("Data inválida.");
+  }
+  return date;
+}
+
+/** Data ISO (AAAA-MM-DD) de um Date, sempre em UTC. */
+export function toIsoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Formata uma data ISO ou um Date como DD/MM/AAAA no fuso de negócio; lança TypeError se inválida.
+ * Diferente de `formatDateBR` (que só fatia a string e devolve "—" para vazio), esta é a
+ * formatação estrita: use-a quando a data pode vir como Date ou precisar de validação.
+ */
+export function formatBusinessDate(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(`${value.slice(0, 10)}T12:00:00Z`) : value;
+  if (Number.isNaN(date.getTime())) throw new TypeError("Data inválida");
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BUSINESS_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(date);
 }
 
 /** Valida uma data no formato AAAA-MM-DD (o valor entregue por <input type="date">). */
