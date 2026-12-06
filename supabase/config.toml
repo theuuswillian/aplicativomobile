@@ -1,4 +1,4 @@
-project_id = "granaviva"
+project_id = "aplicativomobile"
 
 [functions.minha-conta]
 verify_jwt = true
