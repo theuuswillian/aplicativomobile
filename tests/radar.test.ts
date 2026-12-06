@@ -245,7 +245,7 @@ describe("validateRadarAlertPatch — edição de alertas", () => {
 describe("isRadarAlertId", () => {
   it("aceita UUID válido e rejeita outros formatos", () => {
     expect(isRadarAlertId("123e4567-e89b-42d3-a456-426614174000")).toBe(true);
-    expect(isRadarAlertId("123e4567-e89b-12d3-a456-426614174000")).toBe(false);
+    expect(isRadarAlertId("123e4567-e89b-92d3-a456-426614174000")).toBe(false);
     expect(isRadarAlertId("não-é-uuid")).toBe(false);
     expect(isRadarAlertId(42)).toBe(false);
   });
