@@ -1,3 +1,5 @@
+import { detectMerchant } from "../data/merchant-catalog";
+
 export interface ImportRow {
   sourceId?: string | null;
   date: string;
@@ -6,6 +8,14 @@ export interface ImportRow {
   description: string;
   destinationType: "account" | "card";
   destinationId: string;
+  /** Categoria escolhida manualmente (id). Quando definida, nenhuma sugestão é aplicada. */
+  categoryId?: string | null;
+  /**
+   * Nome da categoria sugerida pelo catálogo do estabelecimento, aplicado
+   * automaticamente na prévia. Só existe quando não há categoria manual;
+   * a escolha manual (categoryId) sempre prevalece.
+   */
+  suggestedCategoryName?: string | null;
 }
 
 
@@ -207,13 +217,25 @@ export function importDedupeKey(row: ImportRow): string {
   return `${destination}:row:${row.kind}:${row.date}:${row.amountCents}:${stableHash(normalizeDescription(row.description))}`;
 }
 
+/**
+ * Sugere a categoria (nome) de uma linha de importação a partir do estabelecimento
+ * reconhecido na descrição. Retorna null quando a linha já tem categoria manual,
+ * quando o estabelecimento é desconhecido ou quando ele não tem categoria sugerida.
+ */
+export function suggestImportCategoryName(row: Pick<ImportRow, "description" | "categoryId">): string | null {
+  if (row.categoryId?.trim()) return null;
+  return detectMerchant(row.description)?.categoryHint ?? null;
+}
+
 export function planImportBatch(rows: readonly ImportRow[], existingKeys: ReadonlySet<string>): ImportDecision[] {
   const seen = new Set(existingKeys);
   return rows.map((row) => {
     const dedupeKey = importDedupeKey(row);
     const duplicate = seen.has(dedupeKey);
     seen.add(dedupeKey);
-    return { row, dedupeKey, result: duplicate ? "duplicate" : "created" };
+    // A sugestão do catálogo só preenche a prévia quando não há categoria manual.
+    const plannedRow: ImportRow = { ...row, suggestedCategoryName: suggestImportCategoryName(row) };
+    return { row: plannedRow, dedupeKey, result: duplicate ? "duplicate" : "created" };
   });
 }
 
