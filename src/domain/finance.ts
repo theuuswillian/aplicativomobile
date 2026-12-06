@@ -1,3 +1,4 @@
+import { parseIsoDate, toIsoDate } from "../lib/date";
 import { toCents } from "../lib/money";
 
 export type FinancialStatus = "paid" | "planned" | "cancelled";
@@ -36,19 +37,6 @@ function assertSignedCents(value: number): void {
   if (!Number.isSafeInteger(value)) throw new TypeError("Valor em centavos inválido.");
 }
 
-function parseDate(value: string): Date {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new TypeError("Data inválida.");
-  const date = new Date(`${value}T12:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw new TypeError("Data inválida.");
-  }
-  return date;
-}
-
-function iso(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 function clampDay(year: number, month: number, day: number): Date {
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month, Math.min(Math.max(1, day), last), 12));
@@ -66,10 +54,10 @@ export function calculateAccountBalance(
   includePlanned = false
 ): number {
   assertSignedCents(openingBalanceCents);
-  parseDate(asOf);
+  parseIsoDate(asOf);
   let balance = openingBalanceCents;
   for (const entry of entries) {
-    parseDate(entry.date);
+    parseIsoDate(entry.date);
     assertCents(entry.amountCents);
     if (entry.date > asOf || entry.status === "cancelled") continue;
     if (entry.status === "planned" && !includePlanned) continue;
@@ -97,7 +85,7 @@ export function calculateMonthlyTotals(
   }
   const totals = { incomeCents: 0, expenseCents: 0, plannedIncomeCents: 0, plannedExpenseCents: 0 };
   for (const entry of entries) {
-    parseDate(entry.date);
+    parseIsoDate(entry.date);
     assertCents(entry.amountCents);
     if (entry.date.slice(0, 7) !== month || entry.kind === "transfer" || entry.kind === "card_payment" || entry.status === "cancelled") continue;
     const planned = entry.status === "planned";
@@ -110,37 +98,37 @@ export function calculateMonthlyTotals(
 }
 
 export function calculateCardCycle(purchaseDate: string, closingDay: number, dueDay: number): CardCycle {
-  const purchase = parseDate(purchaseDate);
+  const purchase = parseIsoDate(purchaseDate);
   if (!Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31 ||
       !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
     throw new TypeError("Dia de fechamento ou vencimento inválido.");
   }
   let closing = clampDay(purchase.getUTCFullYear(), purchase.getUTCMonth(), closingDay);
-  if (iso(closing) < purchaseDate) closing = clampDay(purchase.getUTCFullYear(), purchase.getUTCMonth() + 1, closingDay);
+  if (toIsoDate(closing) < purchaseDate) closing = clampDay(purchase.getUTCFullYear(), purchase.getUTCMonth() + 1, closingDay);
   const dueMonthOffset = dueDay > closingDay ? 0 : 1;
   const due = clampDay(closing.getUTCFullYear(), closing.getUTCMonth() + dueMonthOffset, dueDay);
-  return { closingDate: iso(closing), dueDate: iso(due) };
+  return { closingDate: toIsoDate(closing), dueDate: toIsoDate(due) };
 }
 
 export function cardInstallmentDates(purchaseDate: string, closingDay: number, dueDay: number, count: number): string[] {
-  const purchase = parseDate(purchaseDate);
+  const purchase = parseIsoDate(purchaseDate);
   if (!Number.isInteger(count) || count < 1 || count > 48) throw new TypeError("Quantidade de parcelas inválida.");
   const firstCycle = calculateCardCycle(purchaseDate, closingDay, dueDay);
-  const firstClosing = parseDate(firstCycle.closingDate);
+  const firstClosing = parseIsoDate(firstCycle.closingDate);
   return Array.from({ length: count }, (_, index) => {
     if (index === 0) return purchaseDate;
     const targetClosing = clampDay(firstClosing.getUTCFullYear(), firstClosing.getUTCMonth() + index, closingDay);
     const previousClosing = clampDay(firstClosing.getUTCFullYear(), firstClosing.getUTCMonth() + index - 1, closingDay);
     const candidate = clampDay(purchase.getUTCFullYear(), purchase.getUTCMonth() + index, purchase.getUTCDate());
-    const candidateDate = iso(candidate);
+    const candidateDate = toIsoDate(candidate);
     const candidateClosing = calculateCardCycle(candidateDate, closingDay, dueDay).closingDate;
-    if (candidateClosing === iso(targetClosing)) return candidateDate;
-    if (candidateClosing < iso(targetClosing)) {
+    if (candidateClosing === toIsoDate(targetClosing)) return candidateDate;
+    if (candidateClosing < toIsoDate(targetClosing)) {
       const firstDayAfterPreviousClose = new Date(previousClosing);
       firstDayAfterPreviousClose.setUTCDate(firstDayAfterPreviousClose.getUTCDate() + 1);
-      return iso(firstDayAfterPreviousClose);
+      return toIsoDate(firstDayAfterPreviousClose);
     }
-    return iso(targetClosing);
+    return toIsoDate(targetClosing);
   });
 }
 
@@ -153,8 +141,8 @@ export function calculateInvoice(
   payments: readonly InvoicePayment[],
   today: string
 ): { totalCents: number; paidCents: number; remainingCents: number; status: "paid" | "partial" | "open" | "overdue" } {
-  parseDate(today);
-  parseDate(invoiceClosingDate);
+  parseIsoDate(today);
+  parseIsoDate(invoiceClosingDate);
   if (!Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31 || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
     throw new TypeError("Dia de fechamento ou vencimento inválido.");
   }
@@ -166,15 +154,15 @@ export function calculateInvoice(
     if (cycle.closingDate === invoiceClosingDate) totalCents += entry.amountCents;
   }
   const paidCents = payments.reduce((sum, payment) => {
-    parseDate(payment.date);
+    parseIsoDate(payment.date);
     assertCents(payment.amountCents);
     return sum + (isEffectiveStatus(payment.status) && payment.date <= today ? payment.amountCents : 0);
   }, 0);
   if (!Number.isSafeInteger(totalCents) || !Number.isSafeInteger(paidCents)) throw new RangeError("Total de fatura excede o limite seguro de centavos.");
   const remainingCents = Math.max(0, totalCents - paidCents);
   const dueMonthOffset = dueDay > closingDay ? 0 : 1;
-  const closing = parseDate(invoiceClosingDate);
-  const dueDate = iso(clampDay(closing.getUTCFullYear(), closing.getUTCMonth() + dueMonthOffset, dueDay));
+  const closing = parseIsoDate(invoiceClosingDate);
+  const dueDate = toIsoDate(clampDay(closing.getUTCFullYear(), closing.getUTCMonth() + dueMonthOffset, dueDay));
   const status = remainingCents === 0 ? "paid" : paidCents > 0 ? "partial" : dueDate < today ? "overdue" : "open";
   return { totalCents, paidCents, remainingCents, status };
 }
@@ -187,7 +175,7 @@ export function calculateCardCommittedLimitCents(
   paymentsByClosingDate: ReadonlyMap<string, readonly InvoicePayment[]>,
   today: string
 ): number {
-  parseDate(today);
+  parseIsoDate(today);
   const invoices = new Map<string, { total: number; dueDate: string }>();
   for (const entry of entries) {
     if (entry.cardId !== cardId || entry.kind !== "card_expense" || !isEffectiveStatus(entry.status)) continue;
@@ -201,7 +189,7 @@ export function calculateCardCommittedLimitCents(
   let committed = 0;
   for (const [closingDate, invoice] of invoices) {
     const paid = (paymentsByClosingDate.get(closingDate) ?? []).reduce((sum, payment) => {
-      parseDate(payment.date);
+      parseIsoDate(payment.date);
       assertCents(payment.amountCents);
       return sum + (isEffectiveStatus(payment.status) && payment.date <= today ? payment.amountCents : 0);
     }, 0);
@@ -223,10 +211,10 @@ export function splitInstallments(totalCents: number, count: number): number[] {
 }
 
 export function installmentDates(startDate: string, count: number): string[] {
-  const start = parseDate(startDate);
+  const start = parseIsoDate(startDate);
   if (!Number.isInteger(count) || count < 1 || count > 48) throw new TypeError("Quantidade de parcelas inválida.");
   return Array.from({ length: count }, (_, index) =>
-    iso(clampDay(start.getUTCFullYear(), start.getUTCMonth() + index, start.getUTCDate()))
+    toIsoDate(clampDay(start.getUTCFullYear(), start.getUTCMonth() + index, start.getUTCDate()))
   );
 }
 

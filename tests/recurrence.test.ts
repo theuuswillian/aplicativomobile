@@ -36,6 +36,15 @@ describe("recurrence rules", () => {
     }, "2026-11-01", "2026-11-15")).toEqual(["2026-11-01", "2026-11-15"]);
   });
 
+  it("respects intervalCount for weekly rules", () => {
+    expect(generateOccurrences({
+      id: "every-2-weeks", frequency: "weekly", startsOn: "2026-11-01", weekday: 1, intervalCount: 2
+    }, "2026-11-01", "2026-11-30")).toEqual(["2026-11-02", "2026-11-16", "2026-11-30"]);
+    expect(generateOccurrences({
+      id: "every-week", frequency: "weekly", startsOn: "2026-11-01", weekday: 1, intervalCount: 1
+    }, "2026-11-01", "2026-11-20")).toEqual(["2026-11-02", "2026-11-09", "2026-11-16"]);
+  });
+
   it("anchors biweekly occurrences to the start date", () => {
     expect(generateOccurrences({
       id: "biweekly", frequency: "biweekly", startsOn: "2026-11-01"

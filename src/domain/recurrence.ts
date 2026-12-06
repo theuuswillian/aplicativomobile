@@ -1,3 +1,5 @@
+import { parseIsoDate, toIsoDate } from "../lib/date";
+
 export type RecurrenceFrequency = "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "interval";
 
 export interface RecurrenceRule {
@@ -12,13 +14,6 @@ export interface RecurrenceRule {
   monthOfYear?: number;
 }
 
-function dateOf(value: string): Date {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new TypeError("Data inválida.");
-  const d = new Date(`${value}T12:00:00.000Z`);
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) throw new TypeError("Data inválida.");
-  return d;
-}
-function iso(d: Date): string { return d.toISOString().slice(0, 10); }
 function addDays(d: Date, n: number): Date { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; }
 function addMonthsFrom(anchor: Date, n: number, day = anchor.getUTCDate()): Date {
   const y = anchor.getUTCFullYear(), m = anchor.getUTCMonth() + n;
@@ -27,19 +22,19 @@ function addMonthsFrom(anchor: Date, n: number, day = anchor.getUTCDate()): Date
 }
 
 export function generateOccurrences(rule: RecurrenceRule, from: string, through: string): string[] {
-  const start = dateOf(rule.startsOn), end = dateOf(through), lower = dateOf(from);
-  if (end < lower || (rule.endsOn && end > dateOf(rule.endsOn) && dateOf(rule.endsOn) < lower)) return [];
-  const until = rule.endsOn ? new Date(Math.min(end.getTime(), dateOf(rule.endsOn).getTime())) : end;
+  const start = parseIsoDate(rule.startsOn), end = parseIsoDate(through), lower = parseIsoDate(from);
+  if (end < lower || (rule.endsOn && end > parseIsoDate(rule.endsOn) && parseIsoDate(rule.endsOn) < lower)) return [];
+  const until = rule.endsOn ? new Date(Math.min(end.getTime(), parseIsoDate(rule.endsOn).getTime())) : end;
   const interval = rule.intervalCount ?? 1;
   if (!Number.isInteger(interval) || interval < 1 || interval > 366) throw new TypeError("Intervalo inválido.");
   const out: string[] = [];
-  const push = (d: Date) => { const s = iso(d); if (d >= lower && d >= start && d <= until) out.push(s); };
+  const push = (d: Date) => { const s = toIsoDate(d); if (d >= lower && d >= start && d <= until) out.push(s); };
   if (rule.frequency === "weekly") {
     const weekday = rule.weekday ?? start.getUTCDay();
     if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new TypeError("Dia da semana inválido.");
     let d = new Date(start);
     d.setUTCDate(d.getUTCDate() + ((weekday - d.getUTCDay() + 7) % 7));
-    for (; d <= until; d = addDays(d, 7)) push(d);
+    for (; d <= until; d = addDays(d, 7 * interval)) push(d);
     return out;
   }
   if (rule.frequency === "daily" || rule.frequency === "biweekly" ||
