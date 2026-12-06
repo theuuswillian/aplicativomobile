@@ -38,6 +38,13 @@ describe("métricas financeiras da interface", () => {
     expect(flow[2]).toMatchObject({ income: 5000, expense: 1334.5 });
   });
 
+  it("não desloca o mês de referência com o fuso horário do dispositivo", () => {
+    // 1º de dezembro ao meio-dia UTC ainda é novembro em fusos atrás de UTC;
+    // a série mensal deve usar o mês civil da data de referência, não o local.
+    expect(monthlyFlow(rows, "2026-12-01", 2).map((point) => point.key)).toEqual(["2026-11", "2026-12"]);
+    expect(monthlyFlow(rows, "2026-11-01", 1).map((point) => point.key)).toEqual(["2026-11"]);
+  });
+
   it("agrupa despesas realizadas por categoria em ordem decrescente", () => {
     expect(expensesByCategory(rows, categories, "2026-11").map((item) => [item.id, item.amount])).toEqual([["c1", 1234.5], ["c2", 100]]);
   });
