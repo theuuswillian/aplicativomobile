@@ -49,7 +49,7 @@ async function vapidKeyPair(): Promise<{ publicKey: string; privateKey: string }
 }
 
 async function clientPublicKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, []);
+  const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   return base64Url(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)));
 }
 
