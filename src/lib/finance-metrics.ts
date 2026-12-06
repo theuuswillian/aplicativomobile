@@ -1,6 +1,10 @@
 // Métricas de leitura usadas pelo painel, por Gastos e por Relatórios.
 // Funções puras: consideram apenas lançamentos realizados ("paid"), como as telas já faziam.
+// Os valores são somados em centavos inteiros (BigInt) e só convertidos para reais na
+// saída, para que os totais não divirjam dos saldos por erro binário de float.
+// A API pública não muda: os valores devolvidos continuam em reais (number).
 import type { CategoryRow, TransactionRow } from "../types/app";
+import { decimalToCents } from "./money";
 
 type MetricTransaction = Pick<TransactionRow, "kind" | "status" | "amount" | "transaction_date" | "category_id">;
 
@@ -22,14 +26,19 @@ export function previousMonthKey(monthKey: string): string {
 
 /** Receitas, despesas e resultado realizados no mês. Transferências não entram. */
 export function monthTotals(transactions: readonly MetricTransaction[], monthKey: string): MonthTotals {
-  let income = 0;
-  let expense = 0;
+  let incomeCents = 0n;
+  let expenseCents = 0n;
   for (const item of transactions) {
     if (item.status !== "paid" || !item.transaction_date.startsWith(monthKey)) continue;
-    if (item.kind === "income") income += Number(item.amount);
-    else if (item.kind === "expense") expense += Number(item.amount);
+    const cents = decimalToCents(item.amount);
+    if (item.kind === "income") incomeCents += cents;
+    else if (item.kind === "expense") expenseCents += cents;
   }
-  return { income, expense, net: income - expense };
+  return {
+    income: Number(incomeCents) / 100,
+    expense: Number(expenseCents) / 100,
+    net: Number(incomeCents - expenseCents) / 100,
+  };
 }
 
 /** Série mensal de receitas e despesas realizadas, terminando no mês da data de referência. */
@@ -53,14 +62,15 @@ export function expensesByCategory(transactions: readonly MetricTransaction[], c
   const monthRows = transactions.filter((item) => item.kind === "expense" && item.status === "paid" && item.transaction_date.startsWith(monthKey));
   return categories
     .filter((category) => category.kind === "expense")
-    .map((category) => ({
-      id: category.id,
-      name: category.name,
-      icon: category.icon,
-      amount: monthRows.filter((item) => item.category_id === category.id).reduce((sum, item) => sum + Number(item.amount), 0),
-    }))
-    .filter((item) => item.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
+    .map((category) => {
+      const amountCents = monthRows
+        .filter((item) => item.category_id === category.id)
+        .reduce((sum, item) => sum + decimalToCents(item.amount), 0n);
+      return { id: category.id, name: category.name, icon: category.icon, amountCents };
+    })
+    .filter((item) => item.amountCents > 0n)
+    .sort((a, b) => (a.amountCents < b.amountCents ? 1 : a.amountCents > b.amountCents ? -1 : 0))
+    .map((item) => ({ id: item.id, name: item.name, icon: item.icon, amount: Number(item.amountCents) / 100 }));
 }
 
 /** Variação percentual; null quando não há base de comparação positiva. */
