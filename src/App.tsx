@@ -61,6 +61,20 @@ function normalizeBrlAmount(value: string, allowZero = false, allowNegative = fa
   return parseBrlAmount(value, { allowZero, allowNegative });
 }
 
+/**
+ * Normaliza o agregado de gasto por categoria devolvido pelo RPC
+ * get_budget_spend. O PostgREST devolve `numeric` como número ou string, e
+ * uma resposta inesperada (ex.: objeto de erro) vira lista vazia em vez de
+ * quebrar a soma por categoria.
+ */
+function normalizeBudgetSpend(data: unknown): BudgetSpendRow[] {
+  if (!Array.isArray(data)) return [];
+  return data.map((row) => ({
+    category_id: typeof row?.category_id === "string" ? row.category_id : null,
+    settled_amount: String(row?.settled_amount ?? 0),
+  }));
+}
+
 export default function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [drawerOpen,setDrawerOpen]=useState(false);
@@ -294,7 +308,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           client.from("categories").select("id,name,kind,color,icon").eq("user_id", session.user.id).order("kind", { ascending: true }).order("name", { ascending: true }),
           client.from("recurrence_rules").select("id,name,kind,amount,frequency,interval_count,weekday,month_day,month_of_year,starts_on,ends_on,next_occurrence_on,account_id,card_id,is_active").eq("user_id", session.user.id).order("next_occurrence_on", { ascending: true }),
           client.from("budgets").select("id,category_id,year,month,limit_amount").eq("user_id", session.user.id).eq("year", currentBudgetYear).eq("month", currentBudgetMonth).order("created_at", { ascending: true }),
-          client.from("transactions").select("category_id,settled_amount").eq("user_id", session.user.id).eq("kind", "expense").eq("status", "paid").gte("transaction_date", currentBudgetMonthStart).lt("transaction_date", nextBudgetMonthStart).limit(10000),
+          client.rpc("get_budget_spend", { p_month_start: currentBudgetMonthStart, p_month_end: nextBudgetMonthStart }),
           client.from("goals").select("id,name,target_amount,current_amount,monthly_contribution,target_month").eq("user_id", session.user.id).order("created_at", { ascending: true }),
           client.from("goal_contributions").select("id,goal_id,amount,contribution_date,source,created_at").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(100),
           client.from("investment_assets").select("id,symbol,name,asset_class,currency,current_price,price_as_of,price_source,metadata").eq("user_id", session.user.id).order("symbol", { ascending: true }),
@@ -355,7 +369,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         }
         if (!recurrenceRows.error) setRecurrences((recurrenceRows.data ?? []) as RecurrenceRow[]);
         if (!budgetRows.error) setBudgets((budgetRows.data ?? []) as BudgetRow[]);
-        if (!budgetSpendRows.error) setBudgetSpend((budgetSpendRows.data ?? []) as BudgetSpendRow[]);
+        if (!budgetSpendRows.error) setBudgetSpend(normalizeBudgetSpend(budgetSpendRows.data));
         if (!goalRows.error) setGoals((goalRows.data ?? []) as GoalRow[]);
         if (!goalContributionRows.error) setGoalContributions((goalContributionRows.data ?? []) as GoalContributionRow[]);
         if (!investmentAssetRows.error) setInvestmentAssets((investmentAssetRows.data ?? []) as InvestmentAssetRow[]);
@@ -388,7 +402,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             cards: (cardRows.data ?? []) as CardRow[], invoicePayments: (invoicePaymentRows.data ?? []) as CardInvoicePaymentRow[],
             cardInstallments: (cardInvoiceInstallmentRows.data ?? []) as CardInvoiceInstallmentRow[], categories: (categoryRows.data ?? []) as CategoryRow[],
             recurrences: (recurrenceRows.data ?? []) as RecurrenceRow[], budgets: (budgetRows.data ?? []) as BudgetRow[],
-            budgetSpend: (budgetSpendRows.data ?? []) as BudgetSpendRow[], goals: (goalRows.data ?? []) as GoalRow[],
+            budgetSpend: normalizeBudgetSpend(budgetSpendRows.data), goals: (goalRows.data ?? []) as GoalRow[],
             goalContributions: (goalContributionRows.data ?? []) as GoalContributionRow[], investmentAssets: (investmentAssetRows.data ?? []) as InvestmentAssetRow[],
             investmentOperations: (investmentOperationRows.data ?? []) as InvestmentOperationRow[], incomeEvents: incomeEventsWithSettlement,
           };
@@ -416,6 +430,11 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         }
         // Com o retrato local restaurado, o aviso de "sem conexão" substitui o de dados essenciais.
         if (restoredFromCache) setCoreLoadError(null);
+        // As listas grandes ainda chegam com teto de 10.000 linhas: se o teto for
+        // atingido, os totais podem estar incompletos — avisa em vez de errar em silêncio.
+        if (!restoredFromCache && ((transactionRows.data?.length ?? 0) >= 10000 || (invoicePaymentRows.data?.length ?? 0) >= 10000 || (cardInvoiceInstallmentRows.data?.length ?? 0) >= 10000)) {
+          setNotice("Você tem mais de 10.000 lançamentos, pagamentos ou parcelas: os totais exibidos podem estar incompletos.");
+        }
         setDataLoaded(true);
       } catch {
         if (active) {
@@ -869,16 +888,14 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
   async function refreshBudgetSpend() {
     if (!supabase || !session) return;
-    const { data, error } = await supabase.from("transactions")
-      .select("category_id,settled_amount").eq("user_id", session.user.id)
-      .eq("kind", "expense").eq("status", "paid")
-      .gte("transaction_date", currentBudgetMonthStart).lt("transaction_date", nextBudgetMonthStart)
-      .limit(10000);
+    const { data, error } = await supabase.rpc("get_budget_spend", {
+      p_month_start: currentBudgetMonthStart, p_month_end: nextBudgetMonthStart,
+    });
     if (error) {
       setNotice("Lançamento salvo, mas não foi possível atualizar os orçamentos. Atualize a tela para sincronizar.");
       return;
     }
-    setBudgetSpend((data ?? []) as BudgetSpendRow[]);
+    setBudgetSpend(normalizeBudgetSpend(data));
   }
 
   async function saveBudget(event: FormEvent<HTMLFormElement>) {
@@ -1043,14 +1060,23 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (importDestinationType === "card" && parsed.some((row) => row.kind !== "expense")) {
         throw new Error("Extratos de cartão só podem ser importados como despesas nesta versão. Escolha uma conta para receitas.");
       }
-      const existing = await supabase.from("import_items").select("dedupe_key")
-        .eq("user_id", session.user.id).eq("destination_type", importDestinationType)
-        .eq("destination_id", importDestinationId).limit(10000);
-      if (existing.error) throw existing.error;
+      // Busca as chaves de deduplicação em páginas: com .limit(10000), acima de
+      // 10.000 itens importados no destino os duplicados passavam despercebidos.
+      const existingKeys = new Set<string>();
+      const IMPORT_DEDUPE_PAGE_SIZE = 1000;
+      for (let offset = 0; ; offset += IMPORT_DEDUPE_PAGE_SIZE) {
+        const { data, error } = await supabase.from("import_items").select("dedupe_key")
+          .eq("user_id", session.user.id).eq("destination_type", importDestinationType)
+          .eq("destination_id", importDestinationId)
+          .range(offset, offset + IMPORT_DEDUPE_PAGE_SIZE - 1);
+        if (error) throw error;
+        for (const item of data ?? []) existingKeys.add(item.dedupe_key);
+        if ((data?.length ?? 0) < IMPORT_DEDUPE_PAGE_SIZE) break;
+      }
       const mapped = parsed.map((row) => ({
         ...row, destinationType: importDestinationType, destinationId: importDestinationId,
       }));
-      const decisions = planImportBatch(mapped, new Set((existing.data ?? []).map((item) => item.dedupe_key)));
+      const decisions = planImportBatch(mapped, existingKeys);
       setImportPreview(decisions.map((decision) => ({
         ...decision.row, dedupeKey: decision.dedupeKey, duplicate: decision.result === "duplicate",
       })));

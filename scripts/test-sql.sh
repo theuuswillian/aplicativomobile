@@ -15,4 +15,5 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/account_deletion_assertions.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/account_deletion_whatsapp_assertions.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/data_reset_assertions.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/goal_balance_guard_assertions.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/budget_spend_aggregate_assertions.sql
 bash scripts/test-sql-concurrency.sh

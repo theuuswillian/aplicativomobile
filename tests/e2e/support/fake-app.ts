@@ -71,6 +71,19 @@ export async function signIn(page: Page, options: Options = {}) {
       return json({ data: url.pathname.endsWith("minhas-preferencias") ? { theme: "dark" } : url.pathname.endsWith("whatsapp-vincular") ? { linked: false } : [] });
     }
     if (url.pathname === "/rest/v1/rpc/get_account_balances") return json([{ account_id: ACCOUNT_ID, balance: 4210.35 }, { account_id: ACCOUNT_2, balance: 5800 }]);
+    if (url.pathname === "/rest/v1/rpc/get_budget_spend") {
+      const body = (request.postDataJSON() ?? {}) as { p_month_start?: string; p_month_end?: string };
+      const start = body.p_month_start ?? "";
+      const end = body.p_month_end ?? "";
+      const sums = new Map<string | null, number>();
+      for (const item of TRANSACTIONS) {
+        if (item.kind !== "expense" || item.status !== "paid") continue;
+        if (item.transaction_date < start || item.transaction_date >= end) continue;
+        const key = (item.category_id ?? null) as string | null;
+        sums.set(key, (sums.get(key) ?? 0) + item.amount);
+      }
+      return json([...sums.entries()].map(([category_id, total]) => ({ category_id, settled_amount: total.toFixed(2) })));
+    }
     if (url.pathname.startsWith("/rest/v1/rpc/")) return json({});
     const table = url.pathname.split("/").pop() ?? "";
     if (request.method() !== "GET") return json([], 201);
