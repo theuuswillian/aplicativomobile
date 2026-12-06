@@ -77,6 +77,25 @@ select set_config('request.jwt.claim.sub','',false);
 -- Limpeza do fixture.
 drop table spend_result;
 delete from public.transactions where user_id in ('62000000-0000-4000-8000-0000000000a1','62000000-0000-4000-8000-0000000000a2');
+-- Limpeza do razão: o gatilho transactions_sync_ledger cria lançamentos e
+-- contas contábeis no schema private para as transações do fixture. As FKs
+-- de ledger_accounts para public.accounts e de journal_lines para
+-- ledger_accounts/categories (todas on delete restrict) impedem apagar as
+-- contas antes de remover esses registros. Apagar journal_entries remove em
+-- cascata journal_lines e ledger_source_state; o restante é removido
+-- explicitamente abaixo. Diários contabilizados são imutáveis, mas o gatilho
+-- protect_posted_journal permite apagar quando a sessão marca o usuário em
+-- app.cleanup_financial_ledger_user (mesmo mecanismo do trigger de limpeza
+-- de auth.users) — por isso o set_config por usuário antes de cada bloco.
+select set_config('app.cleanup_financial_ledger_user','62000000-0000-4000-8000-0000000000a1',false);
+delete from private.journal_entries where user_id = '62000000-0000-4000-8000-0000000000a1';
+delete from private.ledger_source_state where user_id = '62000000-0000-4000-8000-0000000000a1';
+delete from private.ledger_accounts where user_id = '62000000-0000-4000-8000-0000000000a1';
+select set_config('app.cleanup_financial_ledger_user','62000000-0000-4000-8000-0000000000a2',false);
+delete from private.journal_entries where user_id = '62000000-0000-4000-8000-0000000000a2';
+delete from private.ledger_source_state where user_id = '62000000-0000-4000-8000-0000000000a2';
+delete from private.ledger_accounts where user_id = '62000000-0000-4000-8000-0000000000a2';
+select set_config('app.cleanup_financial_ledger_user','',false);
 delete from public.accounts where user_id in ('62000000-0000-4000-8000-0000000000a1','62000000-0000-4000-8000-0000000000a2');
 delete from public.categories where user_id in ('62000000-0000-4000-8000-0000000000a1','62000000-0000-4000-8000-0000000000a2');
 delete from auth.users where id in ('62000000-0000-4000-8000-0000000000a1','62000000-0000-4000-8000-0000000000a2');
