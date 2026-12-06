@@ -55,13 +55,15 @@ Deno.serve(async (request: Request) => {
     }
     const paths = listing.paths;
 
-    // Só limpa os registros financeiros depois de confirmar que todos os
-    // comprovantes podem ser enumerados dentro do limite de segurança.
-    const { error: cleanupError } = await admin.rpc("delete_user_financial_data", { p_user_id: userId });
-    if (cleanupError) return internalError(origin);
-
+    // Remove os comprovantes do Storage ANTES de apagar o banco: se a
+    // remoção falhar, nada foi apagado e a operação pode ser repetida. Na
+    // ordem inversa, uma falha no Storage deixaria a conta viva sem dados e
+    // com arquivos órfãos sem referência no banco.
     const removal = await removeReceiptPaths(bucket, paths, { stopOnError: true });
     if (removal.pending > 0) return internalError(origin);
+
+    const { error: cleanupError } = await admin.rpc("delete_user_financial_data", { p_user_id: userId });
+    if (cleanupError) return internalError(origin);
 
     const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
     if (deleteError) return internalError(origin);

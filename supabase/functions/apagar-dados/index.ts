@@ -8,8 +8,10 @@ import {
 
 // Apaga todos os dados financeiros do usuário autenticado e mantém a conta,
 // o perfil, os ajustes e os vínculos. Os registros são removidos pela RPC
-// reset_my_data (sob o JWT do próprio usuário); os comprovantes no Storage são
-// listados antes e removidos depois que a transação do banco confirma.
+// reset_my_data (sob o JWT do próprio usuário). Os comprovantes são removidos
+// do Storage ANTES de apagar o banco: se a remoção falhar, nada foi apagado
+// e a operação pode ser repetida; na ordem inversa, os arquivos ficariam
+// órfãos no Storage sem referência no banco.
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
   if (!isAllowedOrigin(origin)) return originNotAllowedResponse(origin);
@@ -42,14 +44,17 @@ Deno.serve(async (request: Request) => {
       return internalError(origin);
     }
 
-    // Só apaga os registros depois de confirmar que todos os comprovantes
-    // podem ser enumerados dentro do limite de segurança.
+    // Remove os arquivos do Storage antes de apagar os registros do banco.
+    // Se algum lote falhar, aborta sem tocar no banco: os comprovantes
+    // continuam referenciados e a operação pode ser repetida.
+    const removal = await removeReceiptPaths(bucket, listing.paths, { stopOnError: true });
+    if (removal.pending > 0) return internalError(origin);
+
     const { error: resetError } = await auth.context.supabase.rpc("reset_my_data");
     if (resetError) return internalError(origin);
 
-    const removal = await removeReceiptPaths(bucket, listing.paths);
     return jsonResponse({
-      data: { reset: true, removed_receipts: removal.removed, pending_receipts: removal.pending },
+      data: { reset: true, removed_receipts: removal.removed, pending_receipts: 0 },
     }, 200, origin);
   } catch { return internalError(origin); }
 });
