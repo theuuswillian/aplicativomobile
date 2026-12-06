@@ -183,6 +183,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [recurrenceCardId, setRecurrenceCardId] = useState("");
   const currentBudgetDate = todayInBrazil();
   const [currentBudgetYear, currentBudgetMonth] = currentBudgetDate.split("-").map(Number);
+  /** Mês em vista na tela de Lançamentos ("AAAA-MM") ou null para todos os meses; o resumo acompanha a lista. */
+  const [transactionsMonth, setTransactionsMonth] = useState<string | null>(currentBudgetDate.slice(0, 7));
   const currentBudgetMonthStart = `${currentBudgetYear}-${String(currentBudgetMonth).padStart(2, "0")}-01`;
   const nextBudgetMonthStart = new Date(Date.UTC(currentBudgetYear, currentBudgetMonth, 1)).toISOString().slice(0, 10);
   const [accountName, setAccountName] = useState("");
@@ -2209,7 +2211,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             <section className="panel" id="gastos" hidden={activeTab !== "gastos"} aria-labelledby="accounts-title">
               <h2 id="accounts-title" className="sr-only">Gastos: lançamentos, contas, cartões e orçamentos</h2>
               <TransactionsSummary hidden={gastosView !== "lancamentos"} loading={!dataLoaded} accountsCount={accounts.length} cardsCount={cards.length}
-                monthKey={currentBudgetDate.slice(0, 7)} transactions={transactions} categories={categories} />
+                monthKey={transactionsMonth ?? ""} transactions={transactions} categories={categories} />
               
 <section className="subpanel finance-management grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "contas"} id="gastos-contas" aria-labelledby="my-accounts-title">
                 <SectionHeader title="Minhas contas" titleId="my-accounts-title" icon={Landmark} caption={plural(accounts.length, "conta ativa", "contas ativas")}
@@ -2386,6 +2388,9 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 categories={categories}
                 accounts={accounts}
                 cards={cards}
+                cardInstallments={cardInstallments}
+                month={transactionsMonth}
+                onMonthChange={setTransactionsMonth}
                 receiptTransactionIds={receiptTransactionIds}
                 busy={busy}
                 limit={transactionLimit}
