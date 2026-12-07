@@ -4,7 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Clock, HandCoins, Undo2 } from "lucide-react";
 import { todayInBrazil } from "../../lib/date";
 import { decimalToCents, formatBrlInput, parseBrlAmount } from "../../lib/money";
-import { Card, DatePicker, EmptyState, FormGrid, FormSheet, FormSubmit, Money, RowItem, RowList, SectionHeader } from "../../components/ui";
+import { Badge, Card, DatePicker, EmptyState, FormGrid, FormSheet, FormSubmit, Money, ProgressBar, RowItem, RowList, SectionHeader } from "../../components/ui";
+import { groupOvertimeByMonth, overtimePreviewCents } from "../../domain/overtime";
 
 type AccountOption = { id: string; name: string; account_type: string };
 type LoanRow = {
@@ -26,6 +27,14 @@ type OvertimeRow = {
   expected_amount: string | number;
   description: string | null;
   status: "pending" | "converted" | "archived";
+  conversion_batch_id: string | null;
+};
+type OvertimeBatchRow = {
+  id: string;
+  destination_account_id: string;
+  received_date: string;
+  total_amount: string | number;
+  entry_ids: string[];
 };
 type Props = {
   client: SupabaseClient;
@@ -54,6 +63,9 @@ function key(): string {
   return globalThis.crypto.randomUUID();
 }
 
+/** Última conta de destino usada para converter horas extras (só local). */
+const OVERTIME_ACCOUNT_KEY = "granaviva:overtime-account:v1";
+
 export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerChange }: Props) {
   const liquidAccounts = useMemo(
     () => accounts.filter((account) => account.account_type !== "investment"),
@@ -62,6 +74,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
   const [loans, setLoans] = useState<LoanRow[]>([]);
   const [repayments, setRepayments] = useState<RepaymentRow[]>([]);
   const [overtime, setOvertime] = useState<OvertimeRow[]>([]);
+  const [overtimeBatches, setOvertimeBatches] = useState<OvertimeBatchRow[]>([]);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -83,7 +96,9 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
   const [premiumPercent, setPremiumPercent] = useState("50");
   const [overtimeDescription, setOvertimeDescription] = useState("");
   const [selectedOvertimeIds, setSelectedOvertimeIds] = useState<string[]>([]);
-  const [overtimeAccountId, setOvertimeAccountId] = useState("");
+  const [overtimeAccountId, setOvertimeAccountId] = useState(() => {
+    try { return window.localStorage.getItem(OVERTIME_ACCOUNT_KEY) ?? ""; } catch { return ""; }
+  });
   const [overtimeReceiptDate, setOvertimeReceiptDate] = useState(todayInBrazil);
   const [saving, setSaving] = useState(false);
   /** Formulário aberto na folha (um por vez). */
@@ -92,12 +107,13 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
 
   const load = useCallback(async () => {
     setLoadError("");
-    const [loanResult, repaymentResult, overtimeResult] = await Promise.all([
+    const [loanResult, repaymentResult, overtimeResult, overtimeBatchResult] = await Promise.all([
       client.from("receivable_loans").select("id,person_name,principal_amount,loan_date,expected_date,source_account_id,notes").eq("user_id", userId).order("loan_date", { ascending: false }),
       client.from("receivable_repayments").select("id,loan_id,amount,received_date").eq("user_id", userId).order("received_date", { ascending: false }),
-      client.from("overtime_entries").select("id,work_date,hours,hourly_rate,premium_percent,expected_amount,description,status").eq("user_id", userId).order("work_date", { ascending: false })
+      client.from("overtime_entries").select("id,work_date,hours,hourly_rate,premium_percent,expected_amount,description,status,conversion_batch_id").eq("user_id", userId).order("work_date", { ascending: false }),
+      client.from("overtime_conversion_batches").select("id,destination_account_id,received_date,total_amount,entry_ids").eq("user_id", userId).order("received_date", { ascending: false })
     ]);
-    const error = loanResult.error ?? repaymentResult.error ?? overtimeResult.error;
+    const error = loanResult.error ?? repaymentResult.error ?? overtimeResult.error ?? overtimeBatchResult.error;
     if (error) {
       setReady(false);
       setLoadError("A estrutura financeira ainda não foi ativada no banco. Os formulários serão liberados após a validação e aplicação da migration.");
@@ -106,6 +122,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
     setLoans((loanResult.data ?? []) as LoanRow[]);
     setRepayments((repaymentResult.data ?? []) as RepaymentRow[]);
     setOvertime((overtimeResult.data ?? []) as OvertimeRow[]);
+    setOvertimeBatches((overtimeBatchResult.data ?? []) as OvertimeBatchRow[]);
     setReady(true);
     onLedgerChange();
   }, [client, userId, onLedgerChange]);
@@ -126,6 +143,15 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
   const totalReceivable = [...outstandingByLoan.values()].reduce((sum, amount) => sum + amount, 0n);
   const pendingOvertime = overtime.filter((entry) => entry.status === "pending");
   const overtimeForecast = pendingOvertime.reduce((sum, entry) => sum + centsOf(entry.expected_amount), 0n);
+  const overtimeGroups = useMemo(() => groupOvertimeByMonth(overtime), [overtime]);
+  const overtimePreview = useMemo(
+    () => overtimePreviewCents(hours, hourlyRate, premiumPercent),
+    [hours, hourlyRate, premiumPercent]
+  );
+  const overtimeBatchById = useMemo(
+    () => new Map(overtimeBatches.map((batch) => [batch.id, batch])),
+    [overtimeBatches]
+  );
 
   async function createLoan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -214,8 +240,8 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
     } finally { setSaving(false); }
   }
 
-  async function convertOvertime() {
-    if (!ready || selectedOvertimeIds.length === 0 || !overtimeAccountId ||
+  async function convertOvertime(entryIds: string[]) {
+    if (!ready || entryIds.length === 0 || !overtimeAccountId ||
         liquidAccounts.every((account) => account.id !== overtimeAccountId)) {
       onNotice("Selecione horas extras pendentes e uma conta bancária de destino.");
       return;
@@ -223,13 +249,14 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
     setSaving(true);
     try {
       const { error } = await client.rpc("convert_overtime_to_receipt", {
-        p_entry_ids: selectedOvertimeIds,
+        p_entry_ids: entryIds,
         p_destination_account_id: overtimeAccountId,
         p_received_date: overtimeReceiptDate,
         p_idempotency_key: key()
       });
       if (error) throw error;
-      setSelectedOvertimeIds([]);
+      setSelectedOvertimeIds((current) => current.filter((id) => !entryIds.includes(id)));
+      try { window.localStorage.setItem(OVERTIME_ACCOUNT_KEY, overtimeAccountId); } catch { /* sessão continua funcional */ }
       onNotice("Recebimento confirmado. O saldo da conta foi atualizado e as horas selecionadas foram arquivadas no ciclo.");
       await load();
     } catch (error) {
@@ -292,19 +319,83 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
               <label>Valor da hora (R$)<input className="tabular-nums" inputMode="decimal" value={hourlyRate} onChange={(event) => setHourlyRate(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
               <label>Adicional (%)<select value={premiumPercent} onChange={(event) => setPremiumPercent(event.target.value)}><option value="0">Sem adicional</option><option value="50">+50%</option><option value="100">+100%</option><option value="150">+150%</option><option value="200">+200%</option></select></label>
               <label className="wide-field">Descrição (opcional)<input value={overtimeDescription} onChange={(event) => setOvertimeDescription(event.target.value)} maxLength={240} /></label>
+              {overtimePreview !== null && <p className="col-span-full text-caption leading-relaxed text-muted-foreground tabular-nums">Prévia: {hours.trim()} h × {money(centsOf(normalizeAmount(hourlyRate) ?? "0"))}/h{Number(premiumPercent) > 0 ? ` +${Number(premiumPercent).toLocaleString("pt-BR")}%` : ""} = <Money value={overtimePreview} variant="inline" className="font-semibold text-foreground" /></p>}
               <FormSubmit disabled={!ready || saving}>Registrar horas extras</FormSubmit>
             </FormGrid>
           </FormSheet>
-          {pendingOvertime.length===0 ? <EmptyState icon={Clock} compact>Nenhuma hora extra pendente.</EmptyState> : <RowList className="gap-2">{pendingOvertime.map((entry) => <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-border bg-input-background p-3 text-[13px] font-normal text-muted-foreground"><input type="checkbox" checked={selectedOvertimeIds.includes(entry.id)} onChange={(event) => setSelectedOvertimeIds((current) => event.target.checked ? [...current,entry.id] : current.filter((id) => id!==entry.id))} /><span className="grid min-w-0"><strong className="text-foreground">{entry.description || "Horas extras"}</strong><small className="text-caption tabular-nums">{Number(entry.hours).toLocaleString("pt-BR")} h · +{Number(entry.premium_percent).toLocaleString("pt-BR")}% · {dateBR(entry.work_date)}</small></span></label>
-            <Money value={centsOf(entry.expected_amount)} className="text-[13px] text-foreground" />
-          </li>)}</RowList>}
-          {pendingOvertime.length > 0 && <form className="grid gap-3 border-t border-border pt-3" onSubmit={(event) => { event.preventDefault(); void convertOvertime(); }}>
-            <label>Receber na conta<select value={overtimeAccountId} onChange={(event) => setOvertimeAccountId(event.target.value)} required><option value="">Selecione</option>{liquidAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-            <DatePicker label="Data do recebimento" value={overtimeReceiptDate} onChange={(value) => setOvertimeReceiptDate(value)} required />
-            <FormSubmit className="min-[560px]:justify-self-stretch" disabled={!ready || saving || selectedOvertimeIds.length===0}>Converter em recebimento</FormSubmit>
-          </form>}
-          {overtime.filter((entry) => entry.status==="converted").length>0 && <p className="text-caption leading-relaxed text-muted-foreground tabular-nums">{overtime.filter((entry) => entry.status==="converted").length} registro(s) já convertido(s) em recebimento.</p>}
+          {overtimeGroups.length===0 ? <EmptyState icon={Clock} compact>Nenhuma hora extra pendente.</EmptyState> : <>
+            {pendingOvertime.length > 0 && <div className="grid gap-3 border-t border-border pt-3">
+              <label>Receber na conta<select value={overtimeAccountId} onChange={(event) => setOvertimeAccountId(event.target.value)} required><option value="">Selecione</option>{liquidAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+              <DatePicker label="Data do recebimento" value={overtimeReceiptDate} onChange={(value) => setOvertimeReceiptDate(value)} required />
+            </div>}
+            <div className="grid gap-3">
+              {overtimeGroups.map((group) => {
+                if (group.closed) {
+                  const convertedBatches = group.converted
+                    .map((entry) => (entry.conversion_batch_id ? overtimeBatchById.get(entry.conversion_batch_id) : undefined))
+                    .filter((batch): batch is OvertimeBatchRow => batch !== undefined)
+                    .sort((a, b) => (a.received_date < b.received_date ? 1 : -1));
+                  const latestBatch = convertedBatches[0];
+                  const latestAccount = latestBatch ? liquidAccounts.find((account) => account.id === latestBatch.destination_account_id) : undefined;
+                  return <article key={group.key} className="grid gap-1 rounded-card border border-border-soft bg-elevated p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <strong className="text-body font-semibold text-foreground">{group.label}</strong>
+                      <Badge tone="positive">Convertido ✓</Badge>
+                    </div>
+                    <Money value={group.convertedAmountCents} variant="figure" className="text-foreground" />
+                    <span className="text-caption text-muted-foreground tabular-nums">{group.convertedHours.toLocaleString("pt-BR")} h · {group.converted.length} registro(s)</span>
+                    {latestBatch && <span className="text-caption text-muted-foreground">Recebido em {dateBR(latestBatch.received_date)}{latestAccount ? ` · ${latestAccount.name}` : ""}</span>}
+                  </article>;
+                }
+                const selectedInMonth = group.pending.filter((entry) => selectedOvertimeIds.includes(entry.id));
+                const selectedTotal = selectedInMonth.reduce((sum, entry) => sum + centsOf(entry.expected_amount), 0n);
+                const destinationAccount = liquidAccounts.find((account) => account.id === overtimeAccountId);
+                const hint = selectedInMonth.length === 0
+                  ? "Toque nas horas para escolher o que converter."
+                  : !destinationAccount
+                    ? "Escolha a conta de destino para converter."
+                    : `Vai para ${destinationAccount.name} em ${dateBR(overtimeReceiptDate)}.`;
+                const toggleMonth = (selectAll: boolean) => {
+                  const monthIds = group.pending.map((entry) => entry.id);
+                  setSelectedOvertimeIds((current) => selectAll
+                    ? [...new Set([...current, ...monthIds])]
+                    : current.filter((id) => !monthIds.includes(id)));
+                };
+                return <article key={group.key} className="grid gap-3 rounded-card border border-border-soft bg-elevated p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="grid gap-0.5">
+                      <strong className="text-body font-semibold text-foreground">{group.label}</strong>
+                      <span className="text-caption text-muted-foreground tabular-nums">{group.pending.length} registro(s) · {group.pendingHours.toLocaleString("pt-BR")} h pendentes</span>
+                    </div>
+                    <Money value={group.pendingAmountCents} variant="figure" className="text-foreground" />
+                  </div>
+                  {group.convertedAmountCents > 0n && <div className="grid gap-1.5">
+                    <ProgressBar value={group.convertedPercent} label={`${money(group.convertedAmountCents)} já convertido em ${group.label}`} />
+                    <span className="text-caption text-muted-foreground tabular-nums"><Money value={group.convertedAmountCents} variant="inline" /> já convertido neste mês</span>
+                  </div>}
+                  <RowList className="gap-2">{group.pending.map((entry) => {
+                    const selected = selectedOvertimeIds.includes(entry.id);
+                    const premium = Number(entry.premium_percent);
+                    return <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                      <label className={selected ? "flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-primary bg-primary-soft p-3 text-[13px] font-normal text-muted-foreground" : "flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-border bg-input-background p-3 text-[13px] font-normal text-muted-foreground"}><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-primary" checked={selected} onChange={(event) => setSelectedOvertimeIds((current) => event.target.checked ? [...current, entry.id] : current.filter((id) => id !== entry.id))} aria-label={`Selecionar horas extras de ${dateBR(entry.work_date)}`} /><span className="grid min-w-0 gap-0.5"><strong className="text-foreground">{entry.description || `Hora extra · ${dateBR(entry.work_date)}`}</strong><small className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption tabular-nums">{Number(entry.hours).toLocaleString("pt-BR")} h × {money(centsOf(entry.hourly_rate))}/h{premium > 0 && <Badge tone="accent">+{premium.toLocaleString("pt-BR")}%</Badge>}<span>· {dateBR(entry.work_date)}</span></small></span></label>
+                      <Money value={centsOf(entry.expected_amount)} className="text-[13px] text-foreground" />
+                    </li>;
+                  })}</RowList>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-caption font-medium text-muted-foreground tabular-nums">{selectedInMonth.length} selecionada(s)</span>
+                    <div className="flex gap-3">
+                      <button type="button" className="text-caption font-medium text-primary" onClick={() => toggleMonth(true)}>Todas</button>
+                      <button type="button" className="text-caption font-medium text-muted-foreground" onClick={() => toggleMonth(false)}>Limpar</button>
+                    </div>
+                  </div>
+                  <form className="grid gap-2 border-t border-border pt-3" onSubmit={(event) => { event.preventDefault(); void convertOvertime(selectedInMonth.map((entry) => entry.id)); }}>
+                    <FormSubmit className="min-[560px]:justify-self-stretch" disabled={!ready || saving || selectedInMonth.length === 0}>{selectedTotal > 0n ? <>Converter <Money value={selectedTotal} variant="inline" /> deste mês</> : "Converter deste mês"}</FormSubmit>
+                    <p className="text-caption leading-relaxed text-muted-foreground">{hint}</p>
+                  </form>
+                </article>;
+              })}
+            </div>
+          </>}
         </Card>
       </div>
     </section>
