@@ -47,7 +47,7 @@ function Delta({ delta, percent, previous, higherIsBetter }: { delta: number; pe
     {percent !== null
       ? <span>({formatSignedPercent(percent)})</span>
       : previous === 0
-        ? <span>· sem base no mês anterior</span>
+        ? <span>· mês anterior sem movimento</span>
         : null}
     <span className="text-muted-foreground">vs. mês anterior</span>
   </span>;
