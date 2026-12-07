@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Banknote, Landmark, Pencil, Trash2, TrendingUp, Wallet } from "lucide-react";
 import type { AccountRow, CardRow } from "../../types/app";
 import type { BankCatalogEntry } from "../../data/bank-catalog";
-import { ActionsMenu, Money, ProgressBar } from "../../components/ui";
+import { ActionsMenu, Badge, Money, ProgressBar } from "../../components/ui";
 import { cn } from "../../lib/utils";
 
 
@@ -74,6 +74,28 @@ export function CardBrandMark({ brand }: { brand: string | null }) {
   </span>;
 }
 
+type InvoiceStatus = "paid" | "partial" | "open" | "overdue";
+
+const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  paid: "Fatura paga",
+  partial: "Pagamento parcial",
+  open: "Em aberto",
+  overdue: "Vencida",
+};
+
+const INVOICE_STATUS_TONE: Record<InvoiceStatus, "positive" | "warning" | "neutral" | "negative"> = {
+  paid: "positive",
+  partial: "warning",
+  open: "neutral",
+  overdue: "negative",
+};
+
+/** Gradiente do cartão visual por bandeira (o desenho vive em app.css). */
+function visualCardClass(brand: string | null): string {
+  const slug = BRAND_SLUG[brand ?? ""] ?? "generic";
+  return `finance-visual-card finance-visual-card--${slug}`;
+}
+
 type CreditCardTileProps = {
   card: CardRow;
   issuerLogo: { src: string; alt: string } | null;
@@ -82,6 +104,10 @@ type CreditCardTileProps = {
   busy: boolean;
   invoiceClosingLabel: string;
   invoiceRemaining: number;
+  invoiceTotal: number;
+  invoicePaid: number;
+  invoiceStatus: InvoiceStatus;
+  invoiceDueLabel: string;
   canPayInvoice: boolean;
   invoiceFormOpen: boolean;
   onPayInvoice: () => void;
@@ -90,25 +116,44 @@ type CreditCardTileProps = {
   onDelete: () => void;
 };
 
-/** Cartão de crédito: emissor, bandeira, limite disponível com barra de uso e fatura em aberto com pagamento inline. */
-export function CreditCardTile({ card, issuerLogo, used, balancesHidden, busy, invoiceClosingLabel, invoiceRemaining, canPayInvoice, invoiceFormOpen, onPayInvoice, invoiceForm, onEdit, onDelete }: CreditCardTileProps) {
+/** Cartão de crédito com cara de cartão de crédito (16:9): chip, bandeira, número mascarado e fatura em aberto no próprio cartão; abaixo, limite e o detalhe da fatura com pagamento inline. */
+export function CreditCardTile({ card, issuerLogo, used, balancesHidden, busy, invoiceClosingLabel, invoiceRemaining, invoiceTotal, invoicePaid, invoiceStatus, invoiceDueLabel, canPayInvoice, invoiceFormOpen, onPayInvoice, invoiceForm, onEdit, onDelete }: CreditCardTileProps) {
   const total = Number(card.credit_limit);
   const available = Math.max(0, total - used);
   const ratio = total > 0 ? used / total : 0;
   return <article className={cn(SURFACE, "finance-credit-card content-start gap-1 p-4 [background:var(--finance-card-bg)] sm:p-5")}>
-    <div className="flex items-start justify-between gap-3">
-      <span className={cn(ICON_TILE, "size-10 rounded-control")} aria-label={`Emissor: ${card.institution_name}`}>
-        {issuerLogo ? <img className="block size-full object-contain p-[3px]" src={issuerLogo.src} alt={issuerLogo.alt} />
-          : <span className="text-[13px] font-bold text-foreground">{card.institution_name.slice(0, 2).toUpperCase()}</span>}
+    <div className={cn(visualCardClass(card.brand), "relative aspect-[16/9] w-full overflow-hidden rounded-2xl p-4 shadow-lg")}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="finance-visual-chip" aria-hidden="true" />
+        <CardBrandMark brand={card.brand} />
+      </div>
+      <p className="mt-4 font-mono text-lg tracking-[0.18em]">•••• •••• •••• {card.last_four}</p>
+      <div className="absolute right-4 bottom-4 left-4 flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[10px] tracking-wide uppercase opacity-80">Fatura em aberto</p>
+          <p className="text-xl leading-tight font-bold tabular-nums"><Money value={invoiceRemaining} tone="inherit" masked={balancesHidden} /></p>
+          <p className="text-[11px] opacity-80">vence {invoiceDueLabel} · fecha dia {card.closing_day}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-[10px] tracking-wide uppercase opacity-80">Limite</p>
+          <p className="text-sm font-semibold tabular-nums"><Money value={used} variant="inline" tone="inherit" masked={balancesHidden} /> / <Money value={total} variant="inline" tone="inherit" masked={balancesHidden} /></p>
+        </div>
+      </div>
+    </div>
+    <div className="mt-2 flex items-center justify-between gap-3">
+      <span className="grid min-w-0">
+        <strong className="truncate text-body font-semibold text-foreground">{card.name}</strong>
+        <small className="finance-card-institution truncate text-caption text-muted-foreground">{card.institution_name} · final <span className="font-mono tracking-[.02em]">{card.last_four}</span></small>
       </span>
       <span className="flex min-w-0 items-center justify-end gap-1">
-        <CardBrandMark brand={card.brand} />
+        <span className={cn(ICON_TILE, "size-10 rounded-control")} aria-label={`Emissor: ${card.institution_name}`}>
+          {issuerLogo ? <img className="block size-full object-contain p-[3px]" src={issuerLogo.src} alt={issuerLogo.alt} />
+            : <span className="text-[13px] font-bold text-foreground">{card.institution_name.slice(0, 2).toUpperCase()}</span>}
+        </span>
         <ActionsMenu label={`Ações do cartão ${card.name}`} disabled={busy} className="my-0 mr-[-10px]"
           items={[{ label: "Editar", icon: Pencil, onSelect: onEdit }, { label: "Excluir", icon: Trash2, destructive: true, onSelect: onDelete }]} />
       </span>
     </div>
-    <strong className="mt-2 truncate text-body font-semibold text-foreground">{card.name}</strong>
-    <small className="finance-card-institution truncate text-caption text-muted-foreground">{card.institution_name} · final <span className="font-mono tracking-[.02em]">{card.last_four}</span></small>
     <div className="@container mt-3 grid gap-0.5">
       <span className="text-caption font-medium text-muted-foreground">Limite disponível</span>
       <Money className="text-[clamp(22px,10cqi,28px)] leading-tight text-foreground" variant="figure" value={available} masked={balancesHidden} />
@@ -119,12 +164,25 @@ export function CreditCardTile({ card, issuerLogo, used, balancesHidden, busy, i
     </div>
     <small className="mt-0.5 text-caption text-muted-foreground">Fecha dia {card.closing_day} · Vence dia {card.due_day}</small>
     <div className="finance-card-invoice mt-3.5 grid min-w-0 gap-3 rounded-[18px] border border-(--finance-card-border) p-3.5 [background:var(--finance-invoice-bg)]">
-      <div className="grid min-w-0 grid-cols-1 items-center gap-x-3 gap-y-2 text-caption text-muted-foreground min-[421px]:grid-cols-[minmax(0,1fr)_auto]">
-        <span className="min-w-0 leading-[1.45]">Fatura · fechamento {invoiceClosingLabel}</span>
-        <strong className="inline-flex min-w-0 flex-wrap items-baseline gap-1 text-[15px] font-semibold text-foreground tabular-nums min-[421px]:justify-end min-[421px]:text-right">
-          <Money value={invoiceRemaining} masked={balancesHidden} /> <small className="text-[10px] font-medium whitespace-nowrap text-muted-foreground">em aberto</small>
-        </strong>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0 text-caption leading-[1.45] text-muted-foreground">Fatura · fechamento {invoiceClosingLabel}</span>
+        <Badge tone={INVOICE_STATUS_TONE[invoiceStatus]}>{INVOICE_STATUS_LABEL[invoiceStatus]}</Badge>
       </div>
+      <dl className="m-0 grid grid-cols-3 gap-2 text-center">
+        <div className="grid gap-0.5">
+          <dt className="text-[11px] font-medium text-muted-foreground">Total</dt>
+          <dd className="m-0 text-body font-semibold text-foreground tabular-nums"><Money value={invoiceTotal} masked={balancesHidden} /></dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="text-[11px] font-medium text-muted-foreground">Já pago</dt>
+          <dd className="m-0 text-body font-semibold text-foreground tabular-nums"><Money value={invoicePaid} masked={balancesHidden} /></dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="text-[11px] font-medium text-muted-foreground">Restante</dt>
+          <dd className="m-0 text-body font-semibold text-foreground tabular-nums"><Money value={invoiceRemaining} masked={balancesHidden} /></dd>
+        </div>
+      </dl>
+      <p className="m-0 text-caption text-muted-foreground">Vencimento {invoiceDueLabel} · o restante é o valor em aberto da fatura.</p>
       <button className="finance-pay-invoice-button inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-control border border-primary-foreground/10 bg-primary px-4 text-sm font-semibold tracking-[.01em] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/14%),0_5px_14px_rgb(0_0_0/12%)] transition-[filter,transform] duration-150 hover:not-disabled:brightness-110 motion-safe:hover:not-disabled:-translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
         type="button" disabled={busy || invoiceRemaining <= 0 || !canPayInvoice} aria-expanded={invoiceFormOpen} onClick={onPayInvoice}>Pagar fatura</button>
       {invoiceFormOpen && invoiceForm}
