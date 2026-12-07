@@ -15,12 +15,13 @@ Aplicativo gratuito de gestão financeira pessoal, investimentos e automações.
 - Operações concorrentes e webhooks idempotentes.
 - Cotações automáticas B3 desativadas até licença escrita adequada; preços manuais não alimentam o Radar.
 
-## Estado — 06/12/2026
-- `main` em `1c7fd1b62` (merge da PR #45). PRs #38 a #46 mergeadas: centavos exatos e rateio único de parcelas (#39), datas consolidadas (#40), nome padrão `aplicativomobile` (#41), CSP/HSTS no Vercel (#42), trava de saldo de metas no banco (#43), LGPD fim a fim (#44), agregado de orçamento no servidor e dedupe paginada (#45) e retries do e2e no CI (#46).
-- Produção: [abrir GranaViva](https://granaviva-rust.vercel.app) — o site está no ar com a tela de login (verificado em 06/12/2026). A confirmação do deploy no painel do Vercel ainda está pendente.
+## Estado — 07/12/2026
+- `main` em `f18178e` (merge da PR #49). PRs #38 a #49 mergeadas: centavos exatos e rateio único de parcelas (#39), datas consolidadas (#40), nome padrão `aplicativomobile` (#41), CSP/HSTS no Vercel (#42), trava de saldo de metas no banco (#43), LGPD fim a fim (#44), agregado de orçamento no servidor e dedupe paginada (#45), retries do e2e no CI (#46), primeira fatia da divisão do `App.tsx` — seção de planejamento (#47), categoria sugerida aplicada automaticamente na prévia de importação (#48) e preparação dos workers com testes dedicados de Radar, Push, orçamentos, faturas e relatórios (#49).
+- Produção: [abrir GranaViva](https://granaviva-rust.vercel.app) — o site está no ar com a tela de login (verificado em 06/12/2026).
 - Supabase: projeto `aplicativomobile` (São Paulo, Postgres 15), 17 Edge Functions, segredo `APP_ORIGIN` configurado; CORS verificado (preflight retorna 204 para o origin do app e 403 para origin estranho).
-- CI da `main`: sem falha registrada após o merge da #45 (última verificação em 06/12/2026). O e2e é instável (2 falhas em 7 execuções do mesmo código); a mitigação é o retry no CI da PR #46.
-- PRs abertas em draft: #47 (primeira fatia da divisão do `App.tsx` — seção de planejamento), #48 (categoria sugerida aplicada automaticamente na prévia de importação) e #49 (preparação dos workers e testes dedicados de Radar, Push, orçamentos, faturas e relatórios).
+- CI da `main`: verde após os merges das #47 a #49 (última verificação em 06/12/2026). O e2e é instável (2 falhas em 7 execuções do mesmo código); a mitigação é o retry no CI da PR #46.
+- Lote final de redesigns (07/12/2026): as 11 telas foram redesenhadas nas variantes escolhidas pelo usuário e estão sendo publicadas de uma só vez — um único merge e um único deploy, para não gastar os tokens do Vercel: Login v3 (layout dividido), Visão Geral v1 (mês em uma página), Lançamentos v1 (mês em primeiro plano), Contas e cartões v3 (carteira visual 16:9), Orçamentos v3 (cartões por categoria), Conexões v3 (cartões de canal), Investimentos v3 (cartões por classe), Metas v1 (painel de chegada), Relatórios v1 (resumo executivo), Recebíveis v3 (cartões por mês, PR #51) e Ajustes v3 (grade por cartões). Todas as branches com CI verde.
+- PRs abertas em draft: #50 (este README) e #51 (Recebíveis v3 — banco de horas extras em cartões por mês).
 - Workers desativados (opt-in por `WORKERS_ENABLED` no workflow `scheduled-workers.yml`); runbook de ativação em `docs/WORKERS-ATIVACAO.md`. Brapi permanece bloqueada por licença.
 - O que falta: concluir as fatias restantes do `App.tsx`, ativar os workers (falta confirmar segredos e publicar as funções), exibir a categoria sugerida na UI da prévia de importação e gravar `category_id` na confirmação.
 
