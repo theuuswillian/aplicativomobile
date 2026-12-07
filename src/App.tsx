@@ -592,6 +592,18 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     finally { setBusy(false); }
   }
 
+  async function handleGoogleSignIn() {
+    if (!supabase) return;
+    setBusy(true); setNotice("");
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) throw error;
+    } catch (error) { setNotice(authErrorMessage(error)); setBusy(false); }
+  }
+
   async function updatePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
@@ -2001,6 +2013,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             busy={busy}
             notice={notice}
             onSubmit={(event) => void handleAuth(event)}
+            onGoogleSignIn={() => void handleGoogleSignIn()}
           />
         ) : (<>
           <Sidebar activeTab={activeTab} gastosView={gastosView} onNavigate={navigate} userName={userDisplayName} userEmail={session?.user.email} open={drawerOpen} onOpenChange={setDrawerOpen} />
