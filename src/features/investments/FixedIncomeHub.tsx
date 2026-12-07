@@ -43,7 +43,7 @@ export function FixedIncomeHub({ assets, incomeEvents, investmentSummary, manual
   const today = todayInBrazil();
   const thirtyDaysFromToday = addIsoDays(today, 30);
   const upcoming = maturityDates.filter((date) => isIsoDate(date) && date >= today && date <= thirtyDaysFromToday).length;
-  return <Card className="fixed-income-hub gap-4" aria-labelledby="fixed-income-title">
+  return <Card className="fixed-income-hub gap-4" id="patrimonio-renda-fixa" aria-labelledby="fixed-income-title">
     <header className="flex justify-between gap-3">
       <div className="grid min-w-0 gap-1">
         <span className={EYEBROW}>RENDA FIXA · VISÃO INTELIGENTE</span>

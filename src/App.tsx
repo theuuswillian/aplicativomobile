@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Bell, BellRing, CalendarClock, ChartPie, ChevronRight, Coins, History, CreditCard, Download, Landmark, LogOut, MessageCircle, Palette, Pause, Pencil, PiggyBank, Play, Plug, Plus, Radar, Repeat, ShieldCheck, Target, Trash2, TrendingUp, Upload, X } from "lucide-react";
+import { BarChart3, Bell, BellRing, CalendarClock, ChevronRight, Coins, History, CreditCard, Download, Landmark, LogOut, MessageCircle, Palette, Pause, Pencil, PiggyBank, Play, Plug, Plus, Radar, Repeat, ShieldCheck, Target, Trash2, TrendingUp, Upload, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
 import { decimalToBrlInput, decimalToCents, formatBrlInput, parseBrlAmount, receiptAmountToBrlInput, toCents } from "./lib/money";
@@ -34,6 +34,8 @@ import { FixedIncomeHub } from "./features/investments/FixedIncomeHub";
 import { PortfolioAllocation } from "./features/investments/PortfolioAllocation";
 import { InvestmentForm, type InvestmentSubmit } from "./features/investments/InvestmentForm";
 import { InvestmentAssetActions } from "./features/investments/InvestmentAssetActions";
+import { InvestmentClassCards } from "./features/investments/InvestmentClassCards";
+import { alertPriceStatus } from "./features/investments/portfolio-cards";
 import { KIND_BY_ID, draftFromAsset, effectiveKind, isAssetClassCheckViolation, type InvestmentKind } from "./domain/investment-types";
 import { QuickEntryModal } from "./features/transactions/QuickEntryModal";
 import { TransactionsList, TransactionsSummary } from "./features/transactions/TransactionsScreen";
@@ -1937,6 +1939,27 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const navigate = (item: NavDestination) => { setDrawerOpen(false); goTo(item.tab, item.view ? { view: item.view } : {}); };
   const openInvestmentForm = (kind: InvestmentKind | null = null) => setInvestmentDialog({ mode: "create", kind });
   const openFixedIncomeForm = () => openInvestmentForm("fixed_income");
+  /** Linha de preço atual e distância até o gatilho de um alerta do Radar. */
+  const radarPriceStatus = (alert: RadarAlert) => {
+    const status = alertPriceStatus(alert, investmentAssets);
+    if (status.currentPrice === null || !status.asset) {
+      return <small className="text-caption text-muted-foreground">{status.noDistanceReason === "no-asset" ? "Sem ativo correspondente na carteira — cadastre o ativo para acompanhar o preço atual e a distância até o gatilho." : "Sem preço de referência na carteira — atualize o preço do ativo para acompanhar a distância até o gatilho."}</small>;
+    }
+    const price = new Intl.NumberFormat("pt-BR", { style: "currency", currency: status.asset.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(status.currentPrice);
+    const source = status.priceSource === "brapi.dev" ? " · brapi.dev" : status.priceSource === "manual" ? " · informado manualmente" : "";
+    const distance = status.distance;
+    let distanceText = "";
+    if (distance) {
+      const value = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(distance.value);
+      const percent = distance.percent.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+      distanceText = distance.state === "triggered"
+        ? distance.direction === "above" ? ` · acima do gatilho em ${value} (${percent}%)` : ` · abaixo do gatilho em ${value} (${percent}%)`
+        : ` · faltam ${value} (${percent}%) para atingir`;
+    } else if (status.noDistanceReason === "daily-drop") distanceText = " · a distância depende da variação do dia";
+    else if (status.noDistanceReason === "foreign-currency") distanceText = " · gatilho em reais; sem conversão de moeda";
+    return <small className="text-caption text-muted-foreground tabular-nums">Preço atual: {price}{source}{distanceText}</small>;
+  };
+
   const assetActions = (asset: InvestmentAssetRow) => <InvestmentAssetActions
     asset={asset}
     operations={investmentOperations}
@@ -2111,16 +2134,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   <p className="rounded-control bg-elevated p-3 text-[13px] text-muted-foreground" aria-live="polite">Total estimado da operação: <strong className="tabular-nums text-foreground">{(() => { const q = Number(normalizeInvestmentQuantity(investmentQuantity)?.atoms ?? 0n) / 100_000_000; const p = Number(parseBrlAmount(investmentUnitPrice) ?? Number.NaN); const f = Number(parseBrlAmount(investmentFees, { allowZero: true }) ?? 0); const total = q * p + (investmentOperationType === "sell" ? -f : f); return Number.isFinite(total) && q > 0 && p > 0 ? <Money value={BigInt(Math.round(total * 100))} currency={investmentAssets.find((item) => item.id === investmentAssetId)?.currency ?? "BRL"} variant="inline" /> : "—"; })()}</strong></p>
                   <FormSubmit disabled={busy}>Registrar operação</FormSubmit>
                 </FormGrid></FormSheet>}
-                {investmentAssets.length === 0 ? <EmptyState icon={TrendingUp} title="Sua carteira começa aqui" action={<Button variant="primary" onClick={() => openInvestmentForm()}>Adicionar primeiro investimento</Button>}>Cadastre ações, FIIs, fundos, renda fixa, cripto ou previdência e veja o total e a distribuição por classe.</EmptyState> : investmentAssets.every((asset) => effectiveKind(asset) === "fixed_income") ? <EmptyState icon={ChartPie} compact>Seus títulos de renda fixa aparecem no painel acima. Adicione ações, FIIs, fundos ou outros investimentos para vê-los aqui.</EmptyState> : <ul className="investment-asset-list m-0 grid list-none gap-3 p-0 md:grid-cols-2">{investmentAssets.filter((asset) => effectiveKind(asset) !== "fixed_income").map((asset) => {
-                  const summary = investmentSummary(asset.id);
-                  const receivedCents = incomeEvents.filter((item) => item.asset_id === asset.id && item.status === "received")
-                    .reduce((total, item) => total + decimalToCents(item.received_amount), 0n);
-                  return <li className="investment-asset-card grid min-w-0 gap-1 rounded-card border border-border-soft bg-background p-4" key={asset.id}><strong className="text-body font-semibold text-foreground [overflow-wrap:anywhere]">{KIND_BY_ID[effectiveKind(asset)].mode === "market" ? `${asset.symbol} · ${asset.name}` : asset.name}</strong><span className="text-caption text-muted-foreground">{KIND_BY_ID[effectiveKind(asset)].singular} · {asset.currency}</span><small className="text-caption text-muted-foreground tabular-nums">Quantidade: {summary.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 8 })} · Custo: <Money value={BigInt(summary.costBasisCents)} currency={asset.currency} variant="inline" /> · Custo médio: <Money value={BigInt(summary.averageCostCents)} currency={asset.currency} variant="inline" /></small><small className="text-caption text-muted-foreground tabular-nums">Resultado realizado: <Money value={BigInt(summary.realizedProfitCents)} currency={asset.currency} variant="inline" tone="auto" />{summary.error ? ` · ${summary.error}` : ""}</small><small className="text-caption text-muted-foreground tabular-nums">Proventos recebidos: <Money value={receivedCents} currency={asset.currency} variant="inline" /></small>{asset.current_price != null && asset.price_as_of ? <small className="text-caption text-muted-foreground tabular-nums">Preço de referência: {new Intl.NumberFormat("pt-BR", { style: "currency", currency: asset.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(asset.current_price))} · Fonte: {asset.price_source === "brapi.dev" ? "brapi.dev" : asset.price_source === "manual" ? "informado manualmente" : "origem não identificada"}{asset.price_source === "brapi.dev" ? " · atraso de origem aproximado de 30 min" : " · não é cotação automática"}{asset.price_source === "brapi.dev" && Date.now() - Date.parse(asset.price_as_of) > 45 * 60_000 ? " · cotação possivelmente desatualizada" : ""} · registrado em {new Date(asset.price_as_of).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small> : <small className="text-caption text-muted-foreground tabular-nums">Sem preço de referência cadastrado.</small>}
-                    <Disclosure variant="inline" className="mt-1" summary="Atualizar preço de referência manual"><form className="grid gap-3 min-[560px]:grid-cols-[minmax(0,1fr)_auto] min-[560px]:items-end" onSubmit={(event) => void updateManualInvestmentPrice(event, asset)}>
-                      <label>Preço informado ({asset.currency})<input className="tabular-nums" inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => setManualPriceInputs((current) => ({ ...current, [asset.id]: event.target.value }))} placeholder="Ex.: 32,45" disabled={busy} /></label>
-                      <Button variant="quiet" type="submit" className="min-h-11 lg:min-h-10" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Salvar referência</Button>
-                    </form></Disclosure>{assetActions(asset)}</li>;
-                })}</ul>}
+                {investmentAssets.length === 0 ? <EmptyState icon={TrendingUp} title="Sua carteira começa aqui" action={<Button variant="primary" onClick={() => openInvestmentForm()}>Adicionar primeiro investimento</Button>}>Cadastre ações, FIIs, fundos, renda fixa, cripto ou previdência e veja o total e a distribuição por classe.</EmptyState> : <InvestmentClassCards assets={investmentAssets} incomeEvents={incomeEvents} investmentSummary={investmentSummary} manualPriceInputs={manualPriceInputs} onManualPriceChange={(assetId, value) => setManualPriceInputs((current) => ({ ...current, [assetId]: value }))} onUpdateReference={(event, asset) => void updateManualInvestmentPrice(event, asset)} renderActions={assetActions} busy={busy} />}
                 <p className="helper-text m-0 inline-flex items-center gap-1">Preços informados são referências manuais, não cotações automáticas.<InfoTip label="Sobre preços de referência">Não alteram operações, saldos, custo médio nem resultado, e não alimentam o Radar. Ações, FIIs, cripto e renda fixa ainda não têm cotação automática.</InfoTip></p>
               </section>
 
@@ -2137,7 +2151,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               {alerts.length === 0 ? <EmptyState icon={BellRing} compact>Você ainda não tem alertas cadastrados.</EmptyState> : (
                 <ul className="alert-list m-0 grid list-none p-0">
                   {alerts.map((alert) => <li key={alert.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" data-enabled={alert.is_enabled ? "true" : "false"}>
-                    <div className="grid min-w-0 flex-1 gap-0.5"><strong className="text-body font-semibold text-foreground">{alert.symbol} {!alert.is_enabled && <Badge tone="neutral">Pausado</Badge>}</strong><span className="text-caption text-foreground tabular-nums">{alert.asset_class.toUpperCase()} · {alert.condition_type === "above" ? "Acima de" : alert.condition_type === "below" ? "Abaixo de" : "Queda diária de"} {alert.condition_type === "daily_drop" ? `${Number(alert.threshold).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : <Money value={alert.threshold} variant="inline" />}</span><small className="text-caption text-muted-foreground">Geração {alert.generation} · {alert.is_enabled ? "Ativo" : "Pausado"}</small></div>
+                    <div className="grid min-w-0 flex-1 gap-0.5"><strong className="text-body font-semibold text-foreground">{alert.symbol} {!alert.is_enabled && <Badge tone="neutral">Pausado</Badge>}{(() => { const distance = alertPriceStatus(alert, investmentAssets).distance; return <>{distance?.state === "triggered" && <Badge tone="accent">Gatilho atingido</Badge>}{distance?.state === "near" && <Badge tone="warning">Próximo do gatilho</Badge>}</>; })()}</strong><span className="text-caption text-foreground tabular-nums">{alert.asset_class.toUpperCase()} · {alert.condition_type === "above" ? "Acima de" : alert.condition_type === "below" ? "Abaixo de" : "Queda diária de"} {alert.condition_type === "daily_drop" ? `${Number(alert.threshold).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : <Money value={alert.threshold} variant="inline" />}</span>{radarPriceStatus(alert)}<small className="text-caption text-muted-foreground">Geração {alert.generation} · {alert.is_enabled ? "Ativo" : "Pausado"}</small></div>
                     <ActionsMenu label={`Ações do alerta ${alert.symbol}`} disabled={busy} className="my-0 mr-[-10px]" items={[{ label: alert.is_enabled ? "Pausar" : "Reativar", icon: alert.is_enabled ? Pause : Play, onSelect: () => void changeAlert(alert, alert.is_enabled ? "desativar" : "ativar") }, { label: "Excluir", icon: Trash2, destructive: true, onSelect: () => void changeAlert(alert, "excluir") }]} />
                   </li>)}
                 </ul>
