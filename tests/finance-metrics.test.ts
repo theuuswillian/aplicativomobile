@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expensesByCategory, monthlyFlow, monthTotals, percentChange, previousMonthKey, trendSeries } from "../src/lib/finance-metrics";
+import { expensesByCategory, monthLabel, monthlyFlow, monthTotals, nextMonthKey, percentChange, plannedMonthTotals, previousMonthKey, trendSeries } from "../src/lib/finance-metrics";
 import type { CategoryRow, TransactionRow } from "../src/types/app";
 
 const tx = (kind: TransactionRow["kind"], amount: string | number, date: string, status: TransactionRow["status"] = "paid", category_id: string | null = null) =>
@@ -29,6 +29,30 @@ describe("métricas financeiras da interface", () => {
   it("calcula o mês anterior inclusive na virada do ano", () => {
     expect(previousMonthKey("2026-11")).toBe("2026-10");
     expect(previousMonthKey("2026-01")).toBe("2025-12");
+  });
+
+  it("calcula o mês seguinte inclusive na virada do ano", () => {
+    expect(nextMonthKey("2026-11")).toBe("2026-12");
+    expect(nextMonthKey("2026-12")).toBe("2027-01");
+  });
+
+  it("rotula o mês em português com inicial maiúscula", () => {
+    expect(monthLabel("2026-11")).toBe("Novembro de 2026");
+    expect(monthLabel("2026-01")).toBe("Janeiro de 2026");
+  });
+
+  it("soma só os previstos do mês, sem realizados, cancelados ou transferências", () => {
+    const planned = [
+      tx("expense", "300.00", "2026-11-12", "planned", "c1"),
+      tx("income", "800.00", "2026-11-18", "planned"),
+      tx("expense", "50.00", "2026-11-20", "planned", "c2"),
+      tx("expense", "999.00", "2026-11-21", "paid", "c1"),
+      tx("expense", "999.00", "2026-11-22", "cancelled", "c1"),
+      tx("transfer", "999.00", "2026-11-23", "planned"),
+      tx("expense", "999.00", "2026-10-12", "planned", "c1"),
+    ];
+    expect(plannedMonthTotals(planned, "2026-11")).toEqual({ income: 800, expense: 350, incomeCount: 1, expenseCount: 2 });
+    expect(plannedMonthTotals(planned, "2026-10")).toEqual({ income: 0, expense: 999, incomeCount: 0, expenseCount: 1 });
   });
 
   it("monta a série mensal terminando no mês de referência", () => {

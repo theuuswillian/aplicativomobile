@@ -24,6 +24,21 @@ export function previousMonthKey(monthKey: string): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Chave AAAA-MM do mês seguinte ao informado. */
+export function nextMonthKey(monthKey: string): string {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Rótulo do mês em pt-BR com inicial maiúscula ("Novembro de 2026"). */
+export function monthLabel(monthKey: string): string {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, 1, 12));
+  const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /** Receitas, despesas e resultado realizados no mês. Transferências não entram. */
 export function monthTotals(transactions: readonly MetricTransaction[], monthKey: string): MonthTotals {
   let incomeCents = 0n;
@@ -71,6 +86,28 @@ export function expensesByCategory(transactions: readonly MetricTransaction[], c
     .filter((item) => item.amountCents > 0n)
     .sort((a, b) => (a.amountCents < b.amountCents ? 1 : a.amountCents > b.amountCents ? -1 : 0))
     .map((item) => ({ id: item.id, name: item.name, icon: item.icon, amount: Number(item.amountCents) / 100 }));
+}
+
+export type PlannedMonthTotals = { income: number; expense: number; incomeCount: number; expenseCount: number };
+
+/** Receitas e despesas previstas (status "planned") no mês. Transferências e cancelados não entram. */
+export function plannedMonthTotals(transactions: readonly MetricTransaction[], monthKey: string): PlannedMonthTotals {
+  let incomeCents = 0n;
+  let expenseCents = 0n;
+  let incomeCount = 0;
+  let expenseCount = 0;
+  for (const item of transactions) {
+    if (item.status !== "planned" || !item.transaction_date.startsWith(monthKey)) continue;
+    const cents = decimalToCents(item.amount);
+    if (item.kind === "income") { incomeCents += cents; incomeCount += 1; }
+    else if (item.kind === "expense") { expenseCents += cents; expenseCount += 1; }
+  }
+  return {
+    income: Number(incomeCents) / 100,
+    expense: Number(expenseCents) / 100,
+    incomeCount,
+    expenseCount,
+  };
 }
 
 /** Variação percentual; null quando não há base de comparação positiva. */
