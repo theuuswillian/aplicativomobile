@@ -218,7 +218,9 @@ test("Visão Geral: cartão de saldo compacto no celular, 4 KPIs no desktop, sem
   if (viewport.width < 1024) {
     const hero = page.locator(".overview-hero");
     await expect(hero).toBeVisible();
-    await expect(page.locator(".kpi-card")).toHaveCount(0);
+    // A Visão Geral usa o herói compacto no celular; os cartões de KPI são do desktop.
+    // O escopo é a Visão Geral: outras telas (ex.: Relatórios, oculta) também usam KpiCard.
+    await expect(page.locator(".overview-grid .kpi-card")).toHaveCount(0);
     await expect(hero.getByText("Receitas", { exact: false })).toBeVisible();
     await expect(hero.getByText("Despesas", { exact: false })).toBeVisible();
     await expect(hero.getByRole("button", { name: /Patrimônio investido/ })).toBeVisible();
