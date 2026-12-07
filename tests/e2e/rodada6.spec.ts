@@ -72,6 +72,8 @@ test("lançamentos mostram os novos logos e o botão Novo lançamento fica no ca
   await navigate(page, "lancamentos");
   const section = page.locator("#gastos-lancamentos");
   await expect(section).toBeVisible();
+  // A massa de teste é de novembro de 2026; "Todos os meses" mostra a lista inteira.
+  await section.getByRole("button", { name: "Todos os meses" }).click();
   const heading = section.locator(".transactions-heading");
   await expect(heading.getByText("Lançamentos", { exact: true })).toBeVisible();
   await expect(heading.getByRole("button", { name: "Novo lançamento" })).toBeVisible();

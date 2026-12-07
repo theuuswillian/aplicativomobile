@@ -128,7 +128,7 @@ export function TransactionsList({ hidden, loading, today, transactions, categor
           className="min-w-0 flex-1 border-0 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground" />
         {query !== "" && <button type="button" aria-label="Limpar busca" onClick={() => setQuery("")} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-control border-0 bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"><X size={16} strokeWidth={1.75} aria-hidden="true" /></button>}
       </label>
-      <div className="transaction-filter-grid grid grid-cols-2 gap-2 lg:grid-cols-4" role="group" aria-label="Filtros combináveis">
+      <div className="transaction-filter-grid grid grid-cols-2 gap-2 lg:grid-cols-4" role="group" aria-label="Filtrar lançamentos">
         <label className="grid min-w-0 gap-1 text-caption font-medium text-muted-foreground">Tipo
           <select className={selectClass} value={kind} onChange={(event) => setKind(event.target.value as TransactionKindFilter)} aria-label="Filtrar por tipo">
             <option value="all">Todos os tipos</option><option value="expense">Despesas</option><option value="income">Receitas</option><option value="transfer">Transferências</option>
