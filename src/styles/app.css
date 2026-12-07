@@ -441,3 +441,9 @@ body { min-width: 320px; }
 .finance-visual-card--generic { background: linear-gradient(135deg, #27272a, #3f3f46 55%, #52525b); }
 .finance-visual-chip { display: block; width: 44px; height: 32px; border-radius: 6px; background: linear-gradient(135deg, #fde68a, #d4af37 60%, #f59e0b); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); }
 .finance-visual-card .finance-card-brand-mark, .finance-visual-card .finance-card-brand-mark span { color: #fff; }
+
+/* ---------- Conexões: cartões de canal (variante 3) ---------- */
+.channel-card { border-top-width: 3px; }
+.channel-card--whatsapp { border-top-color: #059669; }
+.channel-card--push { border-top-color: #d97706; }
+.channel-card--imports { border-top-color: #0284c7; }
