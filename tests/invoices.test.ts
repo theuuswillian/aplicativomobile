@@ -3,6 +3,7 @@ import {
   calculateCardCommittedLimitCents,
   calculateCardCycle,
   calculateInvoice,
+  invoiceDueDate,
   type LedgerEntry,
 } from "../src/domain/finance";
 
@@ -58,6 +59,25 @@ describe("calculateCardCycle — fechamento e vencimento", () => {
   it("rejeita dia de fechamento ou vencimento fora de 1 a 31", () => {
     expect(() => calculateCardCycle("2026-11-10", 0, 20)).toThrow(TypeError);
     expect(() => calculateCardCycle("2026-11-10", 10, 32)).toThrow(TypeError);
+  });
+});
+
+describe("invoiceDueDate — vencimento da fatura fechada", () => {
+  it("usa o mês do fechamento quando o vencimento é depois do fechamento", () => {
+    expect(invoiceDueDate("2026-10-10", 10, 20)).toBe("2026-10-20");
+  });
+
+  it("joga o vencimento para o mês seguinte quando o dia de vencimento é menor que o de fechamento", () => {
+    expect(invoiceDueDate("2026-10-10", 10, 5)).toBe("2026-11-05");
+  });
+
+  it("limita o dia de vencimento ao último dia do mês", () => {
+    expect(invoiceDueDate("2026-02-10", 10, 31)).toBe("2026-02-28");
+  });
+
+  it("rejeita dia de fechamento ou vencimento fora de 1 a 31", () => {
+    expect(() => invoiceDueDate("2026-10-10", 0, 20)).toThrow(TypeError);
+    expect(() => invoiceDueDate("2026-10-10", 10, 32)).toThrow(TypeError);
   });
 });
 
