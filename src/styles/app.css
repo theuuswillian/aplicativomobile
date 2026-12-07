@@ -368,3 +368,9 @@ body { min-width: 320px; }
 .file-field:hover:not(.is-disabled) .file-field-control { border-color: var(--accent-primary); }
 .file-field input[type="file"]:focus-visible + .file-field-control { border-color: var(--accent-primary); box-shadow: 0 0 0 3px var(--accent-primary-soft); }
 .file-field.is-disabled .file-field-control { cursor: not-allowed; opacity: .6; }
+
+/* ---------- Conexões: cartões de canal (variante 3) ---------- */
+.channel-card { border-top-width: 3px; }
+.channel-card--whatsapp { border-top-color: #059669; }
+.channel-card--push { border-top-color: #d97706; }
+.channel-card--imports { border-top-color: #0284c7; }

@@ -24,6 +24,7 @@ import { parseCsvStatement, parseOfxStatement, planImportBatch } from "./domain/
 import { calculateAccountBalance, calculateCardCommittedLimitCents, calculateInvoice, type InvoicePayment, type LedgerEntry } from "./domain/finance";
 import type { AccountBalanceRpcRow, AccountRow, BudgetRow, BudgetSpendRow, CardInvoiceInstallmentRow, CardInvoicePaymentRow, CardRow, CategoryRow, FinancialSummary, GoalContributionRow, GoalRow, ImportPreviewRow, IncomeEventRow, InvestmentAssetRow, InvestmentOperationRow, Profile, PushSubscriptionRow, RadarAlert, RadarFireRow, ReceiptDraft, ReceiptFileRow, RecurrenceRow, Theme, TransactionRow, WhatsappLinkState } from "./types/app";
 import { PlanningPanel } from "./features/planning/PlanningPanel";
+import { WhatsappCodeCountdown } from "./features/connections/WhatsappCodeCountdown";
 import { ResetDataSection } from "./features/settings/ResetDataSection";
 import { requestDataReset, resetNotice } from "./features/settings/reset-data";
 import { IncomeGoalsPanel } from "./features/income-goals/IncomeGoalsPanel";
@@ -125,6 +126,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [pushSubscriptions, setPushSubscriptions] = useState<PushSubscriptionRow[]>([]);
   const [whatsappLink, setWhatsappLink] = useState<WhatsappLinkState | null>(null);
   const [whatsappLinkCode, setWhatsappLinkCode] = useState("");
+  const [whatsappLinkCodeExpiresAt, setWhatsappLinkCodeExpiresAt] = useState("");
+  const [whatsappProviderReady, setWhatsappProviderReady] = useState(false);
   const [whatsappSummaryEnabled, setWhatsappSummaryEnabled] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleteAccountPassword, setDeleteAccountPassword] = useState("");
@@ -931,6 +934,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (error) throw error;
       if (typeof data?.data?.code !== "string") throw new Error("O backend não confirmou o código.");
       setWhatsappLinkCode(data.data.code);
+      setWhatsappLinkCodeExpiresAt(typeof data?.data?.expires_at === "string" ? data.data.expires_at : "");
+      setWhatsappProviderReady(data?.data?.provider_ready === true);
       setWhatsappSummaryEnabled(false);
       setNotice("Código gerado. A vinculação só será concluída quando o provedor e o número oficial estiverem configurados.");
     } catch (error) { setNotice(errorMessage(error)); }
@@ -2298,10 +2303,11 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 })}</ul>}
                 <p className="helper-text m-0">Conta só despesas realizadas neste mês; previstas ficam de fora.</p>
               </section>
-              <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-integracoes" aria-labelledby="whatsapp-title">
-                <SectionHeader titleId="whatsapp-title" icon={MessageCircle} title={<span className="inline-flex items-center gap-1">WhatsApp<InfoTip label="Sobre o WhatsApp">O envio e o recebimento de mensagens ainda não estão ativos. Nenhuma mensagem é enviada.</InfoTip></span>}
+              <section className="subpanel channel-card channel-card--whatsapp grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-integracoes" aria-labelledby="whatsapp-title">
+                <SectionHeader titleId="whatsapp-title" icon={MessageCircle} title="WhatsApp"
                   action={<Badge tone={moduleUnavailable("whatsapp") ? "warning" : whatsappLink ? "positive" : "neutral"}>{moduleUnavailable("whatsapp") ? "Indisponível agora" : whatsappLink ? "Vinculado" : "Não vinculado"}</Badge>} />
                 {moduleNotice("whatsapp")}
+                <p className="helper-text m-0">O envio e o recebimento de mensagens ainda não estão ativos. Nenhuma mensagem é enviada.</p>
                 {whatsappLink ? <>
                   <p className="helper-text m-0">Número vinculado: <span className="text-foreground tabular-nums">{whatsappLink.phone}</span></p>
                   <label className="inline-checkbox"><input type="checkbox" checked={whatsappSummaryEnabled} onChange={(event) => setWhatsappSummaryEnabled(event.target.checked)} /> Aceito receber um resumo financeiro semanal por WhatsApp.</label>
@@ -2309,18 +2315,24 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 </> : <>
                   <p className="helper-text m-0">Vincule seu número com um código temporário. Isso não ativa resumos.</p>
                   <Button variant="primary" className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void generateWhatsappLinkCode()} disabled={busy}>Gerar código de vinculação</Button>
-                  {whatsappLinkCode && <p className="notice m-0" aria-live="polite">Código temporário: <strong className="font-mono text-base tracking-[.12em] tabular-nums">{whatsappLinkCode}</strong>. Expira em 10 minutos.</p>}
+                  {whatsappLinkCode && <div className="notice m-0 grid gap-1.5" aria-live="polite">
+                    <p className="m-0">Código temporário: <strong className="font-mono text-base tracking-[.12em] tabular-nums">{whatsappLinkCode}</strong> · {whatsappLinkCodeExpiresAt ? <WhatsappCodeCountdown expiresAt={whatsappLinkCodeExpiresAt} /> : "Expira em 10 minutos."}</p>
+                    {whatsappProviderReady
+                      ? <p className="m-0">Envie este código de 6 dígitos para o número oficial do GranaViva no WhatsApp para concluir a vinculação.</p>
+                      : <p className="m-0">O número oficial do GranaViva ainda não foi configurado, então não há para onde enviar o código por enquanto. A vinculação será liberada quando o número estiver disponível.</p>}
+                  </div>}
                 </>}
               </section>
-              <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-notificacoes" aria-labelledby="push-title">
+              <section className="subpanel channel-card channel-card--push grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-notificacoes" aria-labelledby="push-title">
                 <SectionHeader title="Notificações neste dispositivo" titleId="push-title" icon={Bell} caption={moduleUnavailable("notificacoes") ? "Indisponível agora" : `${pushSubscriptions.length} ${pushSubscriptions.length === 1 ? "inscrição" : "inscrições"} na conta`} />
                 {moduleNotice("notificacoes")}
-                <p className="helper-text m-0 inline-flex items-center gap-1">Receba avisos neste aparelho.<InfoTip label="Sobre as notificações">O navegador pede sua permissão. Os avisos chegam quando o serviço de envio estiver ativo.</InfoTip></p>
-                <Button variant="primary" className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void togglePushNotifications()} disabled={busy}>
-                  {pushSubscriptions.length > 0 ? "Gerenciar notificações deste dispositivo" : "Ativar notificações"}
-                </Button>
+                <p className="helper-text m-0">Receba avisos neste aparelho. O navegador pede sua permissão. Os avisos chegam quando o serviço de envio estiver ativo.</p>
+                {pushSubscriptions.length > 0 ? <>
+                  <p className="helper-text m-0">Este dispositivo está inscrito para notificações ({pushSubscriptions.length} {pushSubscriptions.length === 1 ? "inscrição" : "inscrições"} na conta).</p>
+                  <Button variant="danger" className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void togglePushNotifications()} disabled={busy}>Desativar notificações neste dispositivo</Button>
+                </> : <Button variant="primary" className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void togglePushNotifications()} disabled={busy}>Ativar notificações</Button>}
               </section>
-              <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-importacao" aria-labelledby="imports-title">
+              <section className="subpanel channel-card channel-card--imports grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-importacao" aria-labelledby="imports-title">
                 <SectionHeader title="Importar extrato bancário" titleId="imports-title" icon={Upload} caption="CSV ou OFX, até 5 MB" />
                 <p className="helper-text m-0">Você revisa a prévia, sem duplicados, antes de importar.</p>
                 <div className="grid min-w-0 gap-3 min-[560px]:grid-cols-2 [&>.file-field]:col-span-full">
