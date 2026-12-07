@@ -24,6 +24,7 @@ import { parseCsvStatement, parseOfxStatement, planImportBatch } from "./domain/
 import { calculateAccountBalance, calculateCardCommittedLimitCents, calculateInvoice, invoiceDueDate, type InvoicePayment, type LedgerEntry } from "./domain/finance";
 import type { AccountBalanceRpcRow, AccountRow, BudgetRow, BudgetSpendRow, CardInvoiceInstallmentRow, CardInvoicePaymentRow, CardRow, CategoryRow, FinancialSummary, GoalContributionRow, GoalRow, ImportPreviewRow, IncomeEventRow, InvestmentAssetRow, InvestmentOperationRow, Profile, PushSubscriptionRow, RadarAlert, RadarFireRow, ReceiptDraft, ReceiptFileRow, RecurrenceRow, Theme, TransactionRow, WhatsappLinkState } from "./types/app";
 import { PlanningPanel } from "./features/planning/PlanningPanel";
+import { budgetDaysLeft, sortBudgetCards, summarizeBudgets } from "./features/budgets/budget-cards";
 import { ResetDataSection } from "./features/settings/ResetDataSection";
 import { requestDataReset, resetNotice } from "./features/settings/reset-data";
 import { IncomeGoalsPanel } from "./features/income-goals/IncomeGoalsPanel";
@@ -939,6 +940,20 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         .sort((a,b) => a.category_id.localeCompare(b.category_id)));
       setBudgetLimit("");
       setFormSheet(null); setNotice("Limite mensal salvo. O acompanhamento considera apenas despesas realizadas.");
+    } catch (error) { setNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteBudget(budget: BudgetRow) {
+    if (!supabase || !session) return;
+    const category = categories.find((item) => item.id === budget.category_id);
+    if (!window.confirm(`Excluir o orçamento de ${category?.name ?? "categoria"} neste mês? O gasto já realizado não é apagado.`)) return;
+    setBusy(true); setNotice("");
+    try {
+      const { error } = await supabase.from("budgets").delete().eq("id", budget.id).eq("user_id", session.user.id);
+      if (error) throw error;
+      setBudgets((current) => current.filter((item) => item.id !== budget.id));
+      setNotice("Orçamento excluído.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -2315,24 +2330,68 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                   <label>Limite mensal (R$)<input inputMode="decimal" value={budgetLimit} onChange={(event) => setBudgetLimit(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
                   <FormSubmit disabled={busy || categories.every((category) => category.kind !== "expense")}>Definir ou atualizar limite</FormSubmit>
                 </FormGrid></FormSheet>
-                {!dataLoaded ? <ListSkeleton rows={3} /> : budgets.length === 0 ? <EmptyState icon={PiggyBank} compact title="Nenhum orçamento neste mês">Defina limites para acompanhar os gastos por categoria neste mês.</EmptyState> : <ul className="budget-list m-0 grid list-none p-0">{budgets.map((budget) => {
-                  const category = categories.find((item) => item.id === budget.category_id);
-                  const spent = budgetSpend.filter((item) => item.category_id === budget.category_id).reduce((total, item) => total + decimalToCents(item.settled_amount), 0n);
-                  const limit = decimalToCents(budget.limit_amount);
-                  const percent = limit > 0n ? Number((spent * 100n) / limit) : 0;
-                  const exceeded = spent > limit;
-                  return <li key={budget.id} className="budget-row grid gap-2.5 border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0" data-state={exceeded ? "over" : percent > 80 ? "warning" : "ok"}>
-                    <div className="flex min-w-0 items-center gap-3">
-                      {category && <CategoryIcon category={category} size={36} />}
-                      <span className="grid min-w-0 flex-1 gap-0.5">
-                        <strong className="budget-row-title truncate text-body font-semibold text-foreground">{category?.name ?? "Categoria"}</strong>
-                        <small className={exceeded ? "text-caption font-medium text-negative-on-soft" : percent > 80 ? "text-caption font-medium text-warning" : "text-caption text-muted-foreground"}>{exceeded ? "Limite ultrapassado" : percent > 80 ? "Perto do limite" : "Dentro do limite"}</small>
-                      </span>
-                      <span className="shrink-0 text-right text-caption text-muted-foreground tabular-nums"><Money value={spent} className="block text-body text-foreground" />de <Money value={limit} variant="inline" /></span>
+                {!dataLoaded ? <ListSkeleton rows={3} /> : budgets.length === 0 ? <EmptyState icon={PiggyBank} compact title="Nenhum orçamento neste mês">Defina limites para acompanhar os gastos por categoria neste mês.</EmptyState> : (() => {
+                  const cards = sortBudgetCards(budgets.map((budget) => ({
+                    id: budget.id,
+                    name: categories.find((item) => item.id === budget.category_id)?.name ?? "Categoria",
+                    spentCents: budgetSpend.filter((item) => item.category_id === budget.category_id).reduce((total, item) => total + decimalToCents(item.settled_amount), 0n),
+                    limitCents: decimalToCents(budget.limit_amount),
+                  })));
+                  const totals = summarizeBudgets(cards);
+                  const byId = new Map(budgets.map((budget) => [budget.id, budget]));
+                  const exceededCards = cards.filter((card) => card.exceeded);
+                  const daysLeft = budgetDaysLeft(currentBudgetYear, currentBudgetMonth, todayInBrazil());
+                  const lastDay = new Date(currentBudgetYear, currentBudgetMonth, 0).getDate();
+                  return <div className="grid gap-4">
+                    <div className="finance-totals grid grid-cols-3 gap-2">
+                      <div className="grid gap-0.5 rounded-card border border-border-soft bg-card px-3 py-3 text-center shadow-surface">
+                        <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Limites</span>
+                        <Money className="text-body font-bold text-foreground" variant="figure" value={totals.limitCents} masked={balancesHidden} />
+                      </div>
+                      <div className="grid gap-0.5 rounded-card border border-border-soft bg-card px-3 py-3 text-center shadow-surface">
+                        <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Gasto</span>
+                        <Money className="text-body font-bold text-foreground" variant="figure" value={totals.spentCents} masked={balancesHidden} />
+                      </div>
+                      <div className="grid gap-0.5 rounded-card border border-border-soft bg-card px-3 py-3 text-center shadow-surface">
+                        <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Restante</span>
+                        <Money className="text-body font-bold" variant="figure" tone="auto" value={totals.remainingCents} masked={balancesHidden} />
+                      </div>
                     </div>
-                    <GoalProgress mode="budget" current={Number(spent)} target={Number(limit)} label={`Uso do orçamento de ${category?.name ?? "categoria"}`} format={(cents) => formatCents(BigInt(Math.round(cents)))} />
-                  </li>;
-                })}</ul>}
+                    {exceededCards.length > 0 && <p className="m-0 flex flex-wrap items-center gap-1.5 rounded-control border border-negative/30 bg-negative-soft px-3 py-2.5 text-sm font-medium text-negative-on-soft">
+                      {exceededCards.length === 1
+                        ? <><strong>{exceededCards[0].name}</strong> estourou o limite em <Money value={-exceededCards[0].remainingCents} variant="inline" masked={balancesHidden} /></>
+                        : <><strong>{exceededCards.length} orçamentos estourados</strong> neste mês</>}
+                    </p>}
+                    <ul className="budget-list m-0 grid list-none gap-3 p-0 sm:grid-cols-2">{cards.map((card) => {
+                      const budget = byId.get(card.id);
+                      if (!budget) return null;
+                      const category = categories.find((item) => item.id === budget.category_id);
+                      const pace = daysLeft > 0 ? card.remainingCents / BigInt(daysLeft) : card.remainingCents;
+                      return <li key={card.id} className="budget-row grid gap-2.5 rounded-card border border-border-soft bg-card p-4 shadow-surface" data-state={card.exceeded ? "over" : card.percent > 80 ? "warning" : "ok"}>
+                        <div className="flex min-w-0 items-center gap-3">
+                          {category && <CategoryIcon category={category} size={36} />}
+                          <span className="grid min-w-0 flex-1 gap-0.5">
+                            <strong className="budget-row-title truncate text-body font-semibold text-foreground">{card.name}</strong>
+                            <small className={card.exceeded ? "text-caption font-medium text-negative-on-soft" : card.percent > 80 ? "text-caption font-medium text-warning" : "text-caption text-muted-foreground"}>{card.exceeded ? "Limite ultrapassado" : card.percent > 80 ? "Perto do limite" : "Dentro do limite"}</small>
+                          </span>
+                          <Badge tone={card.exceeded ? "negative" : card.percent >= 90 ? "warning" : "positive"}>{card.exceeded ? "Estourado" : card.percent >= 90 ? "Quase no limite" : "Sob controle"}</Badge>
+                          <ActionsMenu label={`Ações do orçamento de ${card.name}`} disabled={busy} className="my-0 mr-[-10px]"
+                            items={[{ label: "Editar limite", icon: Pencil, onSelect: () => { setBudgetCategoryId(budget.category_id); setBudgetLimit(decimalToBrlInput(budget.limit_amount)); setFormSheet("budget"); } }, { label: "Excluir orçamento", icon: Trash2, destructive: true, onSelect: () => void deleteBudget(budget) }]} />
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-[22px] leading-tight font-bold text-foreground tabular-nums">{card.percent}%</span>
+                          <span className="shrink-0 text-right text-caption text-muted-foreground tabular-nums"><Money value={card.spentCents} className="block text-body text-foreground" masked={balancesHidden} />de <Money value={card.limitCents} variant="inline" masked={balancesHidden} /></span>
+                        </div>
+                        <GoalProgress mode="budget" current={Number(card.spentCents)} target={Number(card.limitCents)} label={`Uso do orçamento de ${card.name}`} format={(cents) => formatCents(BigInt(Math.round(cents)))} />
+                        <p className="m-0 text-caption text-muted-foreground tabular-nums">{card.exceeded
+                          ? <>Passou <Money value={-card.remainingCents} variant="inline" masked={balancesHidden} /> do limite</>
+                          : daysLeft > 0
+                            ? <>Restam <Money value={card.remainingCents} variant="inline" masked={balancesHidden} /> · <Money value={pace} variant="inline" masked={balancesHidden} />/dia até dia {lastDay}</>
+                            : <>Restam <Money value={card.remainingCents} variant="inline" masked={balancesHidden} /></>}</p>
+                      </li>;
+                    })}</ul>
+                  </div>;
+                })()}
                 <p className="helper-text m-0">Conta só despesas realizadas neste mês; previstas ficam de fora.</p>
               </section>
               <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "conexoes"} id="gastos-integracoes" aria-labelledby="whatsapp-title">
