@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Bell, BellRing, CalendarClock, ChartPie, ChevronRight, Coins, History, CreditCard, Download, Landmark, LogOut, MessageCircle, Palette, Pause, Pencil, PiggyBank, Play, Plug, Plus, Radar, Repeat, ShieldCheck, Target, Trash2, TrendingUp, Upload, X } from "lucide-react";
+import { Bell, BellRing, CalendarClock, ChartPie, Coins, History, CreditCard, Landmark, MessageCircle, Pause, Pencil, PiggyBank, Play, Plus, Radar, Repeat, Trash2, TrendingUp, Upload, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
 import { decimalToBrlInput, decimalToCents, formatBrlInput, parseBrlAmount, receiptAmountToBrlInput, toCents } from "./lib/money";
@@ -24,8 +24,9 @@ import { parseCsvStatement, parseOfxStatement, planImportBatch } from "./domain/
 import { calculateAccountBalance, calculateCardCommittedLimitCents, calculateInvoice, type InvoicePayment, type LedgerEntry } from "./domain/finance";
 import type { AccountBalanceRpcRow, AccountRow, BudgetRow, BudgetSpendRow, CardInvoiceInstallmentRow, CardInvoicePaymentRow, CardRow, CategoryRow, FinancialSummary, GoalContributionRow, GoalRow, ImportPreviewRow, IncomeEventRow, InvestmentAssetRow, InvestmentOperationRow, Profile, PushSubscriptionRow, RadarAlert, RadarFireRow, ReceiptDraft, ReceiptFileRow, RecurrenceRow, Theme, TransactionRow, WhatsappLinkState } from "./types/app";
 import { PlanningPanel } from "./features/planning/PlanningPanel";
-import { ResetDataSection } from "./features/settings/ResetDataSection";
+import { SettingsPanel } from "./features/settings/SettingsPanel";
 import { requestDataReset, resetNotice } from "./features/settings/reset-data";
+import { DELETE_ACCOUNT_CONFIRMATION, parseThemePreference, requestProfileNameUpdate, resolveEffectiveTheme } from "./features/settings/settings";
 import { IncomeGoalsPanel } from "./features/income-goals/IncomeGoalsPanel";
 import { DashboardOverview } from "./features/dashboard/DashboardOverview";
 import { WelcomeScreen } from "./features/auth/WelcomeScreen";
@@ -48,7 +49,7 @@ const TRANSACTION_PAGE_SIZE = 30;
 const THEME_STORAGE_KEY = "granaviva:theme:v1";
 
 function getInitialTheme(): Theme {
-  try { return window.localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark"; }
+  try { return parseThemePreference(window.localStorage.getItem(THEME_STORAGE_KEY)); }
   catch { return "dark"; }
 }
 
@@ -77,6 +78,9 @@ function normalizeBudgetSpend(data: unknown): BudgetSpendRow[] {
 
 export default function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [systemPrefersDark, setSystemPrefersDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  /** Tema aplicado: "system" segue o aparelho; claro/escuro aplicam direto. */
+  const effectiveTheme = resolveEffectiveTheme(theme, systemPrefersDark);
   const [drawerOpen,setDrawerOpen]=useState(false);
   const [editingAccountId,setEditingAccountId]=useState<string|null>(null);
   const [editingCardId,setEditingCardId]=useState<string|null>(null);
@@ -126,8 +130,6 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [whatsappLink, setWhatsappLink] = useState<WhatsappLinkState | null>(null);
   const [whatsappLinkCode, setWhatsappLinkCode] = useState("");
   const [whatsappSummaryEnabled, setWhatsappSummaryEnabled] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState("");
-  const [deleteAccountPassword, setDeleteAccountPassword] = useState("");
   const [incomeAssetId, setIncomeAssetId] = useState("");
   const [incomeEventType, setIncomeEventType] = useState<IncomeEventRow["event_type"]>("dividend");
   const [incomeAmount, setIncomeAmount] = useState("");
@@ -241,6 +243,14 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     try { window.localStorage.setItem(THEME_STORAGE_KEY, theme); } catch { /* sessão continua funcional */ }
   }, [theme]);
 
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemPrefersDark(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
   /**
    * Limpa da tela todos os dados financeiros, seleções e rascunhos de formulário. Usado ao sair da conta,
    * ao trocar de usuário e depois de "Apagar todos os dados" (perfil, preferências e vínculos ficam).
@@ -341,7 +351,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         setCoreLoadError(coreLoadMessage(coreFailures));
         if (!account.error) setProfile(account.data?.data?.profile ?? null);
         const serverTheme = preferences.error ? null : preferences.data?.data?.theme;
-        if (serverTheme === "light" || serverTheme === "dark") setTheme(serverTheme);
+        if (serverTheme === "light" || serverTheme === "dark" || serverTheme === "system") setTheme(serverTheme);
         if (!radar.error) setAlerts(Array.isArray(radar.data?.data) ? radar.data.data as RadarAlert[] : []);
         if (!radarFireRows.error) setRadarFires(Array.isArray(radarFireRows.data?.data) ? radarFireRows.data.data as RadarFireRow[] : []);
         if (!accountRows.error) setAccounts((accountRows.data ?? []) as AccountRow[]);
@@ -646,8 +656,17 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     finally { setBusy(false); }
   }
 
-  async function deletePersonalAccount() {
-    if (!supabase || !session || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword) return;
+  /** Atualiza o nome do perfil via minha-conta; lança Error para o diálogo. */
+  async function updateDisplayName(name: string | null) {
+    if (!supabase || !session) throw new Error("Entre novamente para atualizar seu nome.");
+    const client = supabase;
+    const result = await requestProfileNameUpdate((functionName, options) => client.functions.invoke(functionName, options), name);
+    setProfile((current) => (current ? { ...current, display_name: result.displayName } : current));
+    setNotice("Nome atualizado com sucesso.");
+  }
+
+  async function deletePersonalAccount(password: string) {
+    if (!supabase || !session || !password) throw new Error("Confirme sua senha atual para excluir a conta.");
     const userId = session.user.id;
     setBusy(true); setNotice("");
     try {
@@ -655,26 +674,27 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       if (!emailAddress) throw new Error("Não foi possível confirmar o e-mail desta conta.");
       const { data: reauthData, error: reauthError } = await supabase.auth.signInWithPassword({
         email: emailAddress,
-        password: deleteAccountPassword,
+        password,
       });
       if (reauthError || reauthData.user?.id !== userId || !reauthData.session) {
         throw new Error("Senha incorreta. Confirme sua senha atual para excluir a conta.");
       }
       const { error } = await supabase.functions.invoke("excluir-conta", {
-        body: { confirmation: "EXCLUIR_CONTA" },
+        body: { confirmation: DELETE_ACCOUNT_CONFIRMATION },
       });
       if (error) throw error;
       let localDataCleared = true;
       try { await clearFinancialRecordsForUser(userId); }
       catch { localDataCleared = false; }
       await supabase.auth.signOut({ scope: "local" });
-      setDeleteConfirmText("");
-      setDeleteAccountPassword("");
       setNotice(localDataCleared
         ? "Conta excluída permanentemente."
         : "Conta excluída no servidor, mas não foi possível limpar o cache financeiro deste dispositivo.");
-    } catch (error) { setNotice(errorMessage(error)); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setBusy(false);
+      throw error instanceof Error ? error : new Error(errorMessage(error));
+    }
+    setBusy(false);
   }
 
   /** "Apagar todos os dados": limpa no servidor, no cache local e na tela, mantendo a conta. Lança Error para o diálogo. */
@@ -714,8 +734,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     setNotice(error ? errorMessage(error) : cacheCleared ? "Sessão encerrada." : "Sessão encerrada, mas não foi possível limpar o cache financeiro deste dispositivo.");
   }
 
-  async function toggleTheme() {
-    const next: Theme = theme === "dark" ? "light" : "dark";
+  async function changeTheme(next: Theme) {
     setTheme(next);
     if (supabase && session) {
       const { error } = await supabase.functions.invoke("minhas-preferencias", {
@@ -1981,7 +2000,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   );
 
   return (
-    <main className="app-shell" data-theme={theme} data-balances-hidden={balancesHidden ? "true" : "false"}>
+    <main className="app-shell" data-theme={effectiveTheme} data-balances-hidden={balancesHidden ? "true" : "false"}>
       <TooltipProvider delayDuration={200}>
       <div className={"app-frame" + (signedIn ? " is-authenticated" : "")}>
         {!signedIn ? (
@@ -2042,36 +2061,27 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               onOpenGoals={() => goTo("planejamento")}
               onOpenReports={() => goTo("relatorios")}
             />}
-            <section className="panel privacy-panel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={activeTab !== "conta"} id="conta" aria-labelledby="privacy-title">
-              <header className="grid gap-1"><span className="text-caption font-semibold tracking-wide text-primary uppercase">Privacidade e controle</span><h2 id="privacy-title" className="m-0 text-section font-semibold tracking-tight text-foreground">Seus dados e sua conta</h2><p className="m-0 text-[13px] text-muted-foreground">Exporte uma cópia dos seus dados ou solicite a exclusão permanente da conta e dos comprovantes privados.</p></header>
-              <div className="account-profile-card flex min-w-0 items-center gap-3 rounded-card border border-border-soft bg-background p-4">
-                <span className="account-avatar grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-base font-bold text-primary-on-soft" aria-hidden="true">{(profile?.display_name || session?.user.email || "GV").split(/\s+/).map((part) => part[0]).join("").slice(0,2).toUpperCase()}</span>
-                <span className="grid min-w-0 gap-0.5"><strong className="truncate text-body font-semibold text-foreground">{profile?.display_name || "Minha conta"}</strong><small className="truncate text-caption text-muted-foreground">{session?.user.email}</small></span>
-              </div>
-              <div className="account-menu-list grid overflow-hidden rounded-card border border-border-soft bg-background">
-                <button type="button" className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 border-t border-border bg-transparent px-4 py-3 text-left text-inherit transition-colors duration-150 first:border-t-0 hover:bg-accent" onClick={() => goTo("gastos", { view: "conexoes" })}><span className="account-menu-icon grid size-9 shrink-0 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Plug size={18} strokeWidth={1.75} /></span><span className="grid min-w-0 flex-1 gap-0.5"><strong className="truncate text-body font-medium text-foreground">Conexões</strong><small className="truncate text-caption text-muted-foreground">WhatsApp e notificações, quando configurados</small></span><ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-subtle" aria-hidden="true" /></button>
-                <button type="button" className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 border-t border-border bg-transparent px-4 py-3 text-left text-inherit transition-colors duration-150 first:border-t-0 hover:bg-accent" onClick={() => void toggleTheme()}><span className="account-menu-icon grid size-9 shrink-0 place-items-center rounded-control bg-secondary-soft text-secondary-text" aria-hidden="true"><Palette size={18} strokeWidth={1.75} /></span><span className="grid min-w-0 flex-1 gap-0.5"><strong className="truncate text-body font-medium text-foreground">Personalização</strong><small className="truncate text-caption text-muted-foreground">Tema {theme === "dark" ? "escuro" : "claro"} · tocar para trocar</small></span><ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-subtle" aria-hidden="true" /></button>
-                <button type="button" className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 border-t border-border bg-transparent px-4 py-3 text-left text-inherit transition-colors duration-150 first:border-t-0 hover:bg-accent" onClick={() => goTo("planejamento")}><span className="account-menu-icon grid size-9 shrink-0 place-items-center rounded-control bg-secondary-soft text-secondary-text" aria-hidden="true"><Target size={18} strokeWidth={1.75} /></span><span className="grid min-w-0 flex-1 gap-0.5"><strong className="truncate text-body font-medium text-foreground">Metas e planejamento</strong><small className="truncate text-caption text-muted-foreground">Objetivos e valores a receber</small></span><ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-subtle" aria-hidden="true" /></button>
-                <button type="button" className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 border-t border-border bg-transparent px-4 py-3 text-left text-inherit transition-colors duration-150 first:border-t-0 hover:bg-accent" onClick={() => goTo("relatorios")}><span className="account-menu-icon grid size-9 shrink-0 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><BarChart3 size={18} strokeWidth={1.75} /></span><span className="grid min-w-0 flex-1 gap-0.5"><strong className="truncate text-body font-medium text-foreground">Relatórios</strong><small className="truncate text-caption text-muted-foreground">Acompanhamento financeiro</small></span><ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-subtle" aria-hidden="true" /></button>
-              </div>
-              {recoveryMode && <form className="recovery-form grid gap-3 rounded-card border border-primary/40 bg-primary-soft/40 p-4" onSubmit={(event) => void updatePassword(event)}><strong className="text-body font-semibold text-foreground">Defina sua nova senha</strong><label>Nova senha<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} autoComplete="new-password" required /></label><Button variant="primary" type="submit" className="min-h-11 justify-self-start lg:min-h-10" disabled={busy}>Salvar nova senha</Button></form>}
-              <nav className="section-jump -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] lg:mx-0 lg:px-0 [&>a]:inline-flex [&>a]:min-h-9 [&>a]:shrink-0 [&>a]:items-center [&>a]:rounded-pill [&>a]:border [&>a]:border-border [&>a]:bg-card [&>a]:px-3.5 [&>a]:text-[13px] [&>a]:font-medium [&>a]:whitespace-nowrap [&>a]:text-muted-foreground [&>a]:no-underline [&>a]:transition-colors [&>a:hover]:border-ring [&>a:hover]:text-foreground" aria-label="Atalhos da área da conta"><a href="#conta-assistente">Assistente</a><a href="#conta-comprovante">Ler comprovante</a><a href="#conta-proximos-passos">Próximos recursos</a></nav>
-              <Disclosure className="account-data-details" summary={<><ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" /> Dados, backup e privacidade</>}>
-              <div className="privacy-actions grid gap-3 sm:max-w-md">
-                <Button variant="secondary" icon={Download} className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void exportPersonalData()} disabled={busy}>Exportar meus dados (JSON)</Button>
-                <label>Para excluir, digite EXCLUIR_CONTA
-                  <input value={deleteConfirmText} onChange={(event) => setDeleteConfirmText(event.target.value)} autoComplete="off" spellCheck={false} placeholder="EXCLUIR_CONTA" />
-                </label>
-                <label>Confirme sua senha atual
-                  <input type="password" value={deleteAccountPassword} onChange={(event) => setDeleteAccountPassword(event.target.value)} autoComplete="current-password" placeholder="Senha da conta" />
-                </label>
-                <Button variant="destructive" icon={Trash2} className="min-h-11 justify-self-start lg:min-h-10" onClick={() => void deletePersonalAccount()} disabled={busy || deleteConfirmText !== "EXCLUIR_CONTA" || !deleteAccountPassword}>Excluir minha conta permanentemente</Button>
-              </div>
-              <p className="helper-text m-0">A exportação inclui metadados dos comprovantes; os arquivos podem ser abertos individualmente no histórico. A exclusão exige autenticação recente (últimos 15 minutos), remove comprovantes do Storage e apaga os dados vinculados à conta. Essa ação não pode ser desfeita.</p>
-              </Disclosure>
-              <ResetDataSection busy={busy} onExport={() => void exportPersonalData()} onReset={resetPersonalData} />
-              <Button variant="danger" icon={LogOut} className="account-signout-button min-h-11 w-full lg:min-h-10" onClick={() => void handleSignOut()} disabled={busy}>Sair da conta</Button>
-            </section>
+            <SettingsPanel
+              hidden={activeTab !== "conta"}
+              profile={profile}
+              email={session?.user.email}
+              busy={busy}
+              onSaveName={updateDisplayName}
+              theme={theme}
+              effectiveTheme={effectiveTheme}
+              onThemeChange={(next) => void changeTheme(next)}
+              balancesHidden={balancesHidden}
+              onToggleBalancesHidden={() => setBalancesHidden((hidden) => !hidden)}
+              onExport={() => void exportPersonalData()}
+              onDeleteAccount={(password) => deletePersonalAccount(password)}
+              onReset={resetPersonalData}
+              onSignOut={() => void handleSignOut()}
+              onNavigate={goTo}
+              recoveryMode={recoveryMode}
+              newPassword={newPassword}
+              onNewPasswordChange={setNewPassword}
+              onUpdatePassword={(event) => void updatePassword(event)}
+            />
             <section className="panel" id="patrimonio" hidden={activeTab !== "patrimonio"} aria-labelledby="radar-title">
               <h2 id="radar-title" className="sr-only">Patrimônio e investimentos</h2>
               <FixedIncomeHub

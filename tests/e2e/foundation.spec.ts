@@ -299,7 +299,7 @@ test("renders authenticated sections with accessible navigation in dark and ligh
   for (const theme of ["dark", "light"] as const) {
     if (theme === "light") {
       await openNav("ajustes");
-      await page.getByRole("button", { name: /Personalização/ }).click();
+      await page.getByRole("radio", { name: "Claro" }).click();
       await expect(shell).toHaveAttribute("data-theme", "light");
     }
     for (const tab of tabs) {
