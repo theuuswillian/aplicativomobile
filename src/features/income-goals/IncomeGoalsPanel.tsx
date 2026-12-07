@@ -186,7 +186,7 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
     </header>
 
     <Disclosure variant="inline" summary="Qual a diferença entre os tipos de meta?">
-      <p className="text-[13px] leading-relaxed text-muted-foreground"><strong className="font-semibold text-foreground">Metas de economia</strong> juntam um montante: você define um valor, como a reserva de emergência, e registra contribuições até chegar lá. Elas ficam em Planejamento.</p>
+      <p className="text-[13px] leading-relaxed text-muted-foreground"><strong className="font-semibold text-foreground">Metas de economia</strong> juntam um montante: você define um valor, como a viagem dos sonhos, e registra contribuições até chegar lá. Elas ficam em Planejamento.</p>
       <p className="text-[13px] leading-relaxed text-muted-foreground"><strong className="font-semibold text-foreground">Metas de rendimento</strong>, nesta tela, são despesas mensais que sua renda passiva passa a pagar. Quando os proventos e a renda fixa do mês cobrem o valor da conta de luz, por exemplo, essa despesa está conquistada.</p>
       {onOpenPlanning && <Button variant="quiet" className="justify-self-start" onClick={onOpenPlanning}>Ver metas de economia</Button>}
     </Disclosure>
