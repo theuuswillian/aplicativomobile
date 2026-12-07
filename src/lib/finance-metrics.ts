@@ -24,6 +24,21 @@ export function previousMonthKey(monthKey: string): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Chave AAAA-MM do mês seguinte ao informado. */
+export function nextMonthKey(monthKey: string): string {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Rótulo do mês em pt-BR com inicial maiúscula ("Novembro de 2026"). */
+export function monthLabel(monthKey: string): string {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, 1, 12));
+  const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /** Receitas, despesas e resultado realizados no mês. Transferências não entram. */
 export function monthTotals(transactions: readonly MetricTransaction[], monthKey: string): MonthTotals {
   let incomeCents = 0n;
@@ -57,11 +72,11 @@ export function monthlyFlow(transactions: readonly MetricTransaction[], referenc
   });
 }
 
-/** Despesas realizadas no mês agrupadas por categoria, da maior para a menor. */
-export function expensesByCategory(transactions: readonly MetricTransaction[], categories: readonly CategoryRow[], monthKey: string): CategorySpend[] {
-  const monthRows = transactions.filter((item) => item.kind === "expense" && item.status === "paid" && item.transaction_date.startsWith(monthKey));
+/** Receitas ou despesas realizadas no mês agrupadas por categoria, da maior para a menor. */
+function spendByCategory(transactions: readonly MetricTransaction[], categories: readonly CategoryRow[], monthKey: string, kind: "income" | "expense"): CategorySpend[] {
+  const monthRows = transactions.filter((item) => item.kind === kind && item.status === "paid" && item.transaction_date.startsWith(monthKey));
   return categories
-    .filter((category) => category.kind === "expense")
+    .filter((category) => category.kind === kind)
     .map((category) => {
       const amountCents = monthRows
         .filter((item) => item.category_id === category.id)
@@ -71,6 +86,48 @@ export function expensesByCategory(transactions: readonly MetricTransaction[], c
     .filter((item) => item.amountCents > 0n)
     .sort((a, b) => (a.amountCents < b.amountCents ? 1 : a.amountCents > b.amountCents ? -1 : 0))
     .map((item) => ({ id: item.id, name: item.name, icon: item.icon, amount: Number(item.amountCents) / 100 }));
+}
+
+/** Despesas realizadas no mês agrupadas por categoria, da maior para a menor. */
+export function expensesByCategory(transactions: readonly MetricTransaction[], categories: readonly CategoryRow[], monthKey: string): CategorySpend[] {
+  return spendByCategory(transactions, categories, monthKey, "expense");
+}
+
+/** Receitas realizadas no mês agrupadas por categoria, da maior para a menor. */
+export function incomeByCategory(transactions: readonly MetricTransaction[], categories: readonly CategoryRow[], monthKey: string): CategorySpend[] {
+  return spendByCategory(transactions, categories, monthKey, "income");
+}
+
+export type CategoryComparison = { id: string; name: string; icon: string | null; current: number; previous: number; delta: number; percent: number | null };
+
+/**
+ * Receitas ou despesas por categoria no mês comparadas com o mês anterior.
+ * Inclui categorias que só tiveram movimento no mês anterior (atual zerado),
+ * para o relatório mostrar o que sumiu; ordena pelo valor atual e, no empate,
+ * pelo anterior. `percent` é null sem base positiva (categoria nova no mês).
+ */
+export function categoryComparison(transactions: readonly MetricTransaction[], categories: readonly CategoryRow[], monthKey: string, kind: "income" | "expense"): CategoryComparison[] {
+  const current = spendByCategory(transactions, categories, monthKey, kind);
+  const previous = spendByCategory(transactions, categories, previousMonthKey(monthKey), kind);
+  const byId = new Map([...current, ...previous].map((item) => [item.id, item]));
+  const currentById = new Map(current.map((item) => [item.id, item.amount]));
+  const previousById = new Map(previous.map((item) => [item.id, item.amount]));
+  return [...byId.keys()]
+    .map((id) => {
+      const row = byId.get(id)!;
+      const currentAmount = currentById.get(id) ?? 0;
+      const previousAmount = previousById.get(id) ?? 0;
+      return {
+        id,
+        name: row.name,
+        icon: row.icon,
+        current: currentAmount,
+        previous: previousAmount,
+        delta: currentAmount - previousAmount,
+        percent: percentChange(currentAmount, previousAmount),
+      };
+    })
+    .sort((a, b) => b.current - a.current || b.previous - a.previous);
 }
 
 /** Variação percentual; null quando não há base de comparação positiva. */

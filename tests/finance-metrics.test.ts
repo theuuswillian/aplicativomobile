@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expensesByCategory, monthlyFlow, monthTotals, percentChange, previousMonthKey, trendSeries } from "../src/lib/finance-metrics";
+import { categoryComparison, expensesByCategory, incomeByCategory, monthLabel, monthlyFlow, monthTotals, nextMonthKey, percentChange, previousMonthKey, trendSeries } from "../src/lib/finance-metrics";
 import type { CategoryRow, TransactionRow } from "../src/types/app";
 
 const tx = (kind: TransactionRow["kind"], amount: string | number, date: string, status: TransactionRow["status"] = "paid", category_id: string | null = null) =>
@@ -47,6 +47,57 @@ describe("métricas financeiras da interface", () => {
 
   it("agrupa despesas realizadas por categoria em ordem decrescente", () => {
     expect(expensesByCategory(rows, categories, "2026-11").map((item) => [item.id, item.amount])).toEqual([["c1", 1234.5], ["c2", 100]]);
+  });
+
+  it("calcula o mês seguinte inclusive na virada do ano", () => {
+    expect(nextMonthKey("2026-11")).toBe("2026-12");
+    expect(nextMonthKey("2026-12")).toBe("2027-01");
+  });
+
+  it("rotula o mês em português com inicial maiúscula", () => {
+    expect(monthLabel("2026-11")).toBe("Novembro de 2026");
+    expect(monthLabel("2026-01")).toBe("Janeiro de 2026");
+  });
+
+  it("agrupa receitas realizadas por categoria em ordem decrescente", () => {
+    const incomeRows = [
+      tx("income", "5000.00", "2026-11-05", "paid", "c3"),
+      tx("income", "800.00", "2026-11-18", "paid", "c4"),
+      tx("income", "300.00", "2026-11-12", "planned", "c3"),
+      tx("income", "200.00", "2026-11-15", "cancelled", "c4"),
+      tx("expense", "999.00", "2026-11-16", "paid", "c1"),
+      tx("transfer", "999.00", "2026-11-17", "paid", "c3"),
+      tx("income", "700.00", "2026-10-05", "paid", "c3"),
+    ];
+    const incomeCategories: CategoryRow[] = [
+      { id: "c3", name: "Salário", kind: "income", color: null, icon: null },
+      { id: "c4", name: "Freelance", kind: "income", color: null, icon: null },
+      { id: "c1", name: "Mercado", kind: "expense", color: null, icon: null },
+    ];
+    expect(incomeByCategory(incomeRows, incomeCategories, "2026-11").map((item) => [item.id, item.amount])).toEqual([["c3", 5000], ["c4", 800]]);
+  });
+
+  it("compara categorias com o mês anterior em R$ e %", () => {
+    const comparisonRows = [
+      tx("expense", "1200.00", "2026-11-10", "paid", "c1"),
+      tx("expense", "100.00", "2026-11-20", "paid", "c2"),
+      tx("expense", "50.00", "2026-11-25", "paid", "c5"),
+      tx("expense", "1000.00", "2026-10-08", "paid", "c1"),
+      tx("expense", "400.00", "2026-10-09", "paid", "c2"),
+      tx("expense", "300.00", "2026-10-10", "paid", "c6"),
+    ];
+    const comparisonCategories: CategoryRow[] = [
+      { id: "c1", name: "Mercado", kind: "expense", color: null, icon: null },
+      { id: "c2", name: "Lazer", kind: "expense", color: null, icon: null },
+      { id: "c5", name: "Assinaturas", kind: "expense", color: null, icon: null },
+      { id: "c6", name: "Academia", kind: "expense", color: null, icon: null },
+    ];
+    expect(categoryComparison(comparisonRows, comparisonCategories, "2026-11", "expense")).toEqual([
+      { id: "c1", name: "Mercado", icon: null, current: 1200, previous: 1000, delta: 200, percent: 20 },
+      { id: "c2", name: "Lazer", icon: null, current: 100, previous: 400, delta: -300, percent: -75 },
+      { id: "c5", name: "Assinaturas", icon: null, current: 50, previous: 0, delta: 50, percent: null },
+      { id: "c6", name: "Academia", icon: null, current: 0, previous: 300, delta: -300, percent: -100 },
+    ]);
   });
 
   it("não inventa variação sem base positiva", () => {
