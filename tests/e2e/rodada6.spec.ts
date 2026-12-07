@@ -80,6 +80,9 @@ test("lançamentos mostram os novos logos e o botão Novo lançamento fica no ca
   for (const slug of ["vivo", "claro", "tim", "smartfit", "mercadolivre", "gol"]) {
     const logo = section.locator(`img.merchant-logo[src="/merchants/${slug}.svg"]`).first();
     await expect(logo, slug).toBeVisible();
+    // O logo usa loading="lazy": fora da dobra o WebKit não o carrega até rolar
+    // até ele (os últimos da lista ficam abaixo da dobra no iPhone).
+    await logo.scrollIntoViewIfNeeded();
     await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: slug }).toBe(true);
   }
   await heading.evaluate((element) => element.scrollIntoView({ block: "center" }));
