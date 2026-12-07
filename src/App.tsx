@@ -26,7 +26,6 @@ import type { AccountBalanceRpcRow, AccountRow, BudgetRow, BudgetSpendRow, CardI
 import { PlanningPanel } from "./features/planning/PlanningPanel";
 import { budgetDaysLeft, sortBudgetCards, summarizeBudgets } from "./features/budgets/budget-cards";
 import { WhatsappCodeCountdown } from "./features/connections/WhatsappCodeCountdown";
-import { ResetDataSection } from "./features/settings/ResetDataSection";
 import { SettingsPanel } from "./features/settings/SettingsPanel";
 import { requestDataReset, resetNotice } from "./features/settings/reset-data";
 import { DELETE_ACCOUNT_CONFIRMATION, parseThemePreference, requestProfileNameUpdate, resolveEffectiveTheme } from "./features/settings/settings";
@@ -47,7 +46,7 @@ import { AccountCard, CreditCardTile } from "./features/accounts/FinanceCards";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MobileHeader } from "./components/layout/MobileHeader";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
-import { ActionsMenu, Badge, Button, DatePicker, Disclosure, FormActions, FormGrid, FormSheet, FormSubmit, RowItem, RowList, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, Money, SectionHeader, Skeleton, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
+import { ActionsMenu, Badge, Button, DatePicker, FormActions, FormGrid, FormSheet, FormSubmit, RowItem, RowList, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, Money, SectionHeader, Skeleton, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
 const TRANSACTION_PAGE_SIZE = 30;
