@@ -113,7 +113,7 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
 });
 
 test("telas autenticadas não têm rolagem horizontal do celular ao desktop largo", async ({ page }) => {
-  test.setTimeout(90_000); // 25 navegações × 5 larguras; o WebKit em paralelo passa de 60 s.
+  test.setTimeout(150_000); // 25 navegações × 5 larguras; o WebKit em paralelo passa de 60 s e, com a VM carregada, de 90 s.
   await signIn(page, []);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");

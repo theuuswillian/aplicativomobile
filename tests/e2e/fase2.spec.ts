@@ -14,6 +14,13 @@ test("lançamentos: grupos por dia com total, filtros, menu ⋯ e acessibilidade
   const section = page.locator("#gastos-lancamentos");
   await expect(section).toBeVisible();
 
+  // O mês em vista começa no mês atual; "Todos os meses" mostra a lista inteira (a massa
+  // de teste inclui dias do mês anterior no começo do mês).
+  const monthNav = section.getByRole("group", { name: "Mês em exibição" });
+  const currentMonthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date());
+  await expect(monthNav.locator("strong")).toHaveText(currentMonthLabel);
+  await monthNav.getByRole("button", { name: "Todos os meses" }).click();
+
   const days = section.locator(".transaction-day");
   await expect(days).toHaveCount(4);
   await expect(days.first().locator("h3")).toContainText("Hoje");
@@ -27,18 +34,30 @@ test("lançamentos: grupos por dia com total, filtros, menu ⋯ e acessibilidade
   expect(await amount.evaluate((element) => getComputedStyle(element).fontVariantNumeric)).toContain("tabular-nums");
 
   const filters = section.getByRole("group", { name: "Filtrar lançamentos" });
-  await expect(filters.getByRole("button", { name: /Todos/ })).toHaveAttribute("aria-pressed", "true");
-  await filters.getByRole("button", { name: /Receitas/ }).click();
-  await expect(filters.getByRole("button", { name: /Receitas/ })).toHaveAttribute("aria-pressed", "true");
+  const typeFilter = filters.getByLabel("Filtrar por tipo");
+  const statusFilter = filters.getByLabel("Filtrar por situação");
+  await typeFilter.selectOption("income");
   await expect(section.locator(".transaction-list li")).toHaveCount(1);
   await expect(section.locator(".transaction-list li")).toContainText("Salário Empresa Exemplo");
-  await filters.getByRole("button", { name: /Previstos/ }).click();
+  await typeFilter.selectOption("all");
+  await statusFilter.selectOption("planned");
   await expect(section.locator(".transaction-list li")).toHaveCount(1);
   await expect(section.locator(".transaction-list li")).toContainText("Previsto");
-  await filters.getByRole("button", { name: /Transferências/ }).click();
+  await statusFilter.selectOption("all");
+  await typeFilter.selectOption("transfer");
   await expect(section.locator(".transaction-list li")).toHaveCount(1);
   await expect(section.locator(".transaction-list li")).toContainText("Conta principal → Reserva");
-  await filters.getByRole("button", { name: /Todos/ }).click();
+  await typeFilter.selectOption("all");
+  await expect(section.locator(".transaction-list li")).toHaveCount(TRANSACTIONS.length);
+
+  // Busca por descrição e por valor.
+  const search = section.getByLabel("Buscar lançamentos por descrição ou valor");
+  await search.fill("Supermercado");
+  await expect(section.locator(".transaction-list li")).toHaveCount(1);
+  await search.fill("312,75");
+  await expect(section.locator(".transaction-list li")).toHaveCount(1);
+  await expect(section.locator(".transaction-list li")).toContainText("Supermercado Bom Preço");
+  await search.fill("");
   await expect(section.locator(".transaction-list li")).toHaveCount(TRANSACTIONS.length);
 
   // Tocar na linha mostra os detalhes; o menu ⋯ tem Editar e Excluir.
@@ -70,6 +89,7 @@ test("lançamentos: esqueleto no formato da lista enquanto os dados carregam", a
   await expect(section.locator(".transaction-day")).toHaveCount(0);
   release();
   await expect(section).not.toHaveAttribute("aria-busy", "true", { timeout: 15_000 });
+  await section.getByRole("button", { name: "Todos os meses" }).click();
   await expect(section.locator(".transaction-day")).toHaveCount(4);
 });
 

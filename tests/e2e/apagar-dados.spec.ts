@@ -149,6 +149,8 @@ test("apagar todos os dados: confirma com APAGAR e volta para a Visão geral vaz
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toBeVisible();
   await navigate(page, "lancamentos");
+  // A massa inclui o dia anterior, que pode cair no mês anterior no dia 1º.
+  await page.locator("#gastos-lancamentos").getByRole("button", { name: "Todos os meses" }).click();
   await expect(page.locator("#gastos-lancamentos .transaction-list li")).toHaveCount(TRANSACTIONS.length);
 
   const dialog = await openResetDialog(page);
@@ -188,6 +190,8 @@ test("apagar todos os dados: falha no servidor mantém o diálogo aberto e os da
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await navigate(page, "lancamentos");
+  // A massa inclui o dia anterior, que pode cair no mês anterior no dia 1º.
+  await page.locator("#gastos-lancamentos").getByRole("button", { name: "Todos os meses" }).click();
   await expect(page.locator("#gastos-lancamentos .transaction-list li")).toHaveCount(TRANSACTIONS.length);
   await expect(page.getByText("Padaria Pão Quente")).toBeVisible();
 });
