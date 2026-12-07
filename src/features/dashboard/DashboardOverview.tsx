@@ -50,19 +50,24 @@ function CardLink({ children, onClick }: { children: ReactNode; onClick: () => v
   </button>;
 }
 
-/** Seletor do mês da Visão Geral: anterior/próximo sem sair da tela, volta ao mês atual e salto direto. */
+/** Seletor do mês da Visão Geral: anterior/próximo sem sair da tela, volta ao mês atual e salto direto.
+ * No celular são duas linhas compactas (navegação + salto) para o Fluxo mensal começar na primeira tela. */
 function MonthSelector({ selected, current, onSelect }: { selected: string; current: string; onSelect: (key: string) => void }) {
   const isCurrent = selected === current;
-  const stepButton = "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-control border border-border bg-surface text-foreground transition-colors hover:bg-elevated disabled:cursor-default disabled:opacity-40";
-  return <div className="overview-month flex min-w-0 flex-wrap items-center gap-2 rounded-card border border-border-soft bg-surface px-2 py-2 shadow-surface lg:col-span-12" role="group" aria-label="Mês da visão geral">
-    <button type="button" className={stepButton} onClick={() => onSelect(previousMonthKey(selected))} aria-label="Mês anterior"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" /></button>
-    <span className="min-w-0 flex-1 text-center text-body font-semibold text-foreground" aria-live="polite">{monthLabel(selected)}</span>
-    <button type="button" className={stepButton} onClick={() => onSelect(nextMonthKey(selected))} disabled={isCurrent} aria-label="Próximo mês"><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
-    <input type="month" className="min-h-11 shrink-0 rounded-control border border-border bg-surface px-2 text-[13px] font-medium text-foreground" value={selected} max={current}
-      onChange={(event) => { if (isIsoMonth(event.target.value) && event.target.value <= current) onSelect(event.target.value); }} aria-label="Ir para um mês" />
-    {isCurrent
-      ? <span className="shrink-0 rounded-pill bg-positive-soft px-2 py-1 text-caption font-semibold text-positive">Mês atual</span>
-      : <button type="button" className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-control border-0 bg-transparent px-2 text-[13px] font-semibold text-primary hover:text-primary-hover" onClick={() => onSelect(current)}>Voltar ao mês atual</button>}
+  const stepButton = "inline-flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-control border border-border bg-surface text-foreground transition-colors hover:bg-elevated disabled:cursor-default disabled:opacity-40 lg:min-h-11 lg:min-w-11";
+  return <div className="overview-month grid min-w-0 gap-1.5 rounded-card border border-border-soft bg-surface px-2 py-1 shadow-surface lg:col-span-12 lg:flex lg:flex-wrap lg:items-center lg:py-2" role="group" aria-label="Mês da visão geral">
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <button type="button" className={stepButton} onClick={() => onSelect(previousMonthKey(selected))} aria-label="Mês anterior"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+      <span className="min-w-0 flex-1 text-center text-body font-semibold text-foreground" aria-live="polite">{monthLabel(selected)}</span>
+      <button type="button" className={stepButton} onClick={() => onSelect(nextMonthKey(selected))} disabled={isCurrent} aria-label="Próximo mês"><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+    </div>
+    <div className="flex min-w-0 items-center gap-2">
+      <input type="month" className="min-h-10 min-w-0 flex-1 rounded-control border border-border bg-surface px-2 text-[13px] font-medium text-foreground lg:min-h-11 lg:w-auto lg:flex-none" value={selected} max={current}
+        onChange={(event) => { if (isIsoMonth(event.target.value) && event.target.value <= current) onSelect(event.target.value); }} aria-label="Ir para um mês" />
+      {isCurrent
+        ? <span className="shrink-0 rounded-pill bg-positive-soft px-2 py-1 text-caption font-semibold text-positive">Mês atual</span>
+        : <button type="button" className="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-control border-0 bg-transparent px-2 text-[13px] font-semibold text-primary hover:text-primary-hover lg:min-h-11" onClick={() => onSelect(current)}>Voltar ao mês atual</button>}
+    </div>
   </div>;
 }
 
@@ -167,12 +172,12 @@ export function DashboardOverview(props: DashboardOverviewProps) {
     </div>
   </Card>;
 
-  return <section className="overview-grid grid min-w-0 gap-3 lg:grid-cols-12 lg:gap-5" aria-label="Resumo financeiro">
+  return <section className="overview-grid grid min-w-0 gap-2.5 lg:grid-cols-12 lg:gap-5" aria-label="Resumo financeiro">
     {!isBlank && <MonthSelector selected={selectedMonthKey} current={currentMonthKey} onSelect={setSelectedMonthKey} />}
-    {!isBlank && !loading && <Card className="overview-patrimony lg:col-span-12" title="Patrimônio total" titleId="overview-patrimony-title" icon={Landmark} caption="Saldo das contas + investido · valores atuais">
+    {!isBlank && !loading && <Card className="overview-patrimony gap-2.5 p-3 lg:col-span-12 lg:gap-4 lg:p-6" title="Patrimônio total" titleId="overview-patrimony-title" icon={Landmark} caption={<span className="max-lg:hidden">Saldo das contas + investido · valores atuais</span>}>
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <Money className="text-[clamp(28px,14cqi,38px)] leading-[1.05]" variant="display" value={totalPatrimony} masked={balancesHidden} animate />
-        <div className="grid gap-0.5 text-right text-caption text-muted-foreground tabular-nums">
+        <Money className="text-[clamp(26px,12cqi,34px)] leading-[1.05]" variant="display" value={totalPatrimony} masked={balancesHidden} animate />
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-caption text-muted-foreground tabular-nums">
           <span>Saldo em contas <Money value={balance} variant="inline" masked={balancesHidden} /></span>
           <span>Investido <Money value={investedBrl} variant="inline" masked={balancesHidden} />{investedUsd > 0 && <> · <Money value={investedUsd} currency="USD" variant="inline" masked={balancesHidden} /> em USD</>}</span>
         </div>

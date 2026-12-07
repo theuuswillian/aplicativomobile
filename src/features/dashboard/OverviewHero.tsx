@@ -25,7 +25,7 @@ type OverviewHeroProps = {
 };
 
 /** Cartão do topo: superfície com brilho esmeralda no canto superior direito. */
-const HERO_SURFACE = "grid min-w-0 gap-3 rounded-card border border-border-soft bg-surface shadow-surface bg-[radial-gradient(120%_80%_at_100%_0%,var(--accent-primary-soft)_0%,transparent_60%)] p-4";
+const HERO_SURFACE = "grid min-w-0 gap-2.5 rounded-card border border-border-soft bg-surface shadow-surface bg-[radial-gradient(120%_80%_at_100%_0%,var(--accent-primary-soft)_0%,transparent_60%)] p-3.5";
 
 /** Variação contra o mês anterior; só aparece quando existe base de comparação. */
 function TrendChip({ trend, hidden }: { trend: Trend; hidden: boolean }) {
@@ -93,15 +93,15 @@ export function OverviewHero(props: OverviewHeroProps) {
         <span className="shrink-0 rounded-pill bg-elevated px-2 py-0.5 text-caption font-medium text-muted-foreground tabular-nums">{accountCount} {accountCount === 1 ? "conta" : "contas"}</span>
       </div>
       <div className="flex min-w-0 items-end justify-between gap-3">
-        <div className="grid min-w-0 flex-auto justify-items-start gap-2 @container">
-          <Money className="hero-balance overview-balance-value text-[clamp(30px,15cqi,42px)] leading-none text-foreground" variant="display" value={balance} masked={hidden} animate />
+        <div className="grid min-w-0 flex-auto justify-items-start gap-1.5 @container">
+          <Money className="hero-balance overview-balance-value text-[clamp(28px,13cqi,36px)] leading-none text-foreground" variant="display" value={balance} masked={hidden} animate />
           <span className={cn("hero-net inline-flex items-baseline gap-1 rounded-pill px-2 py-0.5 text-caption font-semibold whitespace-nowrap", netClass)}>
             <Money value={monthNet} sign="always" variant="inline" masked={hidden} /><span className="font-medium opacity-85">no mês</span>
           </span>
         </div>
         {!hidden && props.balanceSpark && <Sparkline className="hero-spark mb-1 shrink-0 text-primary max-[374.98px]:hidden" values={props.balanceSpark} label="Resultado acumulado dos últimos meses" width={84} height={36} />}
       </div>
-      <div className="grid grid-cols-2 gap-3 border-t border-border pt-3">
+      <div className="grid grid-cols-2 gap-3 border-t border-border pt-2.5">
         <HeroStat label="Receitas" tone="income" icon={<ArrowDownLeft size={14} strokeWidth={2} />} value={props.income} trend={props.incomeTrend} hidden={hidden} />
         <HeroStat label="Despesas" tone="expense" icon={<ArrowUpRight size={14} strokeWidth={2} />} value={props.expense} trend={props.expenseTrend} hidden={hidden} />
       </div>
