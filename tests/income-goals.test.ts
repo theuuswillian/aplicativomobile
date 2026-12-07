@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { calculatePassiveIncomeSnapshot } from "../src/domain/income-goals";
+import {
+  allocateMonthlyIncome,
+  calculatePassiveIncomeSnapshot,
+  forecastIncomeGoalCompletion,
+  sortIncomeGoals,
+} from "../src/domain/income-goals";
 
 const today = "2026-11-25";
 describe("passive income snapshot", () => {
@@ -74,5 +79,105 @@ describe("passive income snapshot", () => {
     expect(result.proventsReceived12mCents).toBe(0);
     expect(result.allIncomeReceived12mCents).toBe(0);
     expect(result.foreignIncomeEventCount).toBe(1);
+  });
+
+  it("estimates the monthly growth trend from the last 12 months of provents", () => {
+    const growing = calculatePassiveIncomeSnapshot({
+      today,
+      assets: [{ id: "fii", asset_class: "fii", currency: "BRL" }],
+      operations: [],
+      events: [
+        ...["2025-12-10", "2026-01-10", "2026-02-10", "2026-03-10", "2026-04-10", "2026-05-10"]
+          .map((payment_date) => ({ asset_id: "fii", event_type: "distribution" as const, reference_date: payment_date, payment_date, received_amount: "100.00", status: "received" as const })),
+        ...["2026-06-10", "2026-07-10", "2026-08-10", "2026-09-10", "2026-10-10", "2026-11-10"]
+          .map((payment_date) => ({ asset_id: "fii", event_type: "distribution" as const, reference_date: payment_date, payment_date, received_amount: "200.00", status: "received" as const })),
+      ],
+    });
+    expect(growing.proventsMonthlyAverageCents).toBe(15000);
+    expect(growing.proventsMonthlyTrendCents).toBe(1259);
+
+    const flat = calculatePassiveIncomeSnapshot({
+      today,
+      assets: [{ id: "fii", asset_class: "fii", currency: "BRL" }],
+      operations: [],
+      events: ["2025-12-10", "2026-01-10", "2026-02-10", "2026-03-10", "2026-04-10", "2026-05-10", "2026-06-10", "2026-07-10", "2026-08-10", "2026-09-10", "2026-10-10", "2026-11-10"]
+        .map((payment_date) => ({ asset_id: "fii", event_type: "distribution" as const, reference_date: payment_date, payment_date, received_amount: "100.00", status: "received" as const })),
+    });
+    expect(flat.proventsMonthlyTrendCents).toBe(0);
+
+    const declining = calculatePassiveIncomeSnapshot({
+      today,
+      assets: [{ id: "fii", asset_class: "fii", currency: "BRL" }],
+      operations: [],
+      events: [
+        ...["2025-12-10", "2026-01-10", "2026-02-10", "2026-03-10", "2026-04-10", "2026-05-10"]
+          .map((payment_date) => ({ asset_id: "fii", event_type: "distribution" as const, reference_date: payment_date, payment_date, received_amount: "200.00", status: "received" as const })),
+        ...["2026-06-10", "2026-07-10", "2026-08-10", "2026-09-10", "2026-10-10", "2026-11-10"]
+          .map((payment_date) => ({ asset_id: "fii", event_type: "distribution" as const, reference_date: payment_date, payment_date, received_amount: "100.00", status: "received" as const })),
+      ],
+    });
+    expect(declining.proventsMonthlyTrendCents).toBe(0);
+  });
+});
+
+describe("income goal waterfall allocation", () => {
+  const goals = [
+    { id: "a", targetMonthlyCents: 10000 },
+    { id: "b", targetMonthlyCents: 20000 },
+    { id: "c", targetMonthlyCents: 5000 },
+  ];
+
+  it("pays goals in display order and never counts the same income twice", () => {
+    const result = allocateMonthlyIncome(goals, 25000);
+    expect(result).toEqual([
+      { goalId: "a", targetMonthlyCents: 10000, allocatedCents: 10000, remainingCents: 0, reached: true },
+      { goalId: "b", targetMonthlyCents: 20000, allocatedCents: 15000, remainingCents: 5000, reached: false },
+      { goalId: "c", targetMonthlyCents: 5000, allocatedCents: 0, remainingCents: 5000, reached: false },
+    ]);
+    expect(result.reduce((total, item) => total + item.allocatedCents, 0)).toBe(25000);
+  });
+
+  it("allocates nothing without income and covers everything when income is enough", () => {
+    expect(allocateMonthlyIncome(goals, 0).every((item) => item.allocatedCents === 0)).toBe(true);
+    const covered = allocateMonthlyIncome(goals, 35000);
+    expect(covered.every((item) => item.reached)).toBe(true);
+    expect(covered.reduce((total, item) => total + item.allocatedCents, 0)).toBe(35000);
+  });
+});
+
+describe("income goal completion forecast", () => {
+  it("forecasts each goal after the remaining amounts of the previous ones", () => {
+    const allocations = allocateMonthlyIncome([
+      { id: "a", targetMonthlyCents: 10000 },
+      { id: "b", targetMonthlyCents: 20000 },
+      { id: "c", targetMonthlyCents: 5000 },
+    ], 25000);
+    expect(forecastIncomeGoalCompletion(allocations, 1000, "2026-11-25")).toEqual([null, "2027-04", "2027-09"]);
+  });
+
+  it("returns no forecast without income growth", () => {
+    const allocations = allocateMonthlyIncome([{ id: "a", targetMonthlyCents: 10000 }], 5000);
+    expect(forecastIncomeGoalCompletion(allocations, 0, "2026-11-25")).toEqual([null]);
+  });
+});
+
+describe("income goal sorting", () => {
+  const goals = [
+    { id: "a", targetMonthlyCents: 30000, sortOrder: 0 },
+    { id: "b", targetMonthlyCents: 10000, sortOrder: 1 },
+    { id: "c", targetMonthlyCents: 20000, sortOrder: 2 },
+  ];
+  const ids = (items: readonly { id: string }[]) => items.map((item) => item.id);
+
+  it("puts the closest to completion first and keeps the registered order", () => {
+    expect(ids(sortIncomeGoals(goals, "closest", 15000, 1000, "2026-11-25"))).toEqual(["b", "c", "a"]);
+    expect(ids(sortIncomeGoals(goals, "smallest", 15000, 1000, "2026-11-25"))).toEqual(["b", "c", "a"]);
+    expect(ids(sortIncomeGoals(goals, "largest", 15000, 1000, "2026-11-25"))).toEqual(["a", "c", "b"]);
+    expect(ids(sortIncomeGoals(goals, "registered", 15000, 1000, "2026-11-25"))).toEqual(["a", "b", "c"]);
+  });
+
+  it("sorts by forecast month, with reached goals first", () => {
+    expect(ids(sortIncomeGoals(goals, "forecast", 15000, 1000, "2026-11-25"))).toEqual(["b", "c", "a"]);
+    expect(ids(sortIncomeGoals(goals, "forecast", 15000, 0, "2026-11-25"))).toEqual(["b", "c", "a"]);
   });
 });
