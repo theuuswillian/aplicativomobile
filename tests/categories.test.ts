@@ -56,8 +56,11 @@ describe("categorias padrão", () => {
 
   it("não há mais painel de categorias em Orçamentos e todo seletor usa o combobox", () => {
     const app = readFileSync(resolve(process.cwd(), "src/App.tsx"), "utf8");
+    const account = readFileSync(resolve(process.cwd(), "src/features/settings/AccountPanel.tsx"), "utf8");
     expect(app).not.toContain("gastos-categorias");
     expect(app).not.toMatch(/<label>Categoria<select/);
-    expect((app.match(/<CategoryCombobox/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    expect(account).not.toMatch(/<label>Categoria<select/);
+    const comboboxes = (app.match(/<CategoryCombobox/g) ?? []).length + (account.match(/<CategoryCombobox/g) ?? []).length;
+    expect(comboboxes).toBeGreaterThanOrEqual(4);
   });
 });
