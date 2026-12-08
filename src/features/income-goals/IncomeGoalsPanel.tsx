@@ -40,8 +40,8 @@ interface Props {
   operations: readonly IncomeOperation[];
   events: readonly IncomeEvent[];
   today: string;
-  /** Abre a aba Planejamento, onde ficam as metas de economia. */
-  onOpenPlanning?: () => void;
+  /** Abre a aba Investimentos, onde ficam a carteira, o radar e os proventos. */
+  onOpenInvestments?: () => void;
 }
 function parseAmount(value: string): string | null {
   // Aceita "1.234,56", "150" e "150.00"; rejeita zero e negativos.
@@ -57,7 +57,7 @@ function monthLabel(yyyyMm: string): string {
 }
 /** Centavos (número) → bigint para o componente Money. */
 const asCents = (cents: number) => BigInt(Math.round(Number.isFinite(cents) ? cents : 0));
-export function IncomeGoalsPanel({ client, userId, assets, operations, events, today, onOpenPlanning }: Props) {
+export function IncomeGoalsPanel({ client, userId, assets, operations, events, today, onOpenInvestments }: Props) {
   const [goals, setGoals] = useState<IncomeGoalRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -186,9 +186,9 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
     </header>
 
     <Disclosure variant="inline" summary="Qual a diferença entre os tipos de meta?">
-      <p className="text-[13px] leading-relaxed text-muted-foreground"><strong className="font-semibold text-foreground">Metas de economia</strong> juntam um montante: você define um valor, como a viagem dos sonhos, e registra contribuições até chegar lá. Elas ficam em Planejamento.</p>
-      <p className="text-[13px] leading-relaxed text-muted-foreground"><strong className="font-semibold text-foreground">Metas de rendimento</strong>, nesta tela, são despesas mensais que sua renda passiva passa a pagar. Quando os proventos e a renda fixa do mês cobrem o valor da conta de luz, por exemplo, essa despesa está conquistada.</p>
-      {onOpenPlanning && <Button variant="quiet" className="justify-self-start" onClick={onOpenPlanning}>Ver metas de economia</Button>}
+      <p className="text-[13px] leading-relaxed text-muted-foreground"><strong className="font-semibold text-foreground">Metas de economia</strong> juntam um montante: você define um valor, como a viagem dos sonhos, e registra contribuições até chegar lá. Elas ficam nesta tela, na seção Metas financeiras.</p>
+      <p className="text-[13px] leading-relaxed text-muted-foreground"><strong className="font-semibold text-foreground">Metas de rendimento</strong>, nesta seção, são despesas mensais que sua renda passiva passa a pagar. Quando os proventos e a renda fixa do mês cobrem o valor da conta de luz, por exemplo, essa despesa está conquistada.</p>
+      {onOpenInvestments && <Button variant="quiet" className="justify-self-start" onClick={onOpenInvestments}>Ver investimentos</Button>}
     </Disclosure>
 
     <div className="@container grid gap-2 rounded-card border border-border-soft bg-background p-4">

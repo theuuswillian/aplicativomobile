@@ -8,6 +8,9 @@
 // - BRL e USD nunca se misturam: todos os totais são separados por moeda.
 // - "Valorização" é o ganho não realizado (valor atual − custo). Resultado realizado
 //   e proventos recebidos continuam separados, como já mostravam os cartões antigos.
+// - "Rendimento acumulado" por título = valorização + proventos de renda recebidos
+//   + resultado realizado. Amortização (devolução de principal) e eventos "other"
+//   não são rendimento e ficam fora dos proventos recebidos.
 // - Alertas do Radar usam gatilhos em reais; a distância só é calculada quando o
 //   ativo correspondente está na carteira, tem preço de referência e é em BRL.
 
@@ -23,7 +26,7 @@ export const NEAR_TRIGGER_PERCENT = 5;
 export type AssetPosition = {
   asset: InvestmentAssetRow;
   summary: AssetSummary;
-  /** Proventos com status "received" do ativo, em reais (ou USD, conforme a moeda). */
+  /** Proventos de renda com status "received" do ativo, em reais (ou USD, conforme a moeda). Amortização (devolução de principal) e eventos "other" não entram aqui. */
   dividends: number;
   /** Valor atual: quantidade × preço de referência, ou custo quando não há preço. */
   currentValue: number;
@@ -33,6 +36,10 @@ export type AssetPosition = {
   gain: number;
   /** Valorização em % do custo; null quando o custo é zero. */
   gainPercent: number | null;
+  /** Rendimento acumulado: valorização + proventos de renda recebidos + resultado realizado. Sem preço de referência, a valorização é zero e ele soma só recebidos e realizado. */
+  accruedYield: number;
+  /** Rendimento acumulado em % do custo; null quando o custo é zero. */
+  accruedYieldPercent: number | null;
   /** Sem preço de referência: o valor atual é o custo, não uma cotação. */
   estimated: boolean;
 };
@@ -46,7 +53,7 @@ export type ClassCurrencyTotals = {
   gainPercent: number | null;
   /** Resultado realizado com vendas (realizedProfitCents / 100). */
   realized: number;
-  /** Proventos recebidos da classe. */
+  /** Proventos de renda recebidos da classe (amortização e "other" fora). */
   dividends: number;
   /** Algum ativo da classe sem preço de referência. */
   estimated: boolean;
@@ -87,18 +94,34 @@ export function assetCurrentValue(asset: InvestmentAssetRow, summary: AssetSumma
   return { value: roundCents(summary.costBasisCents / 100), estimated: summary.quantity > 0 && (currentPrice == null || !(currentPrice > 0)) };
 }
 
+/** Tipos de evento de provento que são rendimento (cupom, juros, dividendo, JCP, distribuição). Amortização é devolução de principal e "other" não é rendimento. */
+export const INCOME_EVENT_TYPES: ReadonlySet<IncomeEventRow["event_type"]> = new Set(["coupon", "interest", "dividend", "jcp", "distribution"]);
+
+/**
+ * Proventos de renda recebidos de um ativo, em reais (ou USD, conforme a moeda):
+ * soma `received_amount` dos eventos com status "received" e tipo de rendimento.
+ * Amortização e "other" ficam de fora — não são rendimento.
+ */
+export function receivedIncome(events: readonly IncomeEventRow[], assetId: string): number {
+  return roundCents(
+    events
+      .filter((event) => event.asset_id === assetId && event.status === "received" && INCOME_EVENT_TYPES.has(event.event_type))
+      .reduce((total, event) => total + toNumber(event.received_amount), 0),
+  );
+}
+
 /** Posição de um ativo com valor atual, custo, valorização e proventos recebidos. */
 export function buildAssetPosition(
   asset: InvestmentAssetRow,
   summary: AssetSummary,
   incomeEvents: readonly IncomeEventRow[],
 ): AssetPosition {
-  const dividends = incomeEvents
-    .filter((event) => event.asset_id === asset.id && event.status === "received")
-    .reduce((total, event) => total + toNumber(event.received_amount), 0);
+  const dividends = receivedIncome(incomeEvents, asset.id);
   const { value: currentValue, estimated } = assetCurrentValue(asset, summary);
   const cost = roundCents(summary.costBasisCents / 100);
   const gain = roundCents(currentValue - cost);
+  const realized = roundCents(summary.realizedProfitCents / 100);
+  const accruedYield = roundCents(gain + dividends + realized);
   return {
     asset,
     summary,
@@ -107,6 +130,8 @@ export function buildAssetPosition(
     cost,
     gain,
     gainPercent: cost > 0 ? (gain / cost) * 100 : null,
+    accruedYield,
+    accruedYieldPercent: cost > 0 ? (accruedYield / cost) * 100 : null,
     estimated,
   };
 }

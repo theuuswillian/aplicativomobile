@@ -4,7 +4,7 @@ import type { AccountRow, CardInvoiceInstallmentRow, CardRow, CategoryRow, Trans
 import { formatDateBR } from "../../lib/date";
 import { formatBRL } from "../../lib/money";
 import { flowCents } from "../../lib/money-parts";
-import { expensesByCategory } from "../../lib/finance-metrics";
+import { expensesByCategory, monthTotals } from "../../lib/finance-metrics";
 import { TransactionGlyph } from "../../components/transactions/TransactionGlyph";
 import { DonutChart } from "../../components/charts/DonutChart";
 import { CHART_PALETTE } from "../../components/charts/palette";
@@ -18,6 +18,7 @@ const brl = (value: number, compact = false) => new Intl.NumberFormat("pt-BR", {
 type SummaryProps = {
   hidden: boolean;
   loading: boolean;
+  /** Mantidos na assinatura para compatibilidade com o chamador; não são mais exibidos no resumo. */
   accountsCount: number;
   cardsCount: number;
   /** "AAAA-MM" do mês em vista, ou "" para todos os meses. */
@@ -26,10 +27,10 @@ type SummaryProps = {
   categories: readonly CategoryRow[];
 };
 
-/** Resumo da área de gastos: contas, cartões, despesas do mês e gastos por categoria. */
-export function TransactionsSummary({ hidden, loading, accountsCount, cardsCount, monthKey, transactions, categories }: SummaryProps) {
+/** Resumo da área de gastos: receitas, despesas e saldo do mês e gastos por categoria. */
+export function TransactionsSummary({ hidden, loading, monthKey, transactions, categories }: SummaryProps) {
   const allMonths = monthKey === "";
-  const monthExpenses = transactions.filter((item) => item.kind === "expense" && item.status === "paid" && item.transaction_date.startsWith(monthKey)).reduce((sum, item) => sum + Number(item.amount), 0);
+  const totals = monthTotals(transactions, monthKey);
   const rows = expensesByCategory(transactions, categories, monthKey);
   const total = rows.reduce((sum, item) => sum + item.amount, 0);
   const stat = "@container grid min-w-0 content-start gap-0.5 rounded-card border border-border-soft bg-card shadow-surface p-4";
@@ -37,9 +38,9 @@ export function TransactionsSummary({ hidden, loading, accountsCount, cardsCount
   const statValue = "text-[clamp(22px,11cqi,28px)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums text-foreground";
   return <>
     <div className="area-summary grid grid-cols-2 gap-3 md:grid-cols-3" hidden={hidden} aria-label="Resumo da área de gastos" aria-busy={loading || undefined}>
-      <article className={stat}><span className={statLabel}>Contas</span>{loading ? <Skeleton width={40} height={24} /> : <strong className={statValue}>{accountsCount}</strong>}<small className={statLabel}>{accountsCount === 1 ? "cadastrada" : "cadastradas"}</small></article>
-      <article className={stat}><span className={statLabel}>Cartões</span>{loading ? <Skeleton width={40} height={24} /> : <strong className={statValue}>{cardsCount}</strong>}<small className={statLabel}>{cardsCount === 1 ? "cadastrado" : "cadastrados"}</small></article>
-      <article className={cn(stat, "col-span-2 md:col-span-1")}><span className={statLabel}>{allMonths ? "Despesas realizadas (todos os meses)" : "Despesas realizadas no mês"}</span>{loading ? <Skeleton width="60%" height={24} /> : <strong className={statValue}><Money value={monthExpenses} variant="figure" /></strong>}<small className={statLabel}>com base nos lançamentos carregados</small></article>
+      <article className={stat}><span className={statLabel}>{allMonths ? "Receitas realizadas (todos os meses)" : "Receitas realizadas no mês"}</span>{loading ? <Skeleton width="60%" height={24} /> : <strong className={statValue}><Money value={totals.income} tone="positive" variant="figure" /></strong>}<small className={statLabel}>com base nos lançamentos carregados</small></article>
+      <article className={stat}><span className={statLabel}>{allMonths ? "Despesas realizadas (todos os meses)" : "Despesas realizadas no mês"}</span>{loading ? <Skeleton width="60%" height={24} /> : <strong className={statValue}><Money value={totals.expense} tone="negative" variant="figure" /></strong>}<small className={statLabel}>com base nos lançamentos carregados</small></article>
+      <article className={cn(stat, "col-span-2 md:col-span-1")}><span className={statLabel}>{allMonths ? "Saldo (todos os meses)" : "Saldo do mês"}</span>{loading ? <Skeleton width="60%" height={24} /> : <strong className={statValue}><Money value={totals.net} tone="auto" variant="figure" /></strong>}<small className={statLabel}>com base nos lançamentos carregados</small></article>
     </div>
     <section className="expense-overview grid min-w-0 gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={hidden} aria-labelledby="expense-overview-title">
       <SectionHeader title="Gastos por categoria" titleId="expense-overview-title" caption={allMonths ? "Despesas realizadas em todos os meses" : "Despesas realizadas no mês"} />
@@ -112,15 +113,15 @@ export function TransactionsList({ hidden, loading, today, transactions, categor
       caption={loading ? "Carregando…" : `${Math.min(limit, filtered.length)} de ${filtered.length}`}
       action={<Button variant="primary" icon={Plus} className="min-h-11 lg:min-h-10" onClick={onNew}>Novo lançamento</Button>} />
 
-    {transactions.length > 0 && <div className="transaction-month-nav flex flex-wrap items-center gap-2" role="group" aria-label="Mês em exibição">
+    <div className="transaction-month-nav flex flex-wrap items-center gap-2" role="group" aria-label="Mês em exibição">
       <IconButton icon={ChevronLeft} label="Mês anterior" disabled={month === null} onClick={() => { if (month !== null) onMonthChange(shiftMonth(month, -1)); }} />
       <strong className="min-w-0 flex-1 text-center text-body font-semibold text-foreground first-letter:uppercase tabular-nums" aria-live="polite">{month === null ? "Todos os meses" : monthLabel(month)}</strong>
       <IconButton icon={ChevronRight} label="Próximo mês" disabled={month === null} onClick={() => { if (month !== null) onMonthChange(shiftMonth(month, 1)); }} />
       {month !== null && month !== currentMonth && <Button variant="quiet" className="min-h-10" onClick={() => onMonthChange(currentMonth)}>Mês atual</Button>}
       <Button variant={month === null ? "primary" : "quiet"} className="min-h-10" aria-pressed={month === null} onClick={() => onMonthChange(month === null ? currentMonth : null)}>{month === null ? "Ver por mês" : "Todos os meses"}</Button>
-    </div>}
+    </div>
 
-    {transactions.length > 0 && <div className="transaction-search grid gap-2">
+    <div className="transaction-search grid gap-2">
       <label className="flex min-h-11 items-center gap-2 rounded-control border border-border bg-elevated px-3 focus-within:border-ring">
         <Search size={18} strokeWidth={1.75} className="shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="sr-only">Buscar lançamentos por descrição ou valor</span>
@@ -153,7 +154,7 @@ export function TransactionsList({ hidden, loading, today, transactions, categor
         </label>
       </div>
       {hasActiveFilters && <div><Button variant="quiet" className="min-h-10" onClick={clearFilters}>Limpar filtros</Button></div>}
-    </div>}
+    </div>
 
     {loading ? <ListSkeleton rows={6} />
       : transactions.length === 0 ? <EmptyState icon={ReceiptText} title="Nenhum lançamento ainda" action={<Button variant="primary" icon={Plus} onClick={onNew}>Registrar o primeiro</Button>}>Seus lançamentos aparecerão aqui.</EmptyState>
