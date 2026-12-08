@@ -48,11 +48,6 @@ function getInitialTheme(): Theme {
   catch { return "dark"; }
 }
 
-/** "1 conta ativa" / "3 contas ativas". */
-function plural(count: number, singular: string, pluralForm: string): string {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
-}
-
 function normalizeBrlAmount(value: string, allowZero = false, allowNegative = false): string | null {
   return parseBrlAmount(value, { allowZero, allowNegative });
 }
