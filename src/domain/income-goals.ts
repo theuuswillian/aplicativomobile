@@ -1,4 +1,5 @@
 import { divideRounded, quantityToAtoms } from "../lib/money";
+import { projectCompletionMonth } from "../lib/progress";
 
 export type IncomeAssetClass = "stock" | "fii" | "fixed_income" | "etf" | "bdr" | "crypto" | "fund" | "pension" | "other";
 export interface IncomeAsset {
@@ -32,6 +33,12 @@ export interface PassiveIncomeSnapshot {
   projectedMonthlyCents: number;
   unsupportedFixedIncomeCount: number;
   foreignIncomeEventCount: number;
+  /**
+   * Crescimento mensal estimado da renda (centavos/mês), pela tendência dos
+   * proventos recebidos nos últimos 12 meses. Zero quando não há crescimento.
+   * Serve só para prever quando cada meta será conquistada, se o ritmo continuar.
+   */
+  proventsMonthlyTrendCents: number;
 }
 function cents(value: string | number): bigint {
   const raw = String(value);
@@ -68,6 +75,32 @@ function investmentCostBasisCents(assetId: string, operations: readonly IncomeOp
   }
   return Math.max(0, Math.round(cost));
 }
+/** "2026-11" → índice linear de mês, para ordenar os baldes da série mensal. */
+function monthIndex(yyyyMm: string): number {
+  const [year, month] = yyyyMm.split("-").map(Number);
+  return year * 12 + (month - 1);
+}
+
+/**
+ * Inclinação (centavos/mês) da reta de mínimos quadrados sobre a série mensal.
+ * Proventos são irregulares, então a reta resume o ritmo; valores negativos
+ * viram zero no snapshot (sem crescimento estimado).
+ */
+function leastSquaresSlopePerMonth(values: readonly number[]): number {
+  const n = values.length;
+  if (n < 2) return 0;
+  let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+  values.forEach((value, x) => {
+    sumX += x;
+    sumY += value;
+    sumXY += x * value;
+    sumX2 += x * x;
+  });
+  const denominator = n * sumX2 - sumX * sumX;
+  if (denominator <= 0) return 0;
+  return (n * sumXY - sumX * sumY) / denominator;
+}
+
 export function calculatePassiveIncomeSnapshot(input: {
   assets: readonly IncomeAsset[];
   operations: readonly IncomeOperation[];
@@ -78,6 +111,9 @@ export function calculatePassiveIncomeSnapshot(input: {
   let proventsReceived12mCents = 0n;
   let allIncomeReceived12mCents = 0n;
   let foreignIncomeEventCount = 0;
+  // Série mensal de proventos (12 baldes, do mês mais antigo ao mês atual).
+  const monthlyProventsCents = Array.from({ length: 12 }, () => 0);
+  const firstBucketIndex = monthIndex(input.today.slice(0, 7)) - 11;
   for (const event of input.events) {
     if (event.status !== "received" || !inLast12Months(event.payment_date ?? event.reference_date, input.today)) continue;
     const asset = assets.get(event.asset_id);
@@ -91,6 +127,9 @@ export function calculatePassiveIncomeSnapshot(input: {
     if ((asset.asset_class === "stock" || asset.asset_class === "fii") &&
         ["dividend", "jcp", "distribution"].includes(event.event_type)) {
       proventsReceived12mCents += amount;
+      const bucket = monthIndex((event.payment_date ?? event.reference_date).slice(0, 7)) - firstBucketIndex;
+      // Os poucos dias do mês parcial anterior ao primeiro balde caem nele.
+      monthlyProventsCents[Math.min(11, Math.max(0, bucket))] += Number(amount);
     }
   }
   let fixedIncomeEstimatedMonthlyCents = 0;
@@ -135,5 +174,105 @@ export function calculatePassiveIncomeSnapshot(input: {
     projectedMonthlyCents: average + fixedIncomeEstimatedMonthlyCents,
     unsupportedFixedIncomeCount,
     foreignIncomeEventCount,
+    proventsMonthlyTrendCents: Math.max(0, Math.round(leastSquaresSlopePerMonth(monthlyProventsCents))),
   };
+}
+
+export interface IncomeGoalAllocation {
+  goalId: string;
+  targetMonthlyCents: number;
+  /** Quanto da renda mensal estimada esta meta recebe, depois das anteriores. */
+  allocatedCents: number;
+  remainingCents: number;
+  reached: boolean;
+}
+
+/**
+ * Distribui a renda mensal estimada entre as metas, na ordem exibida (cascata):
+ * cada meta recebe o que sobrou das anteriores, até o seu valor mensal. Assim o
+ * mesmo valor de renda nunca aparece como se pagasse duas metas ao mesmo tempo.
+ */
+export function allocateMonthlyIncome(
+  goals: readonly { id: string; targetMonthlyCents: number }[],
+  projectedMonthlyCents: number,
+): IncomeGoalAllocation[] {
+  let remainingIncome = Math.max(0, Math.round(projectedMonthlyCents));
+  return goals.map((goal) => {
+    const target = Math.max(0, Math.round(goal.targetMonthlyCents));
+    const allocated = Math.min(target, remainingIncome);
+    remainingIncome -= allocated;
+    return {
+      goalId: goal.id,
+      targetMonthlyCents: target,
+      allocatedCents: allocated,
+      remainingCents: target - allocated,
+      reached: target > 0 && allocated >= target,
+    };
+  });
+}
+
+/**
+ * Mês previsto ("AAAA-MM") para cada meta ser conquistada, na ordem da cascata.
+ * O crescimento mensal da renda primeiro cobre o que falta nas metas anteriores,
+ * então a previsão de uma meta soma o que falta em todas até ela. Devolve null
+ * para metas já conquistadas ou quando não há crescimento estimado da renda.
+ */
+export function forecastIncomeGoalCompletion(
+  allocations: readonly IncomeGoalAllocation[],
+  trendMonthlyCents: number,
+  todayIso: string,
+): (string | null)[] {
+  if (!(trendMonthlyCents > 0)) return allocations.map(() => null);
+  let cumulativeRemaining = 0;
+  return allocations.map((allocation) => {
+    cumulativeRemaining += allocation.remainingCents;
+    if (allocation.reached || cumulativeRemaining <= 0) return null;
+    return projectCompletionMonth(0, cumulativeRemaining, trendMonthlyCents, todayIso);
+  });
+}
+
+export type IncomeGoalSortMode = "closest" | "forecast" | "smallest" | "largest" | "registered";
+
+export interface SortableIncomeGoal {
+  id: string;
+  targetMonthlyCents: number;
+  sortOrder: number;
+}
+
+/**
+ * Ordena as metas de rendimento. "closest": menor valor restante primeiro (as
+ * conquistadas abrem a lista). "forecast": previsão mais próxima, pela renda
+ * total estimada — na exibição, a cascata pode adiar a previsão das últimas
+ * metas. "smallest"/"largest": pelo valor mensal. "registered": ordem cadastrada.
+ */
+export function sortIncomeGoals<T extends SortableIncomeGoal>(
+  goals: readonly T[],
+  mode: IncomeGoalSortMode,
+  projectedMonthlyCents: number,
+  trendMonthlyCents: number,
+  todayIso: string,
+): T[] {
+  const remainingOf = (goal: T) => Math.max(0, goal.targetMonthlyCents - projectedMonthlyCents);
+  const forecastOf = (goal: T) => projectedMonthlyCents >= goal.targetMonthlyCents
+    ? "reached"
+    : projectCompletionMonth(projectedMonthlyCents, goal.targetMonthlyCents, trendMonthlyCents, todayIso);
+  const byRemaining = (a: T, b: T) => remainingOf(a) - remainingOf(b)
+    || a.targetMonthlyCents - b.targetMonthlyCents
+    || a.sortOrder - b.sortOrder;
+  const comparators: Record<IncomeGoalSortMode, (a: T, b: T) => number> = {
+    closest: byRemaining,
+    forecast: (a, b) => {
+      const fa = forecastOf(a), fb = forecastOf(b);
+      if (fa === "reached" && fb !== "reached") return -1;
+      if (fb === "reached" && fa !== "reached") return 1;
+      if (fa === null && fb !== null) return 1;
+      if (fb === null && fa !== null) return -1;
+      if (fa !== null && fb !== null && fa !== "reached" && fb !== "reached" && fa !== fb) return fa.localeCompare(fb);
+      return byRemaining(a, b);
+    },
+    smallest: (a, b) => a.targetMonthlyCents - b.targetMonthlyCents || a.sortOrder - b.sortOrder,
+    largest: (a, b) => b.targetMonthlyCents - a.targetMonthlyCents || a.sortOrder - b.sortOrder,
+    registered: (a, b) => a.sortOrder - b.sortOrder,
+  };
+  return [...goals].sort(comparators[mode]);
 }

@@ -291,6 +291,63 @@ body { min-width: 320px; }
 .auth-switch { justify-self: center; color: var(--text-secondary); font-weight: 500; }
 .auth-switch strong { margin-left: 4px; color: var(--accent-primary); }
 
+/* Prévia do produto na tela pública (valores de exemplo, nunca dados reais). */
+.app-preview {
+  display: grid; gap: var(--space-4); min-width: 0; margin: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+.app-preview figcaption { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.app-preview figcaption > span:first-child { display: grid; gap: 2px; }
+.app-preview figcaption strong { font-size: var(--text-md); }
+.app-preview figcaption small { color: var(--text-secondary); font-size: var(--text-sm); }
+.app-preview p { display: grid; gap: 2px; min-width: 0; margin: 0; }
+.app-preview p small { color: var(--text-secondary); font-size: var(--text-sm); }
+.app-preview-balance strong { font-size: var(--text-kpi); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.app-preview-flows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+.app-preview-flows strong { font-size: var(--text-lg); font-weight: 600; }
+.app-preview-goal strong { font-size: var(--text-sm); font-weight: 600; }
+.app-preview-goal .progress-bar { margin-top: var(--space-2); }
+.is-positive { color: var(--positive); }
+.is-negative { color: var(--negative); }
+
+/* Entrada com o Google e divisor do formulário de e-mail. */
+.google-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  width: 100%; min-height: var(--button-height); padding: 0 var(--space-4);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-control);
+  background: var(--bg-elevated); color: var(--text-primary);
+  font-size: var(--text-md); font-weight: 600; line-height: 1.2; cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+.google-button:hover:not(:disabled) { border-color: var(--border-focus); }
+.auth-divider { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--text-secondary); font-size: var(--text-sm); text-align: center; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border-subtle); }
+.auth-divider span { flex: 0 0 auto; }
+
+/* Medidor de força da senha no cadastro. */
+.password-strength { display: grid; gap: 6px; }
+.password-strength-bar { display: flex; gap: 4px; }
+.password-strength-bar span { flex: 1; height: 6px; border-radius: var(--radius-pill); background: var(--bg-elevated); }
+.password-strength-bar[data-score="1"] span[data-filled="true"] { background: var(--negative); }
+.password-strength-bar[data-score="2"] span[data-filled="true"] { background: var(--warning); }
+.password-strength-bar[data-score="3"] span[data-filled="true"], .password-strength-bar[data-score="4"] span[data-filled="true"] { background: var(--positive); }
+.password-strength p { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.5; }
+.password-strength p strong { color: var(--text-primary); }
+
+/* Links legais no rodapé do cartão de acesso. */
+.auth-legal { margin: 0; color: var(--text-secondary); font-size: var(--text-xs); line-height: 1.55; text-align: center; }
+.auth-legal button { padding: 0; border: 0; background: none; color: var(--accent-primary); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* Páginas legais dentro do app. */
+.legal-page { display: grid; gap: var(--space-4); align-content: start; width: min(100%, 680px); margin: 0 auto; padding: var(--space-6) 0 var(--space-8); }
+.legal-page h1 { font-size: clamp(28px, 7vw, 40px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.legal-page section { display: grid; gap: var(--space-2); }
+.legal-page section h2 { font-size: var(--text-lg); }
+.legal-page section p, .legal-intro { color: var(--text-secondary); font-size: var(--text-md); line-height: 1.6; }
+.legal-back { justify-self: start; }
+
 /* ===================== Ajustes ===================== */
 
 .recovery-form { padding: var(--space-4); border: 1px solid var(--accent-primary); border-radius: var(--radius-card); }
@@ -368,3 +425,25 @@ body { min-width: 320px; }
 .file-field:hover:not(.is-disabled) .file-field-control { border-color: var(--accent-primary); }
 .file-field input[type="file"]:focus-visible + .file-field-control { border-color: var(--accent-primary); box-shadow: 0 0 0 3px var(--accent-primary-soft); }
 .file-field.is-disabled .file-field-control { cursor: not-allowed; opacity: .6; }
+
+/* ---------- Contas e cartões: cartão visual 16:9 (variante 3) ---------- */
+.finance-visual-card { color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 12px 28px rgb(0 0 0 / 28%); }
+.finance-visual-card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% 0%, rgb(255 255 255 / 16%), transparent 55%); pointer-events: none; }
+.finance-visual-card--visa { background: linear-gradient(135deg, #1a1f71, #27408b 55%, #1e40af); }
+.finance-visual-card--mastercard { background: linear-gradient(135deg, #7f1d1d, #b91c1c 55%, #ea580c); }
+.finance-visual-card--elo { background: linear-gradient(135deg, #422006, #a16207 60%, #ca8a04); }
+.finance-visual-card--amex { background: linear-gradient(135deg, #0c2d48, #14567e 55%, #1d6fb8); }
+.finance-visual-card--hipercard { background: linear-gradient(135deg, #7c2d12, #c2410c 55%, #ea580c); }
+.finance-visual-card--dinersclub { background: linear-gradient(135deg, #1e293b, #334155 55%, #475569); }
+.finance-visual-card--discover { background: linear-gradient(135deg, #3b0764, #7e22ce 55%, #a855f7); }
+.finance-visual-card--jcb { background: linear-gradient(135deg, #0f2a43, #1d4ed8 55%, #3b82f6); }
+.finance-visual-card--unionpay { background: linear-gradient(135deg, #1e3a8a, #0369a1 55%, #0284c7); }
+.finance-visual-card--generic { background: linear-gradient(135deg, #27272a, #3f3f46 55%, #52525b); }
+.finance-visual-chip { display: block; width: 44px; height: 32px; border-radius: 6px; background: linear-gradient(135deg, #fde68a, #d4af37 60%, #f59e0b); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); }
+.finance-visual-card .finance-card-brand-mark, .finance-visual-card .finance-card-brand-mark span { color: #fff; }
+
+/* ---------- Conexões: cartões de canal (variante 3) ---------- */
+.channel-card { border-top-width: 3px; }
+.channel-card--whatsapp { border-top-color: #059669; }
+.channel-card--push { border-top-color: #d97706; }
+.channel-card--imports { border-top-color: #0284c7; }

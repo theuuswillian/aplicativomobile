@@ -113,7 +113,7 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
 });
 
 test("telas autenticadas não têm rolagem horizontal do celular ao desktop largo", async ({ page }) => {
-  test.setTimeout(90_000); // 25 navegações × 5 larguras; o WebKit em paralelo passa de 60 s.
+  test.setTimeout(150_000); // 25 navegações × 5 larguras; o WebKit em paralelo passa de 60 s e, com a VM carregada, de 90 s.
   await signIn(page, []);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
@@ -218,7 +218,9 @@ test("Visão Geral: cartão de saldo compacto no celular, 4 KPIs no desktop, sem
   if (viewport.width < 1024) {
     const hero = page.locator(".overview-hero");
     await expect(hero).toBeVisible();
-    await expect(page.locator(".kpi-card")).toHaveCount(0);
+    // A Visão Geral usa o herói compacto no celular; os cartões de KPI são do desktop.
+    // O escopo é a Visão Geral: outras telas (ex.: Relatórios, oculta) também usam KpiCard.
+    await expect(page.locator(".overview-grid .kpi-card")).toHaveCount(0);
     await expect(hero.getByText("Receitas", { exact: false })).toBeVisible();
     await expect(hero.getByText("Despesas", { exact: false })).toBeVisible();
     await expect(hero.getByRole("button", { name: /Patrimônio investido/ })).toBeVisible();

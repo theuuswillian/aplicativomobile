@@ -33,5 +33,5 @@ export type CardInvoiceInstallmentRow = { id: string; transaction_id: string; ca
 export type ImportPreviewRow = ImportRow & { dedupeKey: string; duplicate: boolean };
 export type ReceiptFileRow = { id: string; transaction_id: string; storage_path: string; mime_type: string; byte_size: number; created_at: string };
 export type ReceiptDraft = { sufficient: boolean; kind: "income" | "expense" | null; amount: string | null; date: string | null; description: string | null; category: string | null; payment_method: string | null; installment_count: number | null; card_last_four: string | null; confidence: number; warnings: string[] };
-export type Theme = "dark" | "light";
+export type Theme = "dark" | "light" | "system";
 export type FinancialSummary = { receivables_brl?: number; overtime_forecast_brl?: number; investment_reference_brl?: number; investment_reference_usd?: number };

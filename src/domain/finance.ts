@@ -110,6 +110,17 @@ export function calculateCardCycle(purchaseDate: string, closingDay: number, due
   return { closingDate: toIsoDate(closing), dueDate: toIsoDate(due) };
 }
 
+/** Data de vencimento da fatura fechada em `invoiceClosingDate` (mesma regra de `calculateInvoice`). */
+export function invoiceDueDate(invoiceClosingDate: string, closingDay: number, dueDay: number): string {
+  parseIsoDate(invoiceClosingDate);
+  if (!Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31 || !Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
+    throw new TypeError("Dia de fechamento ou vencimento inválido.");
+  }
+  const dueMonthOffset = dueDay > closingDay ? 0 : 1;
+  const closing = parseIsoDate(invoiceClosingDate);
+  return toIsoDate(clampDay(closing.getUTCFullYear(), closing.getUTCMonth() + dueMonthOffset, dueDay));
+}
+
 export function cardInstallmentDates(purchaseDate: string, closingDay: number, dueDay: number, count: number): string[] {
   const purchase = parseIsoDate(purchaseDate);
   if (!Number.isInteger(count) || count < 1 || count > 48) throw new TypeError("Quantidade de parcelas inválida.");

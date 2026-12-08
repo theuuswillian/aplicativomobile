@@ -72,12 +72,17 @@ test("lançamentos mostram os novos logos e o botão Novo lançamento fica no ca
   await navigate(page, "lancamentos");
   const section = page.locator("#gastos-lancamentos");
   await expect(section).toBeVisible();
+  // A massa de teste é de novembro de 2026; "Todos os meses" mostra a lista inteira.
+  await section.getByRole("button", { name: "Todos os meses" }).click();
   const heading = section.locator(".transactions-heading");
   await expect(heading.getByText("Lançamentos", { exact: true })).toBeVisible();
   await expect(heading.getByRole("button", { name: "Novo lançamento" })).toBeVisible();
   for (const slug of ["vivo", "claro", "tim", "smartfit", "mercadolivre", "gol"]) {
     const logo = section.locator(`img.merchant-logo[src="/merchants/${slug}.svg"]`).first();
     await expect(logo, slug).toBeVisible();
+    // O logo usa loading="lazy": fora da dobra o WebKit não o carrega até rolar
+    // até ele (os últimos da lista ficam abaixo da dobra no iPhone).
+    await logo.scrollIntoViewIfNeeded();
     await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: slug }).toBe(true);
   }
   await heading.evaluate((element) => element.scrollIntoView({ block: "center" }));

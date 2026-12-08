@@ -95,10 +95,11 @@ test("zona de perigo: fica entre privacidade e sair, explica o que é apagado e 
   await expect(page.locator(".overview-balance-value")).toBeVisible();
   await navigate(page, "ajustes");
 
-  // Ordem em Ajustes: "Dados, backup e privacidade" → "Zona de perigo" → "Sair da conta".
+  // Ordem em Ajustes: "Dados e privacidade" → "Zona de perigo" → "Sair da conta".
   const order = await page.locator("#conta").evaluate((section) => {
-    const privacy = [...section.querySelectorAll("summary")].find((node) => node.textContent?.includes("Dados, backup e privacidade"));
-    const danger = [...section.querySelectorAll("h3")].find((node) => node.textContent?.includes("Zona de perigo"));
+    const headings = [...section.querySelectorAll("h2, h3")];
+    const privacy = headings.find((node) => node.textContent?.includes("Dados e privacidade"));
+    const danger = headings.find((node) => node.textContent?.includes("Zona de perigo"));
     const signOut = [...section.querySelectorAll("button")].find((node) => node.textContent?.includes("Sair da conta"));
     const before = (a?: Element, b?: Element) => Boolean(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
     return { privacyBeforeDanger: before(privacy, danger), dangerBeforeSignOut: before(danger, signOut) };
@@ -149,6 +150,8 @@ test("apagar todos os dados: confirma com APAGAR e volta para a Visão geral vaz
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toBeVisible();
   await navigate(page, "lancamentos");
+  // A massa inclui o dia anterior, que pode cair no mês anterior no dia 1º.
+  await page.locator("#gastos-lancamentos").getByRole("button", { name: "Todos os meses" }).click();
   await expect(page.locator("#gastos-lancamentos .transaction-list li")).toHaveCount(TRANSACTIONS.length);
 
   const dialog = await openResetDialog(page);
@@ -188,6 +191,8 @@ test("apagar todos os dados: falha no servidor mantém o diálogo aberto e os da
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await navigate(page, "lancamentos");
+  // A massa inclui o dia anterior, que pode cair no mês anterior no dia 1º.
+  await page.locator("#gastos-lancamentos").getByRole("button", { name: "Todos os meses" }).click();
   await expect(page.locator("#gastos-lancamentos .transaction-list li")).toHaveCount(TRANSACTIONS.length);
   await expect(page.getByText("Padaria Pão Quente")).toBeVisible();
 });

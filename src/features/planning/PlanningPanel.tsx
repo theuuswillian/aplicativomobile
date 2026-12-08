@@ -105,7 +105,7 @@ export function PlanningPanel({
             </FormGrid></FormSheet>
           </li>;
         })}</ul>}
-        <p className="helper-text m-0">O valor planejado por mês não conta como dinheiro guardado.</p>
+        <p className="helper-text m-0">O valor planejado por mês não conta como dinheiro guardado. Já as metas de rendimento — despesas mensais pagas pela renda dos investimentos, como a conta de luz — ficam na aba Investimentos, na seção Metas de rendimentos.</p>
       </section>
       {signedIn && supabaseClient && sessionUserId && <ReceivablesPanel key={`receivables-${dataResetVersion}`} client={supabaseClient} userId={sessionUserId} accounts={accounts} onNotice={onNotice} onLedgerChange={onLedgerChange} />}
     </section>
