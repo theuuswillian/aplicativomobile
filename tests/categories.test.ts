@@ -58,8 +58,10 @@ describe("categorias padrão", () => {
     const app = readFileSync(resolve(process.cwd(), "src/App.tsx"), "utf8");
     // Dois seletores vivem no painel extraído de gastos (orçamentos e recorrências).
     const planning = readFileSync(resolve(process.cwd(), "src/features/spending/GastosPlanningPanel.tsx"), "utf8");
+    // Um seletor vive no painel extraído da conta (leitura de comprovante).
+    const account = readFileSync(resolve(process.cwd(), "src/features/settings/AccountPanel.tsx"), "utf8");
     expect(app).not.toContain("gastos-categorias");
     expect(app).not.toMatch(/<label>Categoria<select/);
-    expect(((app.match(/<CategoryCombobox/g) ?? []).length) + ((planning.match(/<CategoryCombobox/g) ?? []).length)).toBeGreaterThanOrEqual(4);
+    expect(((app.match(/<CategoryCombobox/g) ?? []).length) + ((planning.match(/<CategoryCombobox/g) ?? []).length) + ((account.match(/<CategoryCombobox/g) ?? []).length)).toBeGreaterThanOrEqual(4);
   });
 });
