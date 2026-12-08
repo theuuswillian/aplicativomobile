@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Bell, BellRing, CalendarClock, Coins, History, CreditCard, Landmark, MessageCircle, Pause, Pencil, PiggyBank, Play, Plus, Radar, Repeat, Trash2, TrendingUp, Upload, X } from "lucide-react";
+import { Bell, BellRing, CalendarClock, Coins, History, MessageCircle, Pause, Pencil, PiggyBank, Play, Plus, Radar, Repeat, Trash2, TrendingUp, Upload, X } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { formatDateBR, isIsoDate, isIsoMonth, todayInBrazil } from "./lib/date";
 import { decimalToBrlInput, decimalToCents, formatBrlInput, parseBrlAmount, receiptAmountToBrlInput, toCents } from "./lib/money";
@@ -10,7 +10,7 @@ import { errorMessage, authErrorMessage } from "./lib/errors";
 import { coreLoadMessage, optionalModuleHint, type CoreModule, type OptionalModule } from "./lib/load-status";
 import { formatCents } from "./lib/format";
 import { absCents, flowCents } from "./lib/money-parts";
-import { BANK_CATALOG, findBank, findBankByCode, findBankByName } from "./data/bank-catalog";
+import { findBank } from "./data/bank-catalog";
 import { planDefaultCategorySync, suggestCategoryIcon, type CategoryKind } from "./data/default-categories";
 import { isKnownCategoryIcon } from "./components/categories/category-icons";
 import { CategoryCombobox, type ComboCategory } from "./components/categories/CategoryCombobox";
@@ -21,7 +21,7 @@ import { readFinancialSnapshot, saveFinancialSnapshot, type FinancialSnapshotDat
 import { generateOccurrences } from "./domain/recurrence";
 import { calculateInvestmentSummary, normalizeManualReferencePrice, type InvestmentOperation } from "./domain/investments";
 import { parseCsvStatement, parseOfxStatement, planImportBatch } from "./domain/imports";
-import { calculateAccountBalance, calculateCardCommittedLimitCents, calculateInvoice, invoiceDueDate, type InvoicePayment, type LedgerEntry } from "./domain/finance";
+import { calculateAccountBalance, calculateCardCommittedLimitCents, calculateInvoice, type InvoicePayment, type LedgerEntry } from "./domain/finance";
 import type { AccountBalanceRpcRow, AccountRow, BudgetRow, BudgetSpendRow, CardInvoiceInstallmentRow, CardInvoicePaymentRow, CardRow, CategoryRow, FinancialSummary, GoalContributionRow, GoalRow, ImportPreviewRow, IncomeEventRow, InvestmentAssetRow, InvestmentOperationRow, Profile, PushSubscriptionRow, RadarAlert, RadarFireRow, ReceiptDraft, ReceiptFileRow, RecurrenceRow, Theme, TransactionRow, WhatsappLinkState } from "./types/app";
 import { PlanningPanel } from "./features/planning/PlanningPanel";
 import { budgetDaysLeft, sortBudgetCards, summarizeBudgets } from "./features/budgets/budget-cards";
@@ -41,12 +41,12 @@ import { InvestmentClassCards } from "./features/investments/InvestmentClassCard
 import { alertPriceStatus } from "./features/investments/portfolio-cards";
 import { KIND_BY_ID, draftFromAsset, effectiveKind, isAssetClassCheckViolation, type InvestmentKind } from "./domain/investment-types";
 import { QuickEntryModal } from "./features/transactions/QuickEntryModal";
-import { TransactionsList, TransactionsSummary } from "./features/transactions/TransactionsScreen";
-import { AccountCard, CreditCardTile } from "./features/accounts/FinanceCards";
+import { TransactionsList } from "./features/transactions/TransactionsScreen";
+import { GastosAccountsPanel } from "./features/spending/GastosAccountsPanel";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MobileHeader } from "./components/layout/MobileHeader";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
-import { ActionsMenu, Badge, Button, DatePicker, FormActions, FormGrid, FormSheet, FormSubmit, RowItem, RowList, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, Money, SectionHeader, Skeleton, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
+import { ActionsMenu, Badge, Button, DatePicker, FormGrid, FormSheet, FormSubmit, RowItem, RowList, EmptyState, FileField, GoalProgress, InfoTip, ListSkeleton, Modal, Money, SectionHeader, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 import { CategoryIcon } from "./components/categories/CategoryIcon";
 
 const TRANSACTION_PAGE_SIZE = 30;
@@ -2274,85 +2274,69 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             />
             <section className="panel" id="gastos" hidden={activeTab !== "gastos"} aria-labelledby="accounts-title">
               <h2 id="accounts-title" className="sr-only">Gastos: lançamentos, contas, cartões e orçamentos</h2>
-              <TransactionsSummary hidden={gastosView !== "lancamentos"} loading={!dataLoaded} accountsCount={accounts.length} cardsCount={cards.length}
-                monthKey={transactionsMonth ?? ""} transactions={transactions} categories={categories} />
-              
-<div className="finance-totals grid grid-cols-3 gap-2" hidden={gastosView !== "contas"}>
-                <div className="grid gap-0.5 rounded-card border border-border-soft bg-card px-3 py-3 text-center shadow-surface">
-                  <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Quanto eu tenho</span>
-                  <Money className="text-body font-bold text-foreground" variant="figure" value={accounts.reduce((sum, item) => sum + (accountBalances[item.id] ?? Number(item.opening_balance)), 0)} masked={balancesHidden} />
-                </div>
-                <div className="grid gap-0.5 rounded-card border border-border-soft bg-card px-3 py-3 text-center shadow-surface">
-                  <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Quanto eu devo</span>
-                  <Money className="text-body font-bold text-foreground" variant="figure" value={openInvoicesTotal} masked={balancesHidden} />
-                </div>
-                <div className="grid gap-0.5 rounded-card border border-border-soft bg-card px-3 py-3 text-center shadow-surface">
-                  <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Limite livre</span>
-                  <Money className="text-body font-bold text-foreground" variant="figure" value={cards.reduce((sum, item) => sum + Number(item.credit_limit), 0) - Object.values(cardCommittedAmounts).reduce((sum, value) => sum + value, 0)} masked={balancesHidden} />
-                </div>
-              </div>
-              <section className="subpanel finance-management grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "contas"} id="gastos-contas" aria-labelledby="my-accounts-title">
-                <SectionHeader title="Minhas contas" titleId="my-accounts-title" icon={Landmark} caption={plural(accounts.length, "conta ativa", "contas ativas")}
-                  action={<strong className="management-total text-body font-semibold whitespace-nowrap text-foreground tabular-nums"><Money value={accounts.reduce((sum, item) => sum + (accountBalances[item.id] ?? Number(item.opening_balance)), 0)} masked={balancesHidden} /></strong>} />
- <FormSheet open={formSheet === "account"} onOpenChange={(open) => { if (open) setFormSheet("account"); else closeAccountForm(); }} icon={editingAccountId ? Pencil : Plus} label={editingAccountId ? "Editar conta" : "Adicionar conta"} title={editingAccountId ? "Editar conta" : "Adicionar conta"}><FormGrid onSubmit={(event)=>void createAccount(event)}>
-  <label>Nome da conta<input value={accountName} onChange={(event)=>setAccountName(event.target.value)} maxLength={100} placeholder="Ex.: Conta principal" required/></label>
-  <label>Banco ou instituição<select value={accountInstitutionKey} onChange={(event)=>setAccountInstitutionKey(event.target.value)}><option value="">Selecione o banco (opcional)</option>{BANK_CATALOG.map((bank)=><option key={bank.logoKey} value={bank.logoKey}>{bank.name}{bank.code?" · "+bank.code:""}</option>)}</select></label>
-  {accountInstitutionKey&&(()=>{const bank=findBank(accountInstitutionKey);return bank?<div className="bank-selected col-span-full flex items-center gap-3 rounded-control bg-elevated px-3 py-2 text-[13px]"><img className="bank-logo brand-tile size-7 rounded-lg" src={bank.logoPath} alt="" aria-hidden="true"/><strong className="text-foreground">{bank.name}</strong></div>:null;})()}
-  <label>Tipo<select value={accountType} onChange={(event)=>setAccountType(event.target.value)}><option value="checking">Conta corrente</option><option value="savings">Poupança</option><option value="cash">Dinheiro</option><option value="investment">Investimentos</option><option value="other">Outra</option></select></label>
-  <label>Saldo inicial (R$)<input inputMode="decimal" value={openingBalance} onChange={(event)=>setOpeningBalance(formatBrlInput(event.target.value))} placeholder="0,00" required/></label>
-  <FormActions><Button variant="primary" type="submit" disabled={busy}>{busy?"Salvando…":editingAccountId?"Salvar alterações":"Adicionar conta"}</Button>{editingAccountId&&<Button variant="quiet" onClick={closeAccountForm}>Cancelar</Button>}</FormActions>
- </FormGrid></FormSheet>
-                {!dataLoaded ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">{[0, 1].map((key) => <Skeleton key={key} height={176} radius={14} />)}</div>
-                  : accounts.length === 0 ? <EmptyState icon={Landmark} title="Nenhuma conta ainda" compact>Cadastre sua primeira conta para começar.</EmptyState>
-                  : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{accounts.map((account) => <AccountCard key={account.id} account={account}
-                    bank={findBank(account.institution_logo_key) ?? findBankByCode(account.institution_code)} balance={accountBalances[account.id] ?? Number(account.opening_balance)}
-                    balancesHidden={balancesHidden} busy={busy} onEdit={() => beginAccountEdit(account)} onDelete={() => void archiveAccount(account)} />)}</div>}
-              </section>
-
-              <section className="subpanel finance-management grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" hidden={gastosView !== "contas"} id="gastos-cartoes" aria-labelledby="cards-title">
-                <SectionHeader title="Meus cartões" titleId="cards-title" icon={CreditCard} caption={plural(cards.length, "cartão ativo", "cartões ativos")}
-                  action={<strong className="management-total text-body font-semibold whitespace-nowrap text-foreground tabular-nums"><Money value={cards.reduce((sum, item) => sum + Number(item.credit_limit), 0)} masked={balancesHidden} /> <span className="font-normal text-muted-foreground">em limites</span></strong>} />
- <FormSheet open={formSheet === "card"} onOpenChange={(open) => { if (open) setFormSheet("card"); else closeCardForm(); }} icon={editingCardId ? Pencil : Plus} label={editingCardId ? "Editar cartão" : "Adicionar cartão"} title={editingCardId ? "Editar cartão" : "Adicionar cartão"}><FormGrid onSubmit={(event)=>void createCard(event)}>
-  <label>Nome do cartão<input value={cardName} onChange={(event)=>setCardName(event.target.value)} maxLength={100} placeholder="Ex.: Cartão principal" required/></label><label>Instituição<input list="card-institution-options" value={cardInstitution} onChange={(event)=>setCardInstitution(event.target.value)} maxLength={120} placeholder="Banco ou instituição (ex.: Itaú, DM)" required/><datalist id="card-institution-options">{BANK_CATALOG.map((bank)=><option key={bank.slug} value={bank.name}/>)}<option value="DM"/></datalist></label><label>Bandeira<select value={cardBrand} onChange={(event)=>setCardBrand(event.target.value)} required><option value="">Selecione a bandeira</option><option>Visa</option><option>Mastercard</option><option>Elo</option><option>American Express</option><option>Hipercard</option><option>Diners Club</option><option>Discover</option><option>JCB</option><option>UnionPay</option><option value="Sem bandeira">Sem bandeira</option></select></label>
-  <label>Últimos 4 dígitos<input inputMode="numeric" autoComplete="off" value={cardLastFour} onChange={(event)=>setCardLastFour(event.target.value.replace(/\D/g,"").slice(0,4))} pattern="[0-9]{4}" maxLength={4} required/></label>
-  <label>Limite (R$)<input inputMode="decimal" value={cardLimit} onChange={(event)=>setCardLimit(formatBrlInput(event.target.value))} required/></label><label>Fechamento<input type="number" min="1" max="31" value={cardClosingDay} onChange={(event)=>setCardClosingDay(event.target.value)} required/></label><label>Vencimento<input type="number" min="1" max="31" value={cardDueDay} onChange={(event)=>setCardDueDay(event.target.value)} required/></label>
-  <FormActions><Button variant="primary" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</Button>{editingCardId&&<Button variant="quiet" onClick={closeCardForm}>Cancelar</Button>}</FormActions>
- </FormGrid></FormSheet>
-                {!dataLoaded ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true"><Skeleton height={300} radius={14} /></div>
-                  : cards.length === 0 ? <EmptyState icon={CreditCard} title="Nenhum cartão cadastrado" compact>Cadastre um cartão para acompanhar limite e faturas.</EmptyState>
-                  : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cards.map((card) => {
-                    const issuer = findBankByName(card.institution_name) ?? findBankByName(card.name);
-                    const isDmIssuer = /\bdm\b|dmcard/i.test(card.institution_name) || /\bdm\b|dmcard/i.test(card.name);
-                    const invoicePaymentsForCard = invoicePayments.filter((item) => item.card_id === card.id && item.invoice_closing_date === invoiceClosingDate).map((item) => ({ amountCents: Number(decimalToCents(item.amount)), date: item.payment_date, accountId: item.account_id }));
-                    const cardInvoice = calculateInvoice(card.id, card.closing_day, card.due_day, cardInvoiceEntries, invoiceClosingDate, invoicePaymentsForCard, todayInBrazil());
-                    return <CreditCardTile key={card.id} card={card} used={cardCommittedAmounts[card.id] ?? 0} balancesHidden={balancesHidden} busy={busy}
-                      issuerLogo={isDmIssuer ? { src: "https://www.vocedm.com.br/portal/wp-content/uploads/2025/06/logo_main_white_small-1.svg", alt: "DM" } : issuer ? { src: issuer.logoPath, alt: `Logo ${issuer.name}` } : null}
-                      invoiceClosingLabel={formatDateBR(invoiceClosingDate)} invoiceRemaining={cardInvoice.remainingCents / 100}
-                      invoiceTotal={cardInvoice.totalCents / 100} invoicePaid={cardInvoice.paidCents / 100} invoiceStatus={cardInvoice.status}
-                      invoiceDueLabel={formatDateBR(invoiceDueDate(invoiceClosingDate, card.closing_day, card.due_day))}
-                      canPayInvoice={accounts.some((account) => account.account_type !== "investment")} invoiceFormOpen={invoicePaymentOpenCardId === card.id}
-                      onPayInvoice={() => { setInvoicePaymentCardId(card.id); setInvoicePaymentOpenCardId((current) => current === card.id ? null : card.id); setInvoicePaymentAmount(formatBrlInput(String(cardInvoice.remainingCents / 100))); }}
-                      onEdit={() => beginCardEdit(card)} onDelete={() => void archiveCard(card)}
-                      invoiceForm={<form className="finance-inline-invoice-form grid min-w-0 gap-3 border-t border-border pt-3" onSubmit={(event)=>void registerInvoicePayment(event)}><DatePicker label="Fechamento da fatura" value={invoiceClosingDate} onChange={(value) => { if (value) setInvoiceClosingDate(value); }} required /><label>Conta para pagamento<select value={invoicePaymentAccountId} onChange={(event)=>setInvoicePaymentAccountId(event.target.value)} required><option value="">Selecione a conta</option>{accounts.filter((account)=>account.account_type!=="investment").map((account)=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label><label>Valor a pagar (R$)<input inputMode="decimal" value={invoicePaymentAmount} onChange={(event)=>setInvoicePaymentAmount(formatBrlInput(event.target.value))} placeholder="0,00" required/></label><DatePicker label="Data do pagamento" max={todayInBrazil()} value={invoicePaymentDate} onChange={(value) => setInvoicePaymentDate(value)} required /><div className="flex flex-wrap gap-2"><Button variant="primary" type="submit" className="min-h-11 flex-1 lg:min-h-10" disabled={busy||!invoicePaymentAccountId}>Confirmar pagamento</Button><Button variant="quiet" className="min-h-11 lg:min-h-9" onClick={()=>setInvoicePaymentOpenCardId(null)}>Cancelar</Button></div></form>} />;
-                  })}</div>}
-                <p className="helper-text m-0">Pagar a fatura baixa o valor da conta escolhida e libera o limite, sem duplicar despesas.</p>
-                {invoicePayments.length > 0 && <div className="grid gap-2">
-                  <h3 className="m-0 text-body font-semibold text-foreground">Pagamentos de fatura</h3>
-                  <ul className="invoice-payment-list m-0 grid list-none p-0">{invoicePayments.slice(0, 8).map((payment) => {
-                    const card = cards.find((item) => item.id === payment.card_id);
-                    const account = accounts.find((item) => item.id === payment.account_id);
-                    return <li key={payment.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0">
-                      <span className="grid min-w-0 flex-1 gap-0.5">
-                        <strong className="truncate text-body font-medium text-foreground">{card?.name ?? "Cartão"} · fatura fechada em {formatDateBR(payment.invoice_closing_date)}</strong>
-                        <small className="truncate text-caption text-muted-foreground">Pago em {formatDateBR(payment.payment_date)} pela conta {account?.name ?? "arquivada"}</small>
-                      </span>
-                      <Money value={payment.amount} className="shrink-0 text-body text-foreground" />
-                      <ActionsMenu label={`Ações do pagamento da fatura ${card?.name ?? "do cartão"} de ${formatDateBR(payment.payment_date)}`} disabled={busy} className="my-0 mr-[-10px]"
-                        items={[{ label: "Excluir pagamento", icon: Trash2, destructive: true, onSelect: () => void deleteInvoicePayment(payment) }]} />
-                    </li>;
-                  })}</ul>
-                </div>}
-              </section>
+              <GastosAccountsPanel
+                gastosView={gastosView}
+                dataLoaded={dataLoaded}
+                busy={busy}
+                balancesHidden={balancesHidden}
+                accounts={accounts}
+                cards={cards}
+                transactions={transactions}
+                categories={categories}
+                transactionsMonth={transactionsMonth}
+                accountBalances={accountBalances}
+                cardCommittedAmounts={cardCommittedAmounts}
+                openInvoicesTotal={openInvoicesTotal}
+                cardInvoiceEntries={cardInvoiceEntries}
+                invoicePayments={invoicePayments}
+                invoiceClosingDate={invoiceClosingDate}
+                setInvoiceClosingDate={setInvoiceClosingDate}
+                invoicePaymentOpenCardId={invoicePaymentOpenCardId}
+                setInvoicePaymentOpenCardId={setInvoicePaymentOpenCardId}
+                setInvoicePaymentCardId={setInvoicePaymentCardId}
+                invoicePaymentAccountId={invoicePaymentAccountId}
+                setInvoicePaymentAccountId={setInvoicePaymentAccountId}
+                invoicePaymentAmount={invoicePaymentAmount}
+                setInvoicePaymentAmount={setInvoicePaymentAmount}
+                invoicePaymentDate={invoicePaymentDate}
+                setInvoicePaymentDate={setInvoicePaymentDate}
+                formSheet={formSheet}
+                setFormSheet={setFormSheet}
+                editingAccountId={editingAccountId}
+                editingCardId={editingCardId}
+                accountName={accountName}
+                setAccountName={setAccountName}
+                accountInstitutionKey={accountInstitutionKey}
+                setAccountInstitutionKey={setAccountInstitutionKey}
+                accountType={accountType}
+                setAccountType={setAccountType}
+                openingBalance={openingBalance}
+                setOpeningBalance={setOpeningBalance}
+                cardName={cardName}
+                setCardName={setCardName}
+                cardInstitution={cardInstitution}
+                setCardInstitution={setCardInstitution}
+                cardBrand={cardBrand}
+                setCardBrand={setCardBrand}
+                cardLastFour={cardLastFour}
+                setCardLastFour={setCardLastFour}
+                cardLimit={cardLimit}
+                setCardLimit={setCardLimit}
+                cardClosingDay={cardClosingDay}
+                setCardClosingDay={setCardClosingDay}
+                cardDueDay={cardDueDay}
+                setCardDueDay={setCardDueDay}
+                onCreateAccount={createAccount}
+                onCreateCard={createCard}
+                onCloseAccountForm={closeAccountForm}
+                onCloseCardForm={closeCardForm}
+                onBeginAccountEdit={beginAccountEdit}
+                onArchiveAccount={archiveAccount}
+                onBeginCardEdit={beginCardEdit}
+                onArchiveCard={archiveCard}
+                onRegisterInvoicePayment={registerInvoicePayment}
+                onDeleteInvoicePayment={deleteInvoicePayment}
+              />
               <section className={"subpanel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6"} hidden={gastosView !== "planejar"} id="gastos-orcamentos" aria-labelledby="budgets-title" aria-busy={!dataLoaded || undefined}>
                 <SectionHeader title="Orçamentos do mês" titleId="budgets-title" icon={PiggyBank} caption={<span className="first-letter:uppercase">{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(`${currentBudgetMonthStart}T12:00:00`))}</span>} />
                 <FormSheet {...sheet("budget")} label="Definir orçamento" title="Definir orçamento"><FormGrid onSubmit={(event) => void saveBudget(event)}>
