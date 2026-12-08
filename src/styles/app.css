@@ -12,11 +12,12 @@ html {
   max-width: 100%;
   overflow-x: clip;
   /* Mesmo valor de --bg-app: evita faixa clara no overscroll do iOS. */
-  background: #09090b;
+  background: #050505;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-html:has(.app-shell[data-theme="light"]) { background: #f4f4f5; }
+html[data-theme="light"] { background: #f4f4f5; }
+html[data-theme="dark"] { background: #050505; }
 body, #root { width: 100%; max-width: 100%; min-height: 100vh; min-height: 100dvh; margin: 0; }
 body { min-width: 320px; }
 [hidden] { display: none !important; }
@@ -34,7 +35,7 @@ body { min-width: 320px; }
   font-variant-numeric: tabular-nums;
 }
 .app-shell h1, .app-shell h2, .app-shell h3, .app-shell p { margin: 0; }
-.app-shell h1, .app-shell h2, .app-shell h3 { color: var(--text-primary); letter-spacing: -.01em; line-height: 1.25; }
+.app-shell h1, .app-shell h2, .app-shell h3 { color: var(--text-primary); font-family: Sora, Manrope, ui-sans-serif, system-ui, sans-serif; letter-spacing: -.02em; line-height: 1.25; }
 .app-shell h2, .app-shell h3 { font-size: var(--text-lg); font-weight: 600; }
 .app-shell a { color: var(--accent-primary); }
 .app-shell img { max-width: 100%; }
@@ -81,7 +82,7 @@ body { min-width: 320px; }
 .primary-button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: var(--button-height); padding: 0 var(--space-4);
-  border-radius: var(--radius-control); font-size: var(--text-md); font-weight: 600; line-height: 1.2;
+  border-radius: var(--radius-pill); font-size: var(--text-md); font-weight: 600; line-height: 1.2;
   padding-block: 8px; text-align: center; cursor: pointer; text-decoration: none;
   transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 }
@@ -222,9 +223,9 @@ body { min-width: 320px; }
 .segmented button:hover { color: var(--text-primary); }
 .segmented button.active { background: var(--bg-elevated); color: var(--text-primary); }
 
-/* Toast */
+/* Aviso: nunca fixo cobrindo conteúdo — no mobile fica acima da barra inferior e some sozinho (JS). */
 .toast {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); z-index: 60;
+  position: fixed; left: 50%; bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 16px); z-index: 60;
   display: flex; align-items: center; gap: var(--space-3);
   width: min(calc(100% - 24px), 440px); padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
@@ -351,8 +352,8 @@ body { min-width: 320px; }
 /* ===================== Ajustes ===================== */
 
 .recovery-form { padding: var(--space-4); border: 1px solid var(--accent-primary); border-radius: var(--radius-card); }
-.assistant-answer { padding: var(--space-4); border-radius: var(--radius-control); background: var(--bg-app); color: var(--text-primary); white-space: pre-wrap; }
-.receipt-preview { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-app); }
+.assistant-answer { padding: var(--space-4); border-radius: var(--radius-control); background: var(--bg-surface); color: var(--text-primary); white-space: pre-wrap; }
+.receipt-preview { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-surface); }
 .receipt-preview ul { margin: 0; padding-left: 18px; color: var(--warning); font-size: var(--text-sm); }
 
 /* ===================== Breakpoints ===================== */
@@ -426,24 +427,73 @@ body { min-width: 320px; }
 .file-field input[type="file"]:focus-visible + .file-field-control { border-color: var(--accent-primary); box-shadow: 0 0 0 3px var(--accent-primary-soft); }
 .file-field.is-disabled .file-field-control { cursor: not-allowed; opacity: .6; }
 
-/* ---------- Contas e cartões: cartão visual 16:9 (variante 3) ---------- */
-.finance-visual-card { color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 12px 28px rgb(0 0 0 / 28%); }
-.finance-visual-card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 85% 0%, rgb(255 255 255 / 16%), transparent 55%); pointer-events: none; }
-.finance-visual-card--visa { background: linear-gradient(135deg, #1a1f71, #27408b 55%, #1e40af); }
-.finance-visual-card--mastercard { background: linear-gradient(135deg, #7f1d1d, #b91c1c 55%, #ea580c); }
-.finance-visual-card--elo { background: linear-gradient(135deg, #422006, #a16207 60%, #ca8a04); }
-.finance-visual-card--amex { background: linear-gradient(135deg, #0c2d48, #14567e 55%, #1d6fb8); }
-.finance-visual-card--hipercard { background: linear-gradient(135deg, #7c2d12, #c2410c 55%, #ea580c); }
-.finance-visual-card--dinersclub { background: linear-gradient(135deg, #1e293b, #334155 55%, #475569); }
-.finance-visual-card--discover { background: linear-gradient(135deg, #3b0764, #7e22ce 55%, #a855f7); }
-.finance-visual-card--jcb { background: linear-gradient(135deg, #0f2a43, #1d4ed8 55%, #3b82f6); }
-.finance-visual-card--unionpay { background: linear-gradient(135deg, #1e3a8a, #0369a1 55%, #0284c7); }
-.finance-visual-card--generic { background: linear-gradient(135deg, #27272a, #3f3f46 55%, #52525b); }
+/* ---------- Contas e cartões: cartão visual 16:9 — UM só visual preto para todas as bandeiras ---------- */
+.finance-visual-card { color: #fff; background: var(--finance-card-bg); box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 12px 28px rgb(0 0 0 / 28%); }
 .finance-visual-chip { display: block; width: 44px; height: 32px; border-radius: 6px; background: linear-gradient(135deg, #fde68a, #d4af37 60%, #f59e0b); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); }
 .finance-visual-card .finance-card-brand-mark, .finance-visual-card .finance-card-brand-mark span { color: #fff; }
 
-/* ---------- Conexões: cartões de canal (variante 3) ---------- */
-.channel-card { border-top-width: 3px; }
-.channel-card--whatsapp { border-top-color: #059669; }
-.channel-card--push { border-top-color: #d97706; }
-.channel-card--imports { border-top-color: #0284c7; }
+/* ===================== Repaginação all black + verde ===================== */
+
+/* Barra inferior (mobile): 5 destinos, ativo verde com bolinha. Só existe abaixo de 1024px. */
+.bottom-nav {
+  position: fixed; right: 0; bottom: 0; left: 0; z-index: 50;
+  display: flex; align-items: stretch;
+  height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-nav);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.bottom-nav button {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 0; background: none; color: var(--text-muted); cursor: pointer;
+  font-size: 10.5px; font-weight: 700; line-height: 1;
+}
+.bottom-nav button[aria-current="page"] { color: var(--accent-primary); }
+.bottom-nav button .bottom-nav-dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.bottom-nav button[aria-current="page"] .bottom-nav-dot { background: var(--accent-primary); }
+@media (min-width: 1024px) {
+  .bottom-nav { display: none; }
+}
+
+/* Cartão-manchete do briefing do Pierre: verde sólido, texto quase-preto, igual nos dois temas. */
+.briefing-card {
+  display: grid; gap: var(--space-3); min-width: 0;
+  padding: var(--space-5); border-radius: 22px;
+  background: #10b981; color: #09090b;
+  box-shadow: 0 14px 30px rgb(16 185 129 / 22%);
+}
+.briefing-card .briefing-label {
+  color: rgb(9 9 11 / 70%); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+}
+.briefing-card h2 {
+  color: #09090b; font-family: Sora, Manrope, ui-sans-serif, system-ui, sans-serif;
+  font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.28;
+}
+.briefing-card .briefing-proof { color: rgb(9 9 11 / 85%); font-size: 13.5px; line-height: 1.5; }
+.briefing-card .briefing-bar { height: 8px; overflow: hidden; border-radius: 999px; background: rgb(9 9 11 / 25%); }
+.briefing-card .briefing-bar > span { display: block; height: 100%; border-radius: inherit; background: #09090b; }
+.briefing-card .briefing-bar-label { display: flex; justify-content: space-between; gap: var(--space-2); color: #09090b; font-size: 12px; font-weight: 800; }
+.briefing-card .briefing-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 10px 16px; border: 0; border-radius: 999px;
+  background: #ffffff; color: #09090b; font-size: 13.5px; font-weight: 800; cursor: pointer; text-decoration: none;
+}
+
+/* Atalhos redondos da home: círculo 52px com fundo verde-suave. */
+.briefing-shortcut { display: grid; justify-items: center; gap: 6px; min-width: 0; border: 0; background: none; cursor: pointer; color: var(--text-primary); font-size: 11px; font-weight: 700; text-align: center; }
+.briefing-shortcut > span:first-child {
+  display: grid; width: 52px; height: 52px; place-items: center; border-radius: 50%;
+  background: var(--accent-primary-soft); color: var(--accent-on-soft);
+}
+
+/* Linhas de "O que importa hoje": bolinha + título + detalhe. */
+.briefing-item { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; padding: var(--space-2) 0; }
+.briefing-item + .briefing-item { border-top: 1px solid var(--border-subtle); }
+.briefing-item .briefing-dot { flex: 0 0 auto; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; }
+.briefing-dot--danger { background: var(--negative); }
+.briefing-dot--warning { background: var(--warning); }
+.briefing-dot--positive { background: var(--positive); }
+.briefing-dot--neutral { background: var(--text-muted); }
+.briefing-item strong { display: block; font-size: 14px; font-weight: 700; }
+.briefing-item small { display: block; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }

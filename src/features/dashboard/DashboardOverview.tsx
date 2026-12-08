@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { TransactionGlyph } from "../../components/transactions/TransactionGlyph";
-import { ArrowDownLeft, ArrowUpRight, BarChart3, CalendarClock, ChevronLeft, ChevronRight, CreditCard, Landmark, PieChart, PiggyBank, Plus, ReceiptText, Target, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, BarChart3, CalendarClock, Check, ChevronLeft, ChevronRight, Clock, CreditCard, Landmark, ListChecks, PieChart, PiggyBank, Plus, ReceiptText, Target, TrendingUp, Wallet } from "lucide-react";
 import type { AccountRow, BudgetRow, BudgetSpendRow, CardRow, CategoryRow, GoalRow, TransactionRow } from "../../types/app";
 import { CategoryIcon } from "../../components/categories/CategoryIcon";
 import { formatBRL, decimalToCents } from "../../lib/money";
 import { flowCents } from "../../lib/money-parts";
 import { formatDateBR, isIsoMonth } from "../../lib/date";
 import { formatCents, formatCompactCurrency } from "../../lib/format";
+import type { Briefing, BriefingTone } from "./briefing";
 import { expensesByCategory, monthKeyOf, monthLabel, monthlyFlow, monthTotals, nextMonthKey, percentChange, plannedMonthTotals, previousMonthKey, trendSeries } from "../../lib/finance-metrics";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { cn } from "../../lib/utils";
@@ -29,7 +30,11 @@ type DashboardOverviewProps = {
   goals: readonly GoalRow[];
   budgets?: readonly BudgetRow[];
   budgetSpend?: readonly BudgetSpendRow[];
+  /** Manchete do dia calculada no App com dados reais (null enquanto carrega). */
+  briefing?: Briefing | null;
+  onBriefingAction?: (action: Briefing["cta"]["action"]) => void;
   onOpenBudgets?: () => void;
+  onOpenReceivables?: () => void;
   investedBrl: number;
   investedUsd: number;
   onNewTransaction: (kind: "income" | "expense" | "transfer") => void;
@@ -105,6 +110,91 @@ function SummarySkeleton({ rows }: { rows: number }) {
   </div>)}</div>;
 }
 
+const BRIEFING_DOT_TONE: Record<BriefingTone, string> = {
+  danger: "briefing-dot--danger",
+  warning: "briefing-dot--warning",
+  positive: "briefing-dot--positive",
+  neutral: "briefing-dot--neutral",
+};
+
+/** Cartão-manchete do briefing do Pierre: verde sólido, texto quase-preto, número principal primeiro. */
+function BriefingCard({ briefing, dateLabel, onAction }: { briefing: Briefing; dateLabel: string; onAction?: (action: Briefing["cta"]["action"]) => void }) {
+  const coverage = briefing.coveragePercent;
+  return <article className="briefing-card lg:col-span-12" aria-labelledby="briefing-title">
+    <span className="briefing-label">Briefing de hoje · {dateLabel}</span>
+    <h2 id="briefing-title">{briefing.headline}</h2>
+    <p className="briefing-proof">{briefing.proof}</p>
+    {coverage !== null && <div className="grid gap-1.5">
+      <div className="briefing-bar" role="img" aria-label={`${coverage}% da fatura coberto`}><span style={{ width: `${Math.min(100, coverage)}%` }} /></div>
+      <div className="briefing-bar-label"><span>{coverage}% coberto</span><span>{Math.max(0, 100 - coverage)}% faltam</span></div>
+    </div>}
+    <div><button type="button" className="briefing-cta" onClick={() => onAction?.(briefing.cta.action)}>{briefing.cta.label}<ArrowRight size={16} strokeWidth={2.25} aria-hidden="true" /></button></div>
+  </article>;
+}
+
+/** 4 atalhos redondos da home: lançar, pagar fatura, horas extras e guardar. */
+function BriefingShortcuts({ onNewTransaction, onOpenAccounts, onOpenReceivables, onOpenGoals }: {
+  onNewTransaction: (kind: "income" | "expense" | "transfer") => void;
+  onOpenAccounts: () => void;
+  onOpenReceivables?: () => void;
+  onOpenGoals: () => void;
+}) {
+  const shortcuts = [
+    { label: "Lançar", icon: Plus, onClick: () => onNewTransaction("expense") },
+    { label: "Pagar fatura", icon: CreditCard, onClick: onOpenAccounts },
+    { label: "Horas extras", icon: Clock, onClick: onOpenReceivables },
+    { label: "Guardar", icon: Target, onClick: onOpenGoals },
+  ];
+  return <div className="grid grid-cols-4 gap-2 lg:col-span-12" role="group" aria-label="Atalhos rápidos">
+    {shortcuts.map(({ label, icon: Icon, onClick }) => <button key={label} type="button" className="briefing-shortcut" onClick={onClick}>
+      <span><Icon size={22} strokeWidth={1.75} aria-hidden="true" /></span>{label}
+    </button>)}
+  </div>;
+}
+
+/** "O que importa hoje": as linhas do briefing (orçamento, horas, a pagar, meta) num cartão só. */
+function WhatMattersCard({ briefing }: { briefing: Briefing }) {
+  if (briefing.items.length === 0) return null;
+  return <Card className="overview-what-matters lg:col-span-12" title="O que importa hoje" titleId="overview-what-matters-title" icon={ListChecks}
+    caption="Os números que pedem atenção agora.">
+    <ul className="m-0 list-none p-0">
+      {briefing.items.map((item) => <li key={item.title} className="briefing-item">
+        <span className={cn("briefing-dot", BRIEFING_DOT_TONE[item.tone])} aria-hidden="true" />
+        <span className="min-w-0"><strong>{item.title}</strong><small>{item.sub}</small></span>
+      </li>)}
+    </ul>
+  </Card>;
+}
+
+/** Primeiro uso guiado: 3 passos com marca de concluído; some quando os 3 estão feitos. */
+function FirstStepsCard({ hasAccount, hasTransaction, hasGoal, onOpenAccounts, onNewTransaction, onOpenGoals }: {
+  hasAccount: boolean;
+  hasTransaction: boolean;
+  hasGoal: boolean;
+  onOpenAccounts: () => void;
+  onNewTransaction: (kind: "income" | "expense" | "transfer") => void;
+  onOpenGoals: () => void;
+}) {
+  const steps = [
+    { done: hasAccount, label: "Criar sua primeira conta", action: "Adicionar conta", onClick: onOpenAccounts },
+    { done: hasTransaction, label: "Registrar o primeiro lançamento", action: "Registrar", onClick: () => onNewTransaction("expense") },
+    { done: hasGoal, label: "Criar sua primeira meta", action: "Criar meta", onClick: onOpenGoals },
+  ];
+  if (steps.every((step) => step.done)) return null;
+  return <Card className="overview-first-steps lg:col-span-12" title="Seus primeiros passos" titleId="overview-first-steps-title" icon={ListChecks}
+    caption="Complete os 3 para ver o briefing completo do seu dinheiro.">
+    <ul className="m-0 list-none p-0">
+      {steps.map((step) => <li key={step.label} className="flex min-w-0 items-center gap-3 border-t border-border py-2.5 first:border-t-0 first:pt-0 last:pb-0">
+        <span className={cn("grid size-7 shrink-0 place-items-center rounded-full", step.done ? "bg-positive-soft text-positive" : "bg-elevated text-muted-foreground")} aria-hidden="true">
+          {step.done ? <Check size={16} strokeWidth={2.5} /> : <span className="size-2 rounded-full bg-current" />}
+        </span>
+        <span className={cn("min-w-0 flex-1 text-body font-medium", step.done ? "text-muted-foreground line-through" : "text-foreground")}>{step.label}</span>
+        {!step.done && <Button variant="secondary" onClick={step.onClick}>{step.action}</Button>}
+      </li>)}
+    </ul>
+  </Card>;
+}
+
 /** Visão Geral: KPIs do mês, gráficos e listas resumidas. Somente leitura; não altera dados. */
 export function DashboardOverview(props: DashboardOverviewProps) {
   const { loading, balancesHidden, currentDate, accounts, accountBalances, cards, cardCommittedAmounts, transactions, categories, goals, investedBrl, investedUsd } = props;
@@ -173,6 +263,10 @@ export function DashboardOverview(props: DashboardOverviewProps) {
   </Card>;
 
   return <section className="overview-grid grid min-w-0 gap-2.5 lg:grid-cols-12 lg:gap-5" aria-label="Resumo financeiro">
+    {props.briefing && !loading && <BriefingCard briefing={props.briefing} dateLabel={formatDateBR(currentDate)} onAction={props.onBriefingAction} />}
+    {!loading && <BriefingShortcuts onNewTransaction={props.onNewTransaction} onOpenAccounts={props.onOpenAccounts} onOpenReceivables={props.onOpenReceivables} onOpenGoals={props.onOpenGoals} />}
+    {props.briefing && !loading && <WhatMattersCard briefing={props.briefing} />}
+    {!loading && <FirstStepsCard hasAccount={accounts.length > 0} hasTransaction={transactions.length > 0} hasGoal={goals.length > 0} onOpenAccounts={props.onOpenAccounts} onNewTransaction={props.onNewTransaction} onOpenGoals={props.onOpenGoals} />}
     {!isBlank && <MonthSelector selected={selectedMonthKey} current={currentMonthKey} onSelect={setSelectedMonthKey} />}
     {!isBlank && !loading && <Card className="overview-patrimony gap-2.5 p-3 lg:col-span-12 lg:gap-4 lg:p-6" title="Patrimônio total" titleId="overview-patrimony-title" icon={Landmark} caption={<span className="max-lg:hidden">Saldo das contas + investido · valores atuais</span>}>
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2">

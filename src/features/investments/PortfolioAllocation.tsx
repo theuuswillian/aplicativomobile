@@ -1,14 +1,16 @@
-import { PieChart } from "lucide-react";
+import { PieChart, Plus } from "lucide-react";
 import type { InvestmentAssetRow } from "../../types/app";
 import type { calculateInvestmentSummary } from "../../domain/investments";
 import { DonutChart } from "../../components/charts/DonutChart";
 import { CHART_PALETTE } from "../../components/charts/palette";
-import { EmptyState, Money } from "../../components/ui";
+import { Button, EmptyState, Money, SectionHeader } from "../../components/ui";
 import { KIND_BY_ID, effectiveKind } from "../../domain/investment-types";
 
 type PortfolioAllocationProps = {
   assets: readonly InvestmentAssetRow[];
   investmentSummary: (assetId: string) => ReturnType<typeof calculateInvestmentSummary>;
+  /** Abre o formulário de novo investimento (ação do estado vazio); sem ele, o vazio fica sem ação. */
+  onAddInvestment?: () => void;
 };
 
 type AllocationRow = { key: string; label: string; amount: number; hint?: string };
@@ -35,15 +37,15 @@ function AllocationGroup({ title, rows, currency }: { title: string; rows: Alloc
 }
 
 /** Distribuição da carteira por ativo e por classe, separada por moeda (sem conversão cambial). */
-export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllocationProps) {
+export function PortfolioAllocation({ assets, investmentSummary, onAddInvestment }: PortfolioAllocationProps) {
   const baseRows = assets.map((asset) => {
     const summary = investmentSummary(asset.id);
     const manualValue = asset.current_price != null ? Math.max(0, Number(asset.current_price) * summary.quantity) : 0;
     return { asset, amount: summary.quantity > 0 ? (manualValue > 0 ? manualValue : summary.costBasisCents / 100) : 0, estimated: asset.current_price == null };
   }).filter((item) => Number.isFinite(item.amount) && item.amount > 0);
 
-  return <div className="grid gap-4 rounded-card border border-border-soft bg-background p-4" aria-label="Distribuição da carteira">
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><strong className="text-section font-semibold text-foreground">Alocação da carteira</strong><span className="text-caption font-medium text-muted-foreground">Por ativo e classe</span></div>
+  return <div className="grid gap-4 rounded-card border border-border-soft bg-elevated p-4" aria-label="Distribuição da carteira">
+    <SectionHeader as="h3" title="Alocação da carteira" caption="Por ativo e classe" icon={PieChart} />
     {baseRows.length > 0 ? (["BRL", "USD"] as const).map((currency) => {
       const rows = baseRows.filter((item) => item.asset.currency === currency);
       if (!rows.length) return null;
@@ -53,9 +55,9 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
       const byClass = [...byClassMap.entries()].map(([key, amount]) => ({ key, label: KIND_BY_ID[key as keyof typeof KIND_BY_ID]?.label ?? key, amount }));
       const total = rows.reduce((sum, item) => sum + item.amount, 0);
       return <div className="grid gap-5" key={currency}>
-        <div className="portfolio-total @container grid gap-0.5 rounded-card border border-border bg-elevated p-4">
+        <div className="portfolio-total @container grid gap-0.5 rounded-card border border-border bg-card p-4">
           <span className="text-[13px] text-muted-foreground">Total na carteira · {currency}</span>
-          <strong className="text-[clamp(22px,8cqi,26px)] leading-tight tabular-nums text-foreground"><Money value={total} currency={currency} variant="figure" /></strong>
+          <strong className="text-[clamp(24px,8cqi,28px)] leading-tight tabular-nums text-foreground"><Money value={total} currency={currency} variant="figure" /></strong>
           <small className="text-[13px] text-muted-foreground">{rows.length} {rows.length === 1 ? "investimento com posição" : "investimentos com posição"}</small>
         </div>
         <ul className="portfolio-class-bars m-0 grid list-none gap-3 p-0" aria-label={`Distribuição por classe em ${currency}`}>
@@ -69,7 +71,7 @@ export function PortfolioAllocation({ assets, investmentSummary }: PortfolioAllo
         <AllocationGroup title="Por classe" rows={byClass} currency={currency} />
         <AllocationGroup title="Por ativo" rows={byAsset} currency={currency} />
       </div>;
-    }) : <EmptyState icon={PieChart} compact>Registre operações para visualizar a distribuição da carteira.</EmptyState>}
+    }) : <EmptyState icon={PieChart} compact title="Sem distribuição ainda" action={onAddInvestment ? <Button variant="primary" icon={Plus} onClick={onAddInvestment}>Adicionar investimento</Button> : undefined}>Registre operações para visualizar a distribuição da carteira.</EmptyState>}
     <p className="text-caption leading-relaxed text-muted-foreground">A distribuição usa preço de referência manual quando disponível; nos demais ativos, usa o custo investido. Valores em BRL e USD são separados para não misturar moedas. Não representa cotação de mercado nem rentabilidade atual.</p>
   </div>;
 }

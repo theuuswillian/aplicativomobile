@@ -5,7 +5,7 @@ import { categoryComparison, monthKeyOf, monthLabel, monthlyFlow, monthTotals, n
 import { formatBRL } from "../../lib/money";
 import { formatCompactCurrency, formatSignedPercent } from "../../lib/format";
 import { isIsoMonth } from "../../lib/date";
-import { Card, EmptyState, InfoTip, KpiCard, Money, ProgressBar, Tabs, TabsList, TabsTrigger } from "../../components/ui";
+import { Card, EmptyState, InfoTip, KpiCard, Money, ProgressBar, SectionHeader, Tabs, TabsList, TabsTrigger } from "../../components/ui";
 import { CategoryIcon } from "../../components/categories/CategoryIcon";
 import { CashflowChart } from "../../components/charts/CashflowChart";
 import { DonutChart } from "../../components/charts/DonutChart";
@@ -106,13 +106,9 @@ export function ReportsPanel({ hidden, currentDate, transactions, categories }: 
     { key: "net", label: "Resultado", current: current.net, previous: previous.net, higherIsBetter: true },
   ];
   return <section className="reports-panel grid min-w-0 gap-4 lg:gap-5" id="conta-relatorios" hidden={hidden} aria-labelledby="reports-title">
-    <header className="grid gap-1">
-      <h2 id="reports-title" className="m-0 flex items-center gap-1 text-section font-semibold tracking-tight text-foreground">
-        Relatório mensal
-        <InfoTip label="Sobre o relatório">Só entram lançamentos realizados; previstos ficam de fora. É informativo e não substitui extrato bancário ou documento fiscal.</InfoTip>
-      </h2>
-      <p className="m-0 text-[13px] text-muted-foreground">{selectedMonthName} · lançamentos realizados</p>
-    </header>
+    <SectionHeader title={<span className="inline-flex items-center gap-1.5">Relatório mensal
+      <InfoTip label="Sobre o relatório">Só entram lançamentos realizados; previstos ficam de fora. É informativo e não substitui extrato bancário ou documento fiscal.</InfoTip></span>}
+      titleId="reports-title" icon={BarChart3} caption={`${selectedMonthName} · lançamentos realizados`} />
     <MonthSelector selected={selectedMonthKey} current={currentMonthKey} onSelect={setSelectedMonthKey} />
     <div className="report-metrics grid gap-3 md:grid-cols-3" aria-label="Resumo executivo">
       <KpiCard label="Receitas do mês" icon={ArrowDownLeft}
@@ -128,7 +124,7 @@ export function ReportsPanel({ hidden, currentDate, transactions, categories }: 
         trend={netTrend !== null ? { percent: netTrend, higherIsBetter: true, caption: "vs. mês anterior" } : null}
         spark={netSpark} sparkLabel="Resultado dos últimos meses" />
     </div>
-    <Card className="report-comparison bg-background" title="Comparativo com o mês anterior" titleId="report-comparison-title" icon={Scale}
+    <Card className="report-comparison" title="Comparativo com o mês anterior" titleId="report-comparison-title" icon={Scale}
       caption={`${monthLabel(previousMonthKey(selectedMonthKey))} → ${selectedMonthName}`}>
       <ul className="m-0 grid list-none p-0">{totalsRows.map((row) => {
         const delta = row.current - row.previous;
@@ -144,7 +140,7 @@ export function ReportsPanel({ hidden, currentDate, transactions, categories }: 
         </li>;
       })}</ul>
     </Card>
-    <Card className="report-flow bg-background" title="Evolução mensal" titleId="report-flow-title" icon={BarChart3} caption={`Receitas e despesas realizadas · ${flowRange} meses`}
+    <Card className="report-flow" title="Evolução mensal" titleId="report-flow-title" icon={BarChart3} caption={`Receitas e despesas realizadas · ${flowRange} meses`}
       action={<Tabs value={flowRange} onValueChange={(value) => setFlowRange(value as FlowRange)} className="-mt-1 justify-self-end">
         <TabsList aria-label="Período da evolução mensal">
           <TabsTrigger value="6">6 meses</TabsTrigger>
@@ -156,7 +152,7 @@ export function ReportsPanel({ hidden, currentDate, transactions, categories }: 
         : <EmptyState icon={BarChart3} title="Sem movimentação realizada">O gráfico aparece quando houver receitas ou despesas realizadas.</EmptyState>}
     </Card>
     <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:gap-5">
-      <Card className="report-categories bg-background" title="Despesas por categoria" titleId="report-categories-title" icon={PieChart}
+      <Card className="report-categories" title="Despesas por categoria" titleId="report-categories-title" icon={PieChart}
         caption={`${expenseRows.length} com movimento · ${selectedMonthName}`}>
         {expenseComparison.length ? <>
           {expenseTotal > 0 && <div className="grid justify-items-center">
@@ -164,12 +160,12 @@ export function ReportsPanel({ hidden, currentDate, transactions, categories }: 
               centerValue={formatCompactCurrency(expenseTotal)} centerCaption="no mês" size={148} thickness={18} />
           </div>}
           <ul className="m-0 grid list-none p-0">{expenseComparison.map((item) => <CategoryComparisonRow key={item.id} item={item} total={expenseTotal} kind="expense" />)}</ul>
-        </> : <EmptyState icon={PieChart} compact>Ainda não há despesas realizadas por categoria em {selectedMonthName}.</EmptyState>}
+        </> : <EmptyState icon={PieChart} compact title="Sem despesas neste mês">Ainda não há despesas realizadas por categoria em {selectedMonthName}.</EmptyState>}
       </Card>
-      <Card className="report-income-categories bg-background" title="Receitas por categoria" titleId="report-income-categories-title" icon={ArrowDownLeft}
+      <Card className="report-income-categories" title="Receitas por categoria" titleId="report-income-categories-title" icon={ArrowDownLeft}
         caption={`${incomeComparison.filter((item) => item.current > 0).length} com movimento · ${selectedMonthName}`}>
         {incomeComparison.length ? <ul className="m-0 grid list-none p-0">{incomeComparison.map((item) => <CategoryComparisonRow key={item.id} item={item} total={incomeTotal} kind="income" />)}</ul>
-          : <EmptyState icon={ArrowDownLeft} compact>Ainda não há receitas realizadas por categoria em {selectedMonthName}.</EmptyState>}
+          : <EmptyState icon={ArrowDownLeft} compact title="Sem receitas neste mês">Ainda não há receitas realizadas por categoria em {selectedMonthName}.</EmptyState>}
       </Card>
     </div>
   </section>;

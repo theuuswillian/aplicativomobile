@@ -43,7 +43,7 @@ export function DataPrivacyCard({ busy, onExport, onDeleteAccount }: Props) {
     }
   }
 
-  return <Card className="settings-data-card bg-background" title="Dados e privacidade" titleId="settings-data-title" icon={ShieldCheck} caption="Exportação e exclusão da conta">
+  return <Card className="settings-data-card" title="Dados e privacidade" titleId="settings-data-title" icon={ShieldCheck} caption="Exportação e exclusão da conta">
     <div className="grid gap-1.5">
       <strong className="text-body font-semibold text-foreground">Exportar meus dados</strong>
       <p className="m-0 text-[13px] text-muted-foreground">Baixe uma cópia em JSON com seus lançamentos, contas, metas e investimentos. A exportação inclui metadados dos comprovantes; os arquivos podem ser abertos individualmente no histórico.</p>

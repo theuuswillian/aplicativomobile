@@ -36,7 +36,11 @@ import { KIND_BY_ID, draftFromAsset, effectiveKind, isAssetClassCheckViolation, 
 import { QuickEntryModal } from "./features/transactions/QuickEntryModal";
 import { GastosAccountsPanel } from "./features/spending/GastosAccountsPanel";
 import { Sidebar } from "./components/layout/Sidebar";
+import { BottomNav } from "./components/layout/BottomNav";
 import { MobileHeader } from "./components/layout/MobileHeader";
+import { ReceivablesPanel } from "./features/receivables/ReceivablesPanel";
+import { buildBriefing, type Briefing, type BriefingInput } from "./features/dashboard/briefing";
+import { monthKeyOf, monthLabel, monthTotals } from "./lib/finance-metrics";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
 import { Button, DatePicker, FormGrid, FormSubmit, Modal, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 
@@ -64,6 +68,18 @@ function normalizeBudgetSpend(data: unknown): BudgetSpendRow[] {
     category_id: typeof row?.category_id === "string" ? row.category_id : null,
     settled_amount: String(row?.settled_amount ?? 0),
   }));
+}
+
+/** Próximo vencimento (AAAA-MM-DD) de um dia de vencimento mensal, a partir de hoje (Brasil). */
+function nextDueDateISO(dueDay: number, todayISO: string): string {
+  const [year, month, day] = todayISO.split("-").map(Number);
+  const lastDayOf = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const dayThisMonth = Math.min(dueDay, lastDayOf(year, month));
+  if (day <= dayThisMonth) return `${year}-${String(month).padStart(2, "0")}-${String(dayThisMonth).padStart(2, "0")}`;
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const dayNextMonth = Math.min(dueDay, lastDayOf(nextYear, nextMonth));
+  return `${nextYear}-${String(nextMonth).padStart(2, "0")}-${String(dayNextMonth).padStart(2, "0")}`;
 }
 
 export default function App() {
@@ -113,6 +129,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [goals, setGoals] = useState<GoalRow[]>([]);
   /** true quando o banco já tem a coluna sort_order em goals (migração de ordenação aplicada). */
   const [goalsSortAvailable, setGoalsSortAvailable] = useState(false);
+  /** Resumo das horas extras para o briefing (consulta opcional; null quando a tabela não responde). */
+  const [overtimeSummary, setOvertimeSummary] = useState<{ pendingHours: number; pendingCents: number; convertedCents: number } | null>(null);
   const [goalContributions, setGoalContributions] = useState<GoalContributionRow[]>([]);
   const [investmentAssets, setInvestmentAssets] = useState<InvestmentAssetRow[]>([]);
   const [investmentOperations, setInvestmentOperations] = useState<InvestmentOperationRow[]>([]);
@@ -225,6 +243,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   /** Muda depois de "Apagar todos os dados" para remontar os painéis que carregam os próprios dados. */
   const [dataResetVersion, setDataResetVersion] = useState(0);
   const [coreLoadError, setCoreLoadError] = useState<string | null>(null);
+  /** O aviso de erro de carregamento some sozinho após 10s — nunca fica fixo cobrindo conteúdo. */
+  useEffect(() => {
+    if (!coreLoadError) return;
+    const timer = window.setTimeout(() => setCoreLoadError(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [coreLoadError]);
   const [unavailableModules, setUnavailableModules] = useState<readonly OptionalModule[]>([]);
   const retryLoad = () => { setCoreLoadError(null); setReloadToken((value) => value + 1); };
   const moduleUnavailable = (...modules: OptionalModule[]) => modules.some((module) => unavailableModules.includes(module));
@@ -259,6 +283,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     setAccountInstitutionKey(""); setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth(""); setGoalContributionAmounts({});
     setImportFormat("CSV"); setImportDestinationType("account"); setImportDestinationId(""); setImportFileName(""); setImportPreview([]);
     setBudgetSpend([]); setTransactions([]); setTxCategoryId(""); setBudgetCategoryId(""); setBudgetLimit("");
+    setOvertimeSummary(null);
     setRecurrenceCategoryId(""); setRecurrenceAccountId(""); setRecurrenceCardId(""); setRecurrenceName(""); setRecurrenceAmount(""); setRecurrenceEnd(""); setRecurrenceStart(todayInBrazil());
     setTxAccountId(""); setTxCardId(""); setTxInstallmentCount("1"); setReceiptAccountId(""); setEditingTransactionId(null); setExpandedTransactionId(null);
     setInvoicePaymentCardId(""); setInvoicePaymentAccountId(""); setInvoicePaymentOpenCardId(null); setEditingAccountId(null); setEditingCardId(null); setFormSheet(null);
@@ -298,7 +323,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     let active = true;
     const load = async () => {
       try {
-        const [account, preferences, radar, radarFireRows, pushRows, whatsappRows, receiptFileRows, accountRows, transactionRows, cardRows, invoicePaymentRows, cardInvoiceInstallmentRows, categoryRows, recurrenceRows, budgetRows, budgetSpendRows, goalRows, goalContributionRows, investmentAssetRows, investmentOperationRows, incomeEventRows, incomeEventSettlementRows] = await Promise.all([
+        const [account, preferences, radar, radarFireRows, pushRows, whatsappRows, receiptFileRows, accountRows, transactionRows, cardRows, invoicePaymentRows, cardInvoiceInstallmentRows, categoryRows, recurrenceRows, budgetRows, budgetSpendRows, goalRows, goalContributionRows, investmentAssetRows, investmentOperationRows, incomeEventRows, incomeEventSettlementRows, overtimeRows] = await Promise.all([
           client.functions.invoke("minha-conta", { body: { action: "consultar" } }),
           client.functions.invoke("minhas-preferencias", { body: { action: "consultar" } }),
           client.functions.invoke("radar-alertas", { body: { action: "consultar" } }),
@@ -325,6 +350,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           client.from("investment_operations").select("id,asset_id,operation_type,operation_date,quantity,unit_price,gross_amount,fees").eq("user_id", session.user.id).in("operation_type", ["opening","buy","sell"]).order("operation_date", { ascending: true }),
           client.from("income_events").select("id,asset_id,event_type,reference_date,payment_date,announced_amount,received_amount,status").eq("user_id", session.user.id).order("reference_date", { ascending: false }),
           client.from("income_events").select("id,account_id,transaction_id,settlement_state").eq("user_id", session.user.id),
+          // Horas extras para o briefing: consulta opcional — se a tabela não responder, o briefing segue sem o item.
+          client.from("overtime_entries").select("hours,expected_amount,status").eq("user_id", session.user.id),
         ]);
         if (!active) return;
         const coreFailures: CoreModule[] = [];
@@ -399,6 +426,16 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           ...(settlementById.get(row.id) ?? { account_id: null, transaction_id: null, settlement_state: "unsettled" as const }),
         }));
         if (!incomeEventRows.error) setIncomeEvents(incomeEventsWithSettlement);
+        if (!overtimeRows.error) {
+          const rows = (overtimeRows.data ?? []) as Array<{ hours: string | number; expected_amount: string | number; status: string }>;
+          const pending = rows.filter((row) => row.status === "pending");
+          const converted = rows.filter((row) => row.status === "converted");
+          setOvertimeSummary({
+            pendingHours: pending.reduce((sum, row) => sum + Number(row.hours ?? 0), 0),
+            pendingCents: pending.reduce((sum, row) => sum + Number(decimalToCents(row.expected_amount)), 0),
+            convertedCents: converted.reduce((sum, row) => sum + Number(decimalToCents(row.expected_amount)), 0),
+          });
+        }
         if (!pushRows.error) setPushSubscriptions((pushRows.data?.data ?? []) as PushSubscriptionRow[]);
         if (!whatsappRows.error) {
           setWhatsappLink(whatsappRows.data?.data?.linked ? { phone: whatsappRows.data.data.phone, weekly_summary_enabled: whatsappRows.data.data.weekly_summary_enabled } : null);
@@ -553,6 +590,60 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     const invoice = calculateInvoice(card.id, card.closing_day, card.due_day, cardInvoiceEntries, invoiceClosingDate, payments, todayInBrazil());
     return sum + invoice.remainingCents / 100;
   }, 0), [cards, cardInvoiceEntries, paymentsByCardInvoice, invoiceClosingDate]);
+  /** Manchete do dia (estilo Pierre) calculada com dados reais; null enquanto carrega. */
+  const briefing: Briefing | null = useMemo(() => {
+    if (!dataLoaded) return null;
+    const currentMonthKey = monthKeyOf(currentBudgetDate);
+    const totals = monthTotals(transactions, currentMonthKey);
+    const liquidAccounts = accounts.filter((account) => account.account_type !== "investment");
+    const balanceCents = Math.round(liquidAccounts.reduce((sum, account) => sum + (accountBalances[account.id] ?? 0), 0) * 100);
+    const today = todayInBrazil();
+    let nextInvoice: BriefingInput["nextInvoice"] = null;
+    for (const card of cards) {
+      const remainingCents = Math.round((cardCommittedAmounts[card.id] ?? 0) * 100);
+      if (remainingCents <= 0) continue;
+      const dueDate = nextDueDateISO(card.due_day, today);
+      const receivableCents = incomeEvents
+        .filter((event) => (event.status === "announced" || event.status === "planned") && event.payment_date && event.payment_date <= dueDate)
+        .reduce((sum, event) => sum + Math.max(0, Number(decimalToCents(event.announced_amount)) - Number(decimalToCents(event.received_amount))), 0);
+      const coverage = Math.min(1, (balanceCents + receivableCents) / remainingCents);
+      const candidate = { brand: card.brand ?? card.name, dueDate, remainingCents, coverage };
+      if (!nextInvoice || dueDate < nextInvoice.dueDate) nextInvoice = candidate;
+    }
+    let worstBudget: BriefingInput["worstBudget"] = null;
+    for (const budget of budgets) {
+      const limitCents = Number(decimalToCents(budget.limit_amount));
+      if (limitCents <= 0) continue;
+      const spentCents = budgetSpend.filter((row) => row.category_id === budget.category_id).reduce((sum, row) => sum + Number(decimalToCents(row.settled_amount)), 0);
+      const ratio = spentCents / limitCents;
+      if (!worstBudget || ratio > worstBudget.ratio) {
+        worstBudget = { category: categories.find((item) => item.id === budget.category_id)?.name ?? "Categoria", spentCents, limitCents, ratio };
+      }
+    }
+    const due = transactions.filter((item) => item.kind === "expense" && item.status === "planned" && item.transaction_date.startsWith(currentMonthKey));
+    const dueExpenseCents = due.reduce((sum, item) => sum + Number(decimalToCents(item.amount)), 0);
+    let nearestGoal: BriefingInput["nearestGoal"] = null;
+    for (const goal of goals) {
+      const target = Number(decimalToCents(goal.target_amount));
+      if (target <= 0) continue;
+      const percent = Math.min(100, Math.round(Number(decimalToCents(goal.current_amount)) / target * 100));
+      if (!nearestGoal || percent > nearestGoal.percent) nearestGoal = { name: goal.name, percent };
+    }
+    return buildBriefing({
+      nextInvoice,
+      worstBudget,
+      monthNetCents: Math.round(totals.net * 100),
+      monthIncomeCents: Math.round(totals.income * 100),
+      monthExpenseCents: Math.round(totals.expense * 100),
+      monthLabel: monthLabel(currentMonthKey),
+      overtime: overtimeSummary,
+      dueExpenseCents,
+      dueExpenseCount: due.length,
+      balanceCents,
+      accountCount: liquidAccounts.length,
+      nearestGoal,
+    });
+  }, [dataLoaded, currentBudgetDate, transactions, accounts, accountBalances, cards, cardCommittedAmounts, incomeEvents, budgets, budgetSpend, categories, goals, overtimeSummary]);
   const enabledAlerts = useMemo(() => alerts.filter((alert) => alert.is_enabled).length, [alerts]);
   useEffect(() => {
     if (!supabase || !session?.user) {
@@ -651,6 +742,13 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     if (!options.anchor) { window.scrollTo({ top: 0 }); return; }
     const anchor = options.anchor;
     window.requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  /** Ação do CTA do briefing: leva à tela certa para resolver a manchete. */
+  function handleBriefingAction(action: Briefing["cta"]["action"]) {
+    if (action === "pay-invoice" || action === "open-accounts") goTo("gastos", { view: "contas" });
+    else if (action === "open-budgets") goTo("gastos", { view: "planejar" });
+    else goTo("relatorios");
   }
 
   /** Abre o formulário de lançamento (no modal) já no tipo escolhido. */
@@ -2184,7 +2282,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             menuOpen={drawerOpen}
             onOpenMenu={() => setDrawerOpen(true)}
           />
-          <section className="dashboard grid min-w-0 gap-4 safe-px pt-4 pb-[calc(env(safe-area-inset-bottom,0px)+48px)] md:px-6 lg:mx-auto lg:w-full lg:max-w-[calc(var(--content-width)+64px)] lg:gap-5 lg:px-8 lg:pt-5 lg:pb-8" aria-labelledby="screen-title">
+          <section className="dashboard grid min-w-0 gap-4 safe-px pt-4 pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+16px)] md:px-6 lg:mx-auto lg:w-full lg:max-w-[calc(var(--content-width)+64px)] lg:gap-5 lg:px-8 lg:pt-5 lg:pb-8" aria-labelledby="screen-title">
             {activeTab === "inicio" && <DashboardOverview
               loading={!dataLoaded}
               balancesHidden={balancesHidden}
@@ -2198,7 +2296,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               goals={goals}
               budgets={budgets}
               budgetSpend={budgetSpend}
+              briefing={briefing}
+              onBriefingAction={handleBriefingAction}
               onOpenBudgets={() => goTo("gastos", { view: "planejar" })}
+              onOpenReceivables={() => goTo("recebiveis")}
               investedBrl={investedBrl}
               investedUsd={investedUsd}
               onNewTransaction={openTransactionForm}
@@ -2330,6 +2431,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               onDeleteGoal={deleteGoal}
               onMoveGoal={moveGoal}
               goalsSortAvailable={goalsSortAvailable}
+              onOpenReceivables={() => goTo("recebiveis")}
               onContributeToGoal={contributeToGoal}
               investmentAssets={investmentAssets}
               investmentOperations={investmentOperations}
@@ -2354,6 +2456,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
                 cards={cards}
                 transactions={transactions}
                 categories={categories}
+                onNewTransaction={() => openTransactionForm("expense")}
                 transactionsMonth={transactionsMonth}
                 accountBalances={accountBalances}
                 cardCommittedAmounts={cardCommittedAmounts}
@@ -2512,9 +2615,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
 
             <ReportsPanel hidden={activeTab !== "relatorios"} currentDate={currentBudgetDate} transactions={transactions} categories={categories} />
 
+            {activeTab === "recebiveis" && supabase && session && <ReceivablesPanel client={supabase} userId={session.user.id} accounts={accounts} onNotice={setNotice} onLedgerChange={requestLedgerRefresh} />}
+
             {coreLoadError && !notice && <div className="toast toast-error" role="alert"><span>{coreLoadError}</span><button type="button" className="toast-action" onClick={retryLoad}>Tentar novamente</button><button type="button" className="icon-button" aria-label="Fechar aviso" onClick={() => setCoreLoadError(null)}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button></div>}
             {notice && <div className="toast" role="status" aria-live="polite"><span>{notice}</span><button type="button" className="icon-button" aria-label="Fechar aviso" onClick={() => setNotice("")}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button></div>}
           </section>
+          <BottomNav activeTab={activeTab} gastosView={gastosView} onNavigate={navigate} />
 
           </div>
           <Modal open={investmentDialog !== null} size="form"

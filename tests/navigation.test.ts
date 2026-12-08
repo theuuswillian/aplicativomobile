@@ -1,22 +1,27 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import * as navigation from "../src/components/layout/navigation";
-import { SIDEBAR_GROUPS, isSidebarActive, screenTitle, type DashboardTab, type GastosView } from "../src/components/layout/navigation";
+import { BOTTOM_NAV, SIDEBAR_GROUPS, isSidebarActive, screenTitle, type DashboardTab, type GastosView } from "../src/components/layout/navigation";
 import { DRAWER_EDGE_PX, DRAWER_SNAP_DISTANCE_PX, decideDrawerSnap, drawerOffset, isInOpenZone, lockDrawerDirection } from "../src/components/layout/drawer-gesture";
 
 const screens: Array<[DashboardTab, GastosView]> = [
   ["inicio", "lancamentos"], ["gastos", "lancamentos"], ["gastos", "contas"], ["gastos", "planejar"], ["gastos", "conexoes"],
   ["patrimonio", "lancamentos"], ["planejamento", "lancamentos"], ["relatorios", "lancamentos"], ["conta", "lancamentos"],
+  ["recebiveis", "lancamentos"],
 ];
 
 describe("navegação", () => {
-  it("não tem mais barra inferior: a navegação mobile é a gaveta lateral", () => {
-    expect("BOTTOM_NAV" in navigation).toBe(false);
-    expect(existsSync(resolve(process.cwd(), "src/components/layout/BottomNav.tsx"))).toBe(false);
+  it("tem barra inferior no mobile com os 5 destinos principais, nesta ordem", () => {
+    expect(BOTTOM_NAV.map((item) => item.label)).toEqual(["Início", "Lançamentos", "Contas", "Investir", "Metas"]);
+    expect(BOTTOM_NAV.map((item) => item.tab)).toEqual(["inicio", "gastos", "gastos", "patrimonio", "planejamento"]);
+    expect(existsSync(resolve(process.cwd(), "src/components/layout/BottomNav.tsx"))).toBe(true);
     const css = readFileSync(resolve(process.cwd(), "src/styles/app.css"), "utf8");
-    expect(css).not.toContain(".bottom-nav");
-    expect(css).not.toContain("--nav-height");
+    expect(css).toContain(".bottom-nav");
+  });
+
+  it("a barra inferior leva a destinos distintos", () => {
+    const keys = BOTTOM_NAV.map((item) => `${item.tab}/${item.view ?? ""}`);
+    expect(new Set(keys).size).toBe(BOTTOM_NAV.length);
   });
 
   it("dá a cada tela um destino exato na barra lateral", () => {

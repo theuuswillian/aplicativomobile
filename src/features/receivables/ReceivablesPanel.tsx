@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Clock, HandCoins, Undo2 } from "lucide-react";
 import { todayInBrazil } from "../../lib/date";
 import { decimalToCents, formatBrlInput, parseBrlAmount } from "../../lib/money";
-import { Badge, Card, DatePicker, EmptyState, FormGrid, FormSheet, FormSubmit, Money, ProgressBar, RowItem, RowList, SectionHeader } from "../../components/ui";
+import { Badge, Button, Card, DatePicker, EmptyState, FormGrid, FormSheet, FormSubmit, Money, ProgressBar, RowItem, RowList, SectionHeader } from "../../components/ui";
 import { groupOvertimeByMonth, overtimePreviewCents } from "../../domain/overtime";
 
 type AccountOption = { id: string; name: string; account_type: string };
@@ -265,10 +265,11 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
   }
 
   const summaryTile = "@container grid gap-0.5 rounded-card border border-border-soft bg-card shadow-surface p-4";
-  const summaryValue = "whitespace-nowrap text-[clamp(16px,11cqi,20px)] font-bold tracking-tight tabular-nums text-foreground";
+  const summaryValue = "whitespace-nowrap font-display text-[clamp(24px,10cqi,30px)] font-bold leading-[1.15] tracking-tight tabular-nums text-foreground";
   const dateBR = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("pt-BR");
   return (
-    <section className="receivables-panel grid gap-4" aria-labelledby="receivables-title">
+    <section className="receivables-panel grid gap-4" id="recebiveis" aria-labelledby="receivables-title">
+      <SectionHeader title="Recebíveis" titleId="receivables-title" icon={HandCoins} caption="Horas extras e valores a receber" />
       <div className="receivables-summary grid grid-cols-2 gap-3">
         <article className={summaryTile}><span className="text-caption font-medium text-muted-foreground">Empréstimos a receber</span><strong className={summaryValue}><Money value={totalReceivable} variant="figure" /></strong></article>
         <article className={summaryTile}><span className="text-caption font-medium text-muted-foreground">Previsão de horas extras</span><strong className={summaryValue}><Money value={overtimeForecast} variant="figure" /></strong></article>
@@ -276,7 +277,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
       {loadError && <p className="rounded-control border border-border bg-elevated px-4 py-3 text-[13px] text-foreground" role="status">{loadError}</p>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card>
-          <SectionHeader as="h3" titleId="receivables-title" title="Emprestar dinheiro" caption="Não entra nos gastos pessoais" />
+          <SectionHeader as="h3" title="Emprestar dinheiro" caption="Não entra nos gastos pessoais" />
           <FormSheet {...sheetProps("loan")} label="Registrar empréstimo" title="Registrar empréstimo" description="O valor sai da conta e entra em A Receber, sem virar despesa.">
             <FormGrid onSubmit={(event) => void createLoan(event)}>
               <label>Nome da pessoa<input value={personName} onChange={(event) => setPersonName(event.target.value)} maxLength={120} required /></label>
@@ -288,7 +289,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
               <FormSubmit disabled={!ready || saving || liquidAccounts.length===0}>Registrar empréstimo</FormSubmit>
             </FormGrid>
           </FormSheet>
-          {loans.length===0 ? <EmptyState icon={HandCoins} compact>Nenhum valor emprestado em aberto.</EmptyState> : <RowList>{loans.map((loan) => {
+          {loans.length===0 ? <EmptyState icon={HandCoins} compact title="Nenhum valor emprestado" action={<Button variant="primary" onClick={() => setSheet("loan")}>Registrar empréstimo</Button>}>Empreste a alguém e acompanhe a devolução por aqui, sem virar despesa.</EmptyState> : <RowList>{loans.map((loan) => {
             const outstanding = outstandingByLoan.get(loan.id) ?? 0n;
             const account = accounts.find((item) => item.id===loan.source_account_id);
             return <RowItem key={loan.id} title={loan.person_name} value={<><Money value={outstanding} variant="inline" className="font-semibold text-foreground" /> a receber</>} meta={<>Emprestado em {dateBR(loan.loan_date)} · Origem: {account?.name ?? "Conta"}</>} />;
@@ -307,7 +308,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
             </FormGrid>
           </FormSheet>
           <div className="flex items-center justify-between gap-3"><strong className="text-body font-semibold text-foreground">Histórico de devoluções</strong><span className="text-caption font-medium text-muted-foreground tabular-nums">{repayments.length}</span></div>
-          {repayments.length===0 ? <EmptyState icon={Undo2} compact>As devoluções registradas aparecerão aqui.</EmptyState> : <RowList>{repayments.slice(0,8).map((repayment) => <RowItem key={repayment.id} title={loans.find((loan) => loan.id===repayment.loan_id)?.person_name ?? "Empréstimo"} value={money(centsOf(repayment.amount))} meta={dateBR(repayment.received_date)} />)}</RowList>}
+          {repayments.length===0 ? <EmptyState icon={Undo2} compact title="Nenhuma devolução ainda" action={<Button variant="primary" onClick={() => setSheet("repayment")}>Registrar devolução</Button>}>Quando alguém devolver parte ou todo o valor, registre aqui e o dinheiro volta para a conta.</EmptyState> : <RowList>{repayments.slice(0,8).map((repayment) => <RowItem key={repayment.id} title={loans.find((loan) => loan.id===repayment.loan_id)?.person_name ?? "Empréstimo"} value={money(centsOf(repayment.amount))} meta={dateBR(repayment.received_date)} />)}</RowList>}
         </Card>
 
         <Card>
@@ -323,7 +324,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
               <FormSubmit disabled={!ready || saving}>Registrar horas extras</FormSubmit>
             </FormGrid>
           </FormSheet>
-          {overtimeGroups.length===0 ? <EmptyState icon={Clock} compact>Nenhuma hora extra pendente.</EmptyState> : <>
+          {overtimeGroups.length===0 ? <EmptyState icon={Clock} compact title="Nenhuma hora extra registrada" action={<Button variant="primary" onClick={() => setSheet("overtime")}>Registrar horas extras</Button>}>Registre as horas trabalhadas com o valor da hora e o adicional para acompanhar a previsão de recebimento.</EmptyState> : <>
             {pendingOvertime.length > 0 && <div className="grid gap-3 border-t border-border pt-3">
               <label>Receber na conta<select value={overtimeAccountId} onChange={(event) => setOvertimeAccountId(event.target.value)} required><option value="">Selecione</option>{liquidAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
               <DatePicker label="Data do recebimento" value={overtimeReceiptDate} onChange={(value) => setOvertimeReceiptDate(value)} required />
@@ -342,7 +343,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
                       <strong className="text-body font-semibold text-foreground">{group.label}</strong>
                       <Badge tone="positive">Convertido ✓</Badge>
                     </div>
-                    <Money value={group.convertedAmountCents} variant="figure" className="text-foreground" />
+                    <Money value={group.convertedAmountCents} variant="figure" className="font-display text-[clamp(20px,6vw,24px)] text-foreground" />
                     <span className="text-caption text-muted-foreground tabular-nums">{group.convertedHours.toLocaleString("pt-BR")} h · {group.converted.length} registro(s)</span>
                     {latestBatch && <span className="text-caption text-muted-foreground">Recebido em {dateBR(latestBatch.received_date)}{latestAccount ? ` · ${latestAccount.name}` : ""}</span>}
                   </article>;
@@ -367,7 +368,7 @@ export function ReceivablesPanel({ client, userId, accounts, onNotice, onLedgerC
                       <strong className="text-body font-semibold text-foreground">{group.label}</strong>
                       <span className="text-caption text-muted-foreground tabular-nums">{group.pending.length} registro(s) · {group.pendingHours.toLocaleString("pt-BR")} h pendentes</span>
                     </div>
-                    <Money value={group.pendingAmountCents} variant="figure" className="text-foreground" />
+                    <Money value={group.pendingAmountCents} variant="figure" className="font-display text-[clamp(20px,6vw,24px)] text-foreground" />
                   </div>
                   {group.convertedAmountCents > 0n && <div className="grid gap-1.5">
                     <ProgressBar value={group.convertedPercent} label={`${money(group.convertedAmountCents)} já convertido em ${group.label}`} />

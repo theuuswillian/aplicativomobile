@@ -1,7 +1,8 @@
 import type { Dispatch, FormEvent, SetStateAction } from "react";
+import { FileSearch, Plug, Sparkles } from "lucide-react";
 import { CategoryCombobox, type ComboCategory } from "../../components/categories/CategoryCombobox";
 import type { DashboardTab, GastosView } from "../../components/layout/navigation";
-import { DatePicker, FileField, FormSubmit } from "../../components/ui";
+import { DatePicker, FileField, FormSubmit, SectionHeader } from "../../components/ui";
 import type { CategoryKind } from "../../data/default-categories";
 import { formatBrlInput } from "../../lib/money";
 import type { AccountRow, Profile, ReceiptDraft, Theme } from "../../types/app";
@@ -92,8 +93,7 @@ export function AccountPanel({
         onUpdatePassword={onUpdatePassword}
       />
       <section className="panel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" id="conta-assistente" hidden={hidden} aria-labelledby="assistant-title">
-        <header className="grid gap-1"><span className="text-caption font-semibold tracking-wide text-primary uppercase">Inteligência artificial com controle</span>
-        <h2 id="assistant-title" className="m-0 text-section font-semibold tracking-tight text-foreground">Assistente financeiro</h2></header>
+        <SectionHeader title="Assistente financeiro" titleId="assistant-title" icon={Sparkles} caption="Inteligência artificial com controle" />
         <p className="m-0 text-[13px] text-muted-foreground">Faça uma pergunta sobre seus lançamentos recentes. Nenhum dado é enviado sem sua confirmação explícita nesta solicitação.</p>
         <form className="assistant-form" onSubmit={(event) => void onAskAssistant(event)}>
           <label>Pergunta<textarea value={assistantQuestion} onChange={(event) => setAssistantQuestion(event.target.value)} maxLength={1000} rows={3} placeholder="Ex.: Quais despesas recentes devo revisar?" required /></label>
@@ -104,8 +104,7 @@ export function AccountPanel({
       </section>
 
       <section className="panel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" id="conta-comprovante" hidden={hidden} aria-labelledby="receipt-title">
-        <header className="grid gap-1"><span className="text-caption font-semibold tracking-wide text-primary uppercase">Leitura assistida</span>
-        <h2 id="receipt-title" className="m-0 text-section font-semibold tracking-tight text-foreground">Ler comprovante</h2></header>
+        <SectionHeader title="Ler comprovante" titleId="receipt-title" icon={FileSearch} caption="Leitura assistida" />
         <p className="m-0 text-[13px] text-muted-foreground">Envie um PDF ou imagem para extrair uma prévia. O arquivo é processado em memória; esta etapa não armazena o anexo.</p>
         <form className="assistant-form" onSubmit={(event) => void onReadReceipt(event)}>
           <FileField label="Arquivo" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={busy} fileName={receiptFile?.name} onFile={(file) => { setReceiptFile(file ?? null); setReceiptDraft(null); setReceiptConsent(false); }} />
@@ -128,7 +127,7 @@ export function AccountPanel({
         <p className="muted-copy">A confirmação cria somente o lançamento. O comprovante original fica armazenado em área privada, vinculado ao lançamento e acessível somente à sua conta.</p>
       </section>
 
-      <section className="panel coming-panel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6 border-dashed bg-transparent" id="conta-proximos-passos" hidden={hidden} aria-labelledby="coming-title"><span className="text-caption font-semibold tracking-wide text-primary uppercase">Próximas conexões</span><h2 id="coming-title" className="m-0 text-section font-semibold tracking-tight text-foreground">Seu financeiro em expansão</h2><p className="m-0 text-[13px] text-muted-foreground">As integrações externas dependem da configuração de cada serviço. Nenhuma automação ou notificação é ativada sem a autorização necessária.</p></section>
+      <section className="panel coming-panel grid min-w-0 content-start gap-4 rounded-card border border-dashed border-border-soft bg-card shadow-surface p-4 lg:p-6" id="conta-proximos-passos" hidden={hidden} aria-labelledby="coming-title"><SectionHeader title="Seu financeiro em expansão" titleId="coming-title" icon={Plug} caption="Próximas conexões" /><p className="m-0 text-[13px] text-muted-foreground">As integrações externas dependem da configuração de cada serviço. Nenhuma automação ou notificação é ativada sem a autorização necessária.</p></section>
     </>
   );
 }

@@ -24,7 +24,8 @@ const monthLabel = (yyyyMm: string) => new Date(`${yyyyMm}-01T12:00:00`).toLocal
 
 /**
  * Barra de progresso animada com marcas em 25/50/75/100%.
- * Metas: índigo → esmeralda, estado de conquista em 100%. Orçamentos: âmbar acima de 80%, vermelho acima de 100%.
+ * Metas: esmeralda sólido, estado de conquista em 100% (ícone PartyPopper + animação de celebração).
+ * Orçamentos: âmbar acima de 80%, vermelho acima de 100%.
  */
 export function GoalProgress({ mode, current, target, label, format, monthly, today, compact, remainingSuffix = "", hidePercent }: GoalProgressProps) {
   const percent = progressPercent(current, target);
@@ -40,7 +41,7 @@ export function GoalProgress({ mode, current, target, label, format, monthly, to
   if (mode === "goal") caption = state === "reached" ? "Meta alcançada!" : `Faltam ${format(remaining)}${remainingSuffix}`;
   else caption = state === "over" ? `Estourou ${format(current - target)}` : `Restam ${format(remaining)}`;
 
-  const fill = state === "over" ? "bg-negative" : state === "warning" ? "bg-warning" : state === "reached" ? "bg-primary shadow-[0_0_12px_var(--accent-primary-soft)]" : mode === "budget" ? "bg-primary" : "bg-linear-to-r from-secondary to-primary";
+  const fill = state === "over" ? "bg-negative" : state === "warning" ? "bg-warning" : state === "reached" ? "bg-primary shadow-[0_0_12px_var(--accent-primary-soft)]" : "bg-primary";
   const captionTone = state === "reached" ? "text-primary" : state === "warning" ? "text-warning" : state === "over" ? "text-negative-on-soft" : "text-muted-foreground";
   return <div className="grid min-w-0 gap-1.5" data-state={state}>
     <div className={cn("relative overflow-hidden rounded-pill bg-elevated", compact ? "h-1.5" : "h-2.5")} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(percent))} aria-valuetext={`${shown}% · ${caption}`}>

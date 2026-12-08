@@ -26,12 +26,13 @@
 
 @theme {
   --color-*: initial;
-  --font-sans: Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: Manrope, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: Sora, Manrope, ui-sans-serif, system-ui, sans-serif;
 
   /* Escala de valores: saldo principal > totais de seção > valores de linha */
   --text-display: 40px;
   --text-display--line-height: 1;
-  --text-figure: 24px;
+  --text-figure: 27px;
   --text-figure--line-height: 1.15;
   --text-amount: 15px;
   --text-amount--line-height: 1.3;
@@ -152,18 +153,6 @@
   --color-chart-6: var(--chart-6);
   --color-chart-7: var(--chart-7);
   --color-chart-8: var(--chart-8);
-
-  /* Bandeiras de cartão (texto da marca) */
-  --color-brand-visa: var(--brand-visa);
-  --color-brand-mastercard-red: var(--brand-mastercard-red);
-  --color-brand-mastercard-orange: var(--brand-mastercard-orange);
-  --color-brand-elo: var(--brand-elo);
-  --color-brand-amex: var(--brand-amex);
-  --color-brand-hipercard: var(--brand-hipercard);
-  --color-brand-dinersclub: var(--brand-dinersclub);
-  --color-brand-discover: var(--brand-discover);
-  --color-brand-jcb: var(--brand-jcb);
-  --color-brand-unionpay: var(--brand-unionpay);
 }
 
 /* Utilitários próprios */
