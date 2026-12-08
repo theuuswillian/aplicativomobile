@@ -66,7 +66,7 @@ export function screenDescription(tab: DashboardTab, view: GastosView): string {
   return ({
     inicio: "Seu mês em números, com valores realizados.",
     patrimonio: "Carteira, renda fixa, proventos e alertas de preço.",
-    planejamento: "Objetivos, contribuições e valores a receber.",
+    planejamento: "Objetivos, contribuições, renda passiva e valores a receber.",
     relatorios: "Resultado do mês calculado com lançamentos realizados.",
     conta: "Perfil, aparência, privacidade e ferramentas.",
   } as const)[tab];

@@ -233,8 +233,6 @@ test("investimentos e metas: renda fixa, alocação e metas de rendimento com al
   await expect(hub.getByRole("heading", { name: "Seu dinheiro em movimento" })).toBeVisible();
   await hub.getByText("Entenda a renda fixa sem complicação").click();
   await expect(hub.getByText("Prefixado", { exact: true })).toBeVisible();
-  const goals = page.locator("#metas-rendimentos");
-  await expect(goals.getByRole("heading", { name: "Metas de rendimentos" })).toBeVisible();
   await noHorizontalScroll(page);
   await expectAccessible(page, "Investimentos");
   const width = page.viewportSize()?.width ?? 0;
@@ -242,6 +240,9 @@ test("investimentos e metas: renda fixa, alocação e metas de rendimento com al
   if (invShot && testInfo.project.name === "chromium-iphone") { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: invShot, fullPage: true }); }
 
   await navigate(page, "metas");
+  // O painel de chegada (metas de rendimento) mora na aba Metas, não em Investimentos.
+  const goals = page.locator("#metas-rendimentos");
+  await expect(goals.getByRole("heading", { name: "Metas de rendimentos" })).toBeVisible();
   const receivables = page.locator("#planejamento .receivables-panel");
   await expect(receivables.locator(".receivables-summary")).toBeVisible();
   const value = receivables.locator(".receivables-summary strong").first();

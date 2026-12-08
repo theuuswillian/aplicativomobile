@@ -1,5 +1,4 @@
 import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { BellRing, CalendarClock, Coins, History, Pause, Play, Plus, Radar, Trash2, TrendingUp } from "lucide-react";
 import { formatDateBR, todayInBrazil } from "../../lib/date";
 import { decimalToBrlInput, decimalToCents, formatBrlInput, parseBrlAmount } from "../../lib/money";
@@ -7,10 +6,9 @@ import { normalizeInvestmentQuantity } from "../../lib/investment-input";
 import { KIND_BY_ID, effectiveKind } from "../../domain/investment-types";
 import type { calculateInvestmentSummary } from "../../domain/investments";
 import type { OptionalModule } from "../../lib/load-status";
-import type { AccountRow, IncomeEventRow, InvestmentAssetRow, InvestmentOperationRow, RadarAlert, RadarFireRow } from "../../types/app";
+import type { AccountRow, IncomeEventRow, InvestmentAssetRow, RadarAlert, RadarFireRow } from "../../types/app";
 import { ActionsMenu, Badge, Button, DatePicker, EmptyState, FormGrid, FormSheet, FormSubmit, InfoTip, Money, RowItem, RowList, SectionHeader } from "../../components/ui";
 import { FixedIncomeHub } from "../investments/FixedIncomeHub";
-import { IncomeGoalsPanel } from "../income-goals/IncomeGoalsPanel";
 import { PortfolioAllocation } from "../investments/PortfolioAllocation";
 import { InvestmentClassCards } from "../investments/InvestmentClassCards";
 import { alertPriceStatus } from "../investments/portfolio-cards";
@@ -28,11 +26,6 @@ export type PatrimonioPanelProps = {
   manualPriceInputs: Record<string, string>;
   setManualPriceInputs: Dispatch<SetStateAction<Record<string, string>>>;
   busy: boolean;
-  signedIn: boolean;
-  supabaseClient: SupabaseClient | null;
-  sessionUserId: string | null;
-  dataResetVersion: number;
-  investmentOperations: readonly InvestmentOperationRow[];
   alerts: readonly RadarAlert[];
   radarFires: readonly RadarFireRow[];
   assetClass: RadarAlert["asset_class"];
@@ -80,14 +73,12 @@ export type PatrimonioPanelProps = {
   onCreateAlert: (event: FormEvent<HTMLFormElement>) => void;
   onChangeAlert: (alert: RadarAlert, action: "ativar" | "desativar" | "excluir") => void;
   onCreateIncomeEvent: (event: FormEvent<HTMLFormElement>) => void;
-  onOpenPlanning: () => void;
   moduleNotice: (...modules: OptionalModule[]) => ReactNode;
   radarPriceStatus: (alert: RadarAlert) => ReactNode;
 };
 
 /**
- * Secao "Patrimônio e investimentos": renda fixa, metas de rendimentos,
- * carteira, radar de preços e proventos.
+ * Secao "Patrimônio e investimentos": renda fixa, carteira, radar de preços e proventos.
  * Extraida do App.tsx sem mudanca de comportamento; tudo chega por props.
  */
 export function PatrimonioPanel({
@@ -98,11 +89,6 @@ export function PatrimonioPanel({
   manualPriceInputs,
   setManualPriceInputs,
   busy,
-  signedIn,
-  supabaseClient,
-  sessionUserId,
-  dataResetVersion,
-  investmentOperations,
   alerts,
   radarFires,
   assetClass,
@@ -150,7 +136,6 @@ export function PatrimonioPanel({
   onCreateAlert,
   onChangeAlert,
   onCreateIncomeEvent,
-  onOpenPlanning,
   moduleNotice,
   radarPriceStatus,
 }: PatrimonioPanelProps) {
@@ -168,18 +153,8 @@ export function PatrimonioPanel({
         renderActions={renderActions}
         busy={busy}
       />
-      {signedIn && supabaseClient && sessionUserId && <IncomeGoalsPanel
-        key={`income-goals-${dataResetVersion}`}
-        client={supabaseClient}
-        userId={sessionUserId}
-        assets={investmentAssets}
-        operations={investmentOperations}
-        events={incomeEvents}
-        today={todayInBrazil()}
-        onOpenPlanning={onOpenPlanning}
-      />}
       <nav className="section-jump -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] lg:mx-0 lg:px-0 [&>a]:inline-flex [&>a]:min-h-9 [&>a]:shrink-0 [&>a]:items-center [&>a]:rounded-pill [&>a]:border [&>a]:border-border [&>a]:bg-card [&>a]:px-3.5 [&>a]:text-[13px] [&>a]:font-medium [&>a]:whitespace-nowrap [&>a]:text-muted-foreground [&>a]:no-underline [&>a]:transition-colors [&>a:hover]:border-ring [&>a:hover]:text-foreground" aria-label="Atalhos do patrimônio">
-        <a href="#metas-rendimentos">Metas de renda</a><a href="#patrimonio-radar">Radar</a><a href="#patrimonio-investimentos">Carteira</a><a href="#patrimonio-proventos">Proventos</a>
+        <a href="#patrimonio-radar">Radar</a><a href="#patrimonio-investimentos">Carteira</a><a href="#patrimonio-proventos">Proventos</a>
       </nav>
       <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" id="patrimonio-investimentos" aria-labelledby="investments-title">
         <SectionHeader title={<><span className="sm:hidden">Carteira</span><span className="hidden sm:inline">Carteira de investimentos</span></>} titleId="investments-title" icon={TrendingUp} caption={`${investmentAssets.length} ${investmentAssets.length === 1 ? "investimento" : "investimentos"}`}

@@ -103,7 +103,7 @@ function ClassCard({ group, totals, manualPriceInputs, onManualPriceChange, onUp
       </div>;
     })}
     {isFixedIncome
-      ? <p className="text-[13px] text-muted-foreground">Os títulos aparecem em detalhe no painel de renda fixa, no início desta tela. O rendimento acumulado por título ainda não é calculado.</p>
+      ? <p className="text-[13px] text-muted-foreground">Os títulos aparecem em detalhe no painel de renda fixa, no início desta tela — lá cada título mostra o rendimento acumulado.</p>
       : <ul className="m-0 grid list-none gap-3 p-0">{group.positions.map((position) => {
         const asset = position.asset;
         const summary = position.summary;

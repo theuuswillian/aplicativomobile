@@ -111,6 +111,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [recurrences, setRecurrences] = useState<RecurrenceRow[]>([]);
   const [budgets, setBudgets] = useState<BudgetRow[]>([]);
   const [goals, setGoals] = useState<GoalRow[]>([]);
+  /** true quando o banco já tem a coluna sort_order em goals (migração de ordenação aplicada). */
+  const [goalsSortAvailable, setGoalsSortAvailable] = useState(false);
   const [goalContributions, setGoalContributions] = useState<GoalContributionRow[]>([]);
   const [investmentAssets, setInvestmentAssets] = useState<InvestmentAssetRow[]>([]);
   const [investmentOperations, setInvestmentOperations] = useState<InvestmentOperationRow[]>([]);
@@ -313,7 +315,11 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           client.from("recurrence_rules").select("id,name,kind,amount,frequency,interval_count,weekday,month_day,month_of_year,starts_on,ends_on,next_occurrence_on,account_id,card_id,is_active").eq("user_id", session.user.id).order("next_occurrence_on", { ascending: true }),
           client.from("budgets").select("id,category_id,year,month,limit_amount").eq("user_id", session.user.id).eq("year", currentBudgetYear).eq("month", currentBudgetMonth).order("created_at", { ascending: true }),
           client.rpc("get_budget_spend", { p_month_start: currentBudgetMonthStart, p_month_end: nextBudgetMonthStart }),
-          client.from("goals").select("id,name,target_amount,current_amount,monthly_contribution,target_month").eq("user_id", session.user.id).order("created_at", { ascending: true }),
+          // Ordenação manual (sort_order) quando a migração já foi aplicada; sem ela, volta para a ordem de criação.
+          client.from("goals").select("id,name,target_amount,current_amount,monthly_contribution,target_month,sort_order").eq("user_id", session.user.id).order("sort_order", { ascending: true }).order("created_at", { ascending: true }).then(async (ordered) => {
+            if (!ordered.error) return ordered;
+            return client.from("goals").select("id,name,target_amount,current_amount,monthly_contribution,target_month").eq("user_id", session.user.id).order("created_at", { ascending: true });
+          }),
           client.from("goal_contributions").select("id,goal_id,amount,contribution_date,source,created_at").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(100),
           client.from("investment_assets").select("id,symbol,name,asset_class,currency,current_price,price_as_of,price_source,metadata").eq("user_id", session.user.id).order("symbol", { ascending: true }),
           client.from("investment_operations").select("id,asset_id,operation_type,operation_date,quantity,unit_price,gross_amount,fees").eq("user_id", session.user.id).in("operation_type", ["opening","buy","sell"]).order("operation_date", { ascending: true }),
@@ -337,7 +343,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         if (cardInvoiceInstallmentRows.error) coreFailures.push("parcelas_cartao");
         if (categoryRows.error) coreFailures.push("categorias");
         if (recurrenceRows.error) coreFailures.push("recorrencias");
-        if (budgetRows.error || budgetSpendRows.error) coreFailures.push("orcamentos");
+        if (budgetRows.error || budgetSpendRows.error) {
+          coreFailures.push("orcamentos");
+          // Diagnóstico: o toast mostra só o rótulo, mas o detalhe (tabela ou RPC, código e mensagem) fica no console.
+          if (budgetRows.error) console.error("[load] orçamentos falhou (table:budgets)", { code: budgetRows.error.code, message: budgetRows.error.message, details: budgetRows.error.details, hint: budgetRows.error.hint });
+          if (budgetSpendRows.error) console.error("[load] orçamentos falhou (rpc:get_budget_spend)", { code: budgetSpendRows.error.code, message: budgetSpendRows.error.message, details: budgetSpendRows.error.details, hint: budgetSpendRows.error.hint });
+        }
         if (goalRows.error || goalContributionRows.error) coreFailures.push("metas");
         if (investmentAssetRows.error || investmentOperationRows.error) coreFailures.push("investimentos");
         if (incomeEventRows.error) coreFailures.push("proventos");
@@ -374,7 +385,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         if (!recurrenceRows.error) setRecurrences((recurrenceRows.data ?? []) as RecurrenceRow[]);
         if (!budgetRows.error) setBudgets((budgetRows.data ?? []) as BudgetRow[]);
         if (!budgetSpendRows.error) setBudgetSpend(normalizeBudgetSpend(budgetSpendRows.data));
-        if (!goalRows.error) setGoals((goalRows.data ?? []) as GoalRow[]);
+        if (!goalRows.error) {
+          setGoals((goalRows.data ?? []) as GoalRow[]);
+          setGoalsSortAvailable((goalRows.data ?? []).some((row) => (row as GoalRow).sort_order !== undefined));
+        }
         if (!goalContributionRows.error) setGoalContributions((goalContributionRows.data ?? []) as GoalContributionRow[]);
         if (!investmentAssetRows.error) setInvestmentAssets((investmentAssetRows.data ?? []) as InvestmentAssetRow[]);
         if (!investmentOperationRows.error) setInvestmentOperations((investmentOperationRows.data ?? []) as InvestmentOperationRow[]);
@@ -440,7 +454,8 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           setNotice("Você tem mais de 10.000 lançamentos, pagamentos ou parcelas: os totais exibidos podem estar incompletos.");
         }
         setDataLoaded(true);
-      } catch {
+      } catch (error) {
+        console.error("[load] falha na sessão", error);
         if (active) {
           let restored = false;
           if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -923,6 +938,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       p_month_start: currentBudgetMonthStart, p_month_end: nextBudgetMonthStart,
     });
     if (error) {
+      console.error("[load] refreshBudgetSpend falhou", { code: error.code, message: error.message, details: error.details, hint: error.hint });
       setNotice("Lançamento salvo, mas não foi possível atualizar os orçamentos. Atualize a tela para sincronizar.");
       return;
     }
@@ -1462,9 +1478,10 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       const { data, error } = await supabase.from("goals").insert({
         user_id: session.user.id, name: goalName.trim(), target_amount: target,
         monthly_contribution: monthly, target_month: goalTargetMonth ? `${goalTargetMonth}-01` : null,
+        ...(goalsSortAvailable ? { sort_order: goals.length } : {}),
       }).select("id,name,target_amount,current_amount,monthly_contribution,target_month").single();
       if (error) throw error;
-      setGoals((current) => [...current, data as GoalRow]);
+      setGoals((current) => [...current, { ...(data as GoalRow), sort_order: goalsSortAvailable ? current.length : undefined }]);
       setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth("");
       setFormSheet(null); setNotice("Meta criada. Registre contribuições para acompanhar o progresso.");
     } catch (error) { setNotice(errorMessage(error)); }
@@ -1491,6 +1508,86 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       setFormSheet(null); setNotice("Contribuição registrada no histórico da meta.");
     } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
+  }
+
+  async function updateGoal(goal: GoalRow, values: { name: string; targetAmount: string; monthlyContribution: string; targetMonth: string }): Promise<boolean> {
+    if (!supabase || !session) return false;
+    const target = normalizeBrlAmount(values.targetAmount);
+    const monthly = normalizeBrlAmount(values.monthlyContribution, true);
+    if (!values.name.trim() || values.name.trim().length > 100 || !target || !monthly ||
+        (values.targetMonth && !isIsoMonth(values.targetMonth))) {
+      setNotice("Confira o nome, o valor da meta, a contribuição mensal e o mês desejado.");
+      return false;
+    }
+    setBusy(true); setNotice("");
+    try {
+      const { data, error } = await supabase.from("goals").update({
+        name: values.name.trim(), target_amount: target,
+        monthly_contribution: monthly, target_month: values.targetMonth ? `${values.targetMonth}-01` : null,
+      }).eq("id", goal.id).eq("user_id", session.user.id)
+        .select("id,name,target_amount,current_amount,monthly_contribution,target_month").single();
+      if (error) throw error;
+      setGoals((current) => current.map((item) => item.id === goal.id
+        ? { ...(data as GoalRow), sort_order: item.sort_order } : item));
+      setFormSheet(null); setNotice("Meta atualizada.");
+      return true;
+    } catch (error) { setNotice(errorMessage(error)); return false; }
+    finally { setBusy(false); }
+  }
+
+  async function deleteGoal(goal: GoalRow) {
+    if (!supabase || !session) return;
+    const contributionCount = goalContributions.filter((item) => item.goal_id === goal.id).length;
+    // goal_contributions referencia goals com on delete restrict: com histórico, apaga as contribuições antes da meta.
+    if (!window.confirm(contributionCount > 0
+      ? `Excluir a meta ${goal.name}? O histórico de ${contributionCount} ${contributionCount === 1 ? "contribuição" : "contribuições"} também será apagado.`
+      : `Excluir a meta ${goal.name}?`)) return;
+    setBusy(true); setNotice("");
+    try {
+      if (contributionCount > 0) {
+        const { error } = await supabase.from("goal_contributions").delete().eq("goal_id", goal.id).eq("user_id", session.user.id);
+        if (error) throw error;
+      }
+      const { error } = await supabase.from("goals").delete().eq("id", goal.id).eq("user_id", session.user.id);
+      if (error) throw error;
+      setGoals((current) => current.filter((item) => item.id !== goal.id));
+      setGoalContributions((current) => current.filter((item) => item.goal_id !== goal.id));
+      setGoalContributionAmounts((current) => { const next = { ...current }; delete next[goal.id]; return next; });
+      setNotice("Meta excluída.");
+    } catch (error) { setNotice(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function moveGoal(goal: GoalRow, direction: -1 | 1) {
+    if (!supabase || !session) return;
+    const index = goals.findIndex((item) => item.id === goal.id);
+    const neighbor = goals[index + direction];
+    if (index < 0 || !neighbor) return;
+    const goalOrder = goal.sort_order ?? index;
+    const neighborOrder = neighbor.sort_order ?? index + direction;
+    // Otimista na tela; reverte se o banco rejeitar (ex.: migração de sort_order ainda não aplicada).
+    setGoals((current) => {
+      const next = [...current];
+      next[index] = neighbor; next[index + direction] = goal;
+      return next;
+    });
+    setBusy(true); setNotice("");
+    try {
+      const first = await supabase.from("goals").update({ sort_order: neighborOrder }).eq("id", goal.id).eq("user_id", session.user.id);
+      if (first.error) throw first.error;
+      const second = await supabase.from("goals").update({ sort_order: goalOrder }).eq("id", neighbor.id).eq("user_id", session.user.id);
+      if (second.error) throw second.error;
+      setGoals((current) => current.map((item) => item.id === goal.id ? { ...item, sort_order: neighborOrder } : item.id === neighbor.id ? { ...item, sort_order: goalOrder } : item));
+    } catch (error) {
+      setGoals((current) => {
+        const next = [...current];
+        const currentIndex = next.findIndex((item) => item.id === goal.id);
+        const neighborIndex = next.findIndex((item) => item.id === neighbor.id);
+        if (currentIndex >= 0 && neighborIndex >= 0) { next[currentIndex] = neighbor; next[neighborIndex] = goal; }
+        return next;
+      });
+      setNotice(errorMessage(error));
+    } finally { setBusy(false); }
   }
 
   async function createRecurrence(event: FormEvent<HTMLFormElement>) {
@@ -2159,11 +2256,6 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               manualPriceInputs={manualPriceInputs}
               setManualPriceInputs={setManualPriceInputs}
               busy={busy}
-              signedIn={signedIn}
-              supabaseClient={supabase}
-              sessionUserId={session?.user.id ?? null}
-              dataResetVersion={dataResetVersion}
-              investmentOperations={investmentOperations}
               alerts={alerts}
               radarFires={radarFires}
               assetClass={assetClass}
@@ -2211,7 +2303,6 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               onCreateAlert={createAlert}
               onChangeAlert={changeAlert}
               onCreateIncomeEvent={createIncomeEvent}
-              onOpenPlanning={() => goTo("planejamento")}
               moduleNotice={moduleNotice}
               radarPriceStatus={radarPriceStatus}
             />
@@ -2235,7 +2326,15 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               setGoalContributionAmounts={setGoalContributionAmounts}
               sheet={sheet}
               onCreateGoal={createGoal}
+              onUpdateGoal={updateGoal}
+              onDeleteGoal={deleteGoal}
+              onMoveGoal={moveGoal}
+              goalsSortAvailable={goalsSortAvailable}
               onContributeToGoal={contributeToGoal}
+              investmentAssets={investmentAssets}
+              investmentOperations={investmentOperations}
+              incomeEvents={incomeEvents}
+              onOpenInvestments={() => goTo("patrimonio")}
               signedIn={signedIn}
               supabaseClient={supabase}
               sessionUserId={session?.user.id ?? null}

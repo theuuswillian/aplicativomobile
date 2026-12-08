@@ -61,6 +61,40 @@ describe("posição e rentabilidade por ativo", () => {
     ]);
     expect(position.dividends).toBe(100);
   });
+
+  it("calcula o rendimento acumulado: valorização + recebidos + realizado", () => {
+    const position = buildAssetPosition(asset({ current_price: "38.50" }), summary({ quantity: 100, costBasisCents: 350000, realizedProfitCents: 20000 }), [incomeEvent()]);
+    expect(position.accruedYield).toBe(650);
+    expect(position.accruedYieldPercent).toBeCloseTo(18.57, 2);
+    expect(position.estimated).toBe(false);
+  });
+
+  it("não conta amortização recebida como rendimento", () => {
+    const position = buildAssetPosition(asset({ current_price: "10.00" }), summary({ quantity: 10, costBasisCents: 10000 }), [
+      incomeEvent({ id: "e1", event_type: "coupon", received_amount: "50.00" }),
+      incomeEvent({ id: "e2", event_type: "amortization", received_amount: "200.00" }),
+      incomeEvent({ id: "e3", event_type: "other", received_amount: "30.00" }),
+    ]);
+    expect(position.dividends).toBe(50);
+    expect(position.accruedYield).toBe(50);
+  });
+
+  it("sem preço de referência, o rendimento acumulado soma só recebidos e realizado", () => {
+    const position = buildAssetPosition(asset(), summary({ quantity: 10, costBasisCents: 100000, realizedProfitCents: 5000 }), [
+      incomeEvent({ received_amount: "80.00" }),
+    ]);
+    expect(position.estimated).toBe(true);
+    expect(position.gain).toBe(0);
+    expect(position.dividends).toBe(80);
+    expect(position.accruedYield).toBe(130);
+    expect(position.accruedYieldPercent).toBeCloseTo(13, 10);
+  });
+
+  it("não calcula % do rendimento acumulado quando o custo é zero", () => {
+    const position = buildAssetPosition(asset({ current_price: "10" }), summary({ quantity: 5, costBasisCents: 0 }), [incomeEvent()]);
+    expect(position.accruedYield).toBe(150);
+    expect(position.accruedYieldPercent).toBeNull();
+  });
 });
 
 describe("agrupamento por classe", () => {
