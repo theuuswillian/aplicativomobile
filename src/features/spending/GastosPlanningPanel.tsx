@@ -62,7 +62,7 @@ export type GastosPlanningPanelProps = {
   setImportFileName: Dispatch<SetStateAction<string>>;
   importPreview: readonly ImportPreviewRow[];
   setImportPreview: Dispatch<SetStateAction<ImportPreviewRow[]>>;
-  onPreviewStatementFile: (file: File) => void;
+  onPreviewStatementFile: (file: File | undefined) => void;
   onConfirmStatementImport: () => void;
   onNotice: (message: string) => void;
   recurrences: readonly RecurrenceRow[];
