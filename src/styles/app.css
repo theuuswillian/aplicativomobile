@@ -446,7 +446,7 @@ body { min-width: 320px; }
 }
 .bottom-nav button {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  border: 0; background: none; color: var(--text-muted); cursor: pointer;
+  border: 0; background: none; color: var(--text-secondary); cursor: pointer;
   font-size: 10.5px; font-weight: 700; line-height: 1;
 }
 .bottom-nav button[aria-current="page"] { color: var(--accent-primary); }

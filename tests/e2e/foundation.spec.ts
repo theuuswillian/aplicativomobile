@@ -345,15 +345,16 @@ test("renders authenticated sections with accessible navigation in dark and ligh
       if (isMobile) {
         const sidebar = page.locator(".sidebar");
         await expect(sidebar).toBeHidden();
-        await expect(page.locator(".bottom-nav")).toHaveCount(0);
+        await expect(page.locator(".bottom-nav")).toHaveCount(1);
+        await expect(page.locator(".bottom-nav")).toBeVisible();
         const menu = page.getByRole("button", { name: "Abrir menu" });
         await expect(menu).toHaveAttribute("aria-expanded", "false");
         const menuBox = await menu.boundingBox();
         if (!menuBox) throw new Error("Não foi possível medir o botão de menu.");
         expect(menuBox.width).toBeGreaterThanOrEqual(40);
-        // Sem espaço reservado para uma barra inferior.
+        // Espaço reservado para a barra inferior fixa.
         const paddingBottom = await page.locator(".dashboard").evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingBottom));
-        expect(paddingBottom).toBeLessThanOrEqual(48);
+        expect(paddingBottom).toBeGreaterThanOrEqual(48);
         await menu.click();
         await expect(sidebar).toBeVisible();
         await expect(sidebar).toHaveAttribute("aria-modal", "true");

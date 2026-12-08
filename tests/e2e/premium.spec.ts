@@ -1,15 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SHOTS, expectAccessible, navigate, noHorizontalScroll, signIn } from "./support/fake-app";
 
-// Polimento premium: componente Money (hierarquia, máscara, algarismos tabulares), fonte Geist
-// auto-hospedada (inclusive offline) e capturas r11 com dados fictícios em GRANAVIVA_SHOTS_DIR.
+// Polimento premium: componente Money (hierarquia, máscara, algarismos tabulares), fontes Manrope e Sora
+// auto-hospedadas (inclusive offline) e capturas r11 com dados fictícios em GRANAVIVA_SHOTS_DIR.
 
 const fontSize = (page: Page, selector: string) => page.locator(selector).first().evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
 
 test.describe("autenticado", () => {
   test.use({ serviceWorkers: "block" });
 
-  test("Money: saldo com hierarquia tipográfica, algarismos tabulares, Geist e máscara de saldos", async ({ page }) => {
+  test("Money: saldo com hierarquia tipográfica, algarismos tabulares, Manrope e Sora e máscara de saldos", async ({ page }) => {
     test.setTimeout(60_000);
     await signIn(page);
     await page.goto("/");
@@ -23,10 +23,10 @@ test.describe("autenticado", () => {
     expect(await fontSize(page, ".overview-balance-value .money-cents")).toBeLessThan(integer);
     expect(await fontSize(page, ".overview-balance-value .money-symbol")).toBeLessThan(integer);
 
-    expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Geist"?/);
+    expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Manrope"?/);
     await page.evaluate(() => document.fonts.ready);
-    expect(await page.evaluate(() => document.fonts.check('600 16px "Geist"'))).toBe(true);
-    expect(await page.evaluate(() => [...document.fonts].some((face) => face.family.replace(/"/g, "") === "Geist" && face.status === "loaded"))).toBe(true);
+    expect(await page.evaluate(() => document.fonts.check('600 16px "Manrope"'))).toBe(true);
+    expect(await page.evaluate(() => [...document.fonts].some((face) => face.family.replace(/"/g, "") === "Manrope" && face.status === "loaded"))).toBe(true);
 
     const toggle = page.getByRole("button", { name: "Ocultar saldos" });
     if (await toggle.isVisible()) {

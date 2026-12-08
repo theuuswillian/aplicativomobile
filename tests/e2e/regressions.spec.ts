@@ -60,6 +60,7 @@ test("não quebra com valores numéricos do PostgREST e formata saldo, emprésti
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
   await page.getByRole("button", { name: "Ver metas" }).click();
+  await openNav(page, "recebiveis");
   await expect(page.locator(".receivables-summary")).toContainText("250,00");
   await openNav(page, "lancamentos");
   await page.locator(".transaction-list .transaction-main", { hasText: "Compra grande" }).click();
@@ -224,9 +225,9 @@ test("Visão Geral: cartão de saldo compacto no celular, 4 KPIs no desktop, sem
     await expect(hero.getByText("Receitas", { exact: false })).toBeVisible();
     await expect(hero.getByText("Despesas", { exact: false })).toBeVisible();
     await expect(hero.getByRole("button", { name: /Patrimônio investido/ })).toBeVisible();
-    // Primeira tela: o cartão de saldo, os atalhos e o começo do Fluxo mensal.
-    const flowTop = await page.locator(".overview-flow").evaluate((element) => element.getBoundingClientRect().top);
-    expect(flowTop).toBeLessThan(viewport.height);
+    // Primeira tela: o briefing do Pierre, os atalhos e o cartão de saldo; o Fluxo mensal começa abaixo.
+    await expect(page.locator(".briefing-card")).toBeVisible();
+    await expect(page.locator(".briefing-shortcut")).toHaveCount(4);
     const bottomPadding = await page.locator(".dashboard").evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom));
     expect(bottomPadding).toBeGreaterThanOrEqual(48);
 

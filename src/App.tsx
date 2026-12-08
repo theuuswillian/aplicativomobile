@@ -41,6 +41,7 @@ import { MobileHeader } from "./components/layout/MobileHeader";
 import { ReceivablesPanel } from "./features/receivables/ReceivablesPanel";
 import { buildBriefing, type Briefing, type BriefingInput } from "./features/dashboard/briefing";
 import { monthKeyOf, monthLabel, monthTotals } from "./lib/finance-metrics";
+import { useMediaQuery } from "./lib/use-media-query";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
 import { Button, DatePicker, FormGrid, FormSubmit, Modal, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
 
@@ -91,6 +92,8 @@ export default function App() {
   const [editingAccountId,setEditingAccountId]=useState<string|null>(null);
   const [editingCardId,setEditingCardId]=useState<string|null>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>("inicio");
+  /** Barra inferior só existe no mobile (< 1024px); no desktop ela não é montada. */
+  const showBottomNav = useMediaQuery("(max-width: 1023.5px)");
   const [gastosView, setGastosView] = useState<GastosView>("lancamentos");
   const [transactionLimit, setTransactionLimit] = useState(TRANSACTION_PAGE_SIZE);
   const [expandedTransactionId, setExpandedTransactionId] = useState<string | null>(null);
@@ -2620,7 +2623,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
             {coreLoadError && !notice && <div className="toast toast-error" role="alert"><span>{coreLoadError}</span><button type="button" className="toast-action" onClick={retryLoad}>Tentar novamente</button><button type="button" className="icon-button" aria-label="Fechar aviso" onClick={() => setCoreLoadError(null)}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button></div>}
             {notice && <div className="toast" role="status" aria-live="polite"><span>{notice}</span><button type="button" className="icon-button" aria-label="Fechar aviso" onClick={() => setNotice("")}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button></div>}
           </section>
-          <BottomNav activeTab={activeTab} gastosView={gastosView} onNavigate={navigate} />
+          {showBottomNav && <BottomNav activeTab={activeTab} gastosView={gastosView} onNavigate={navigate} />}
 
           </div>
           <Modal open={investmentDialog !== null} size="form"
