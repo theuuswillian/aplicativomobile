@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildBriefing, type BriefingInput } from "../src/features/dashboard/briefing";
 
 /** Intl.NumberFormat usa espaço não-quebrável após "R$"; normaliza para comparar. */
-const text = (value: string) => value.replace(/ /g, " ");
+const text = (value: string) => value.replace(/\u00a0/g, " ");
 
 const base: BriefingInput = {
   nextInvoice: null,
