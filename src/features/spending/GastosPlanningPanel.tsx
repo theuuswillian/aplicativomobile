@@ -279,7 +279,7 @@ export function GastosPlanningPanel({
                   </span>
                   <Badge tone={card.exceeded ? "negative" : card.percent >= 90 ? "warning" : "positive"}>{card.exceeded ? "Estourado" : card.percent >= 90 ? "Quase no limite" : "Sob controle"}</Badge>
                   <ActionsMenu label={`Ações do orçamento de ${card.name}`} disabled={busy} className="my-0 mr-[-10px]"
-                    items={[{ label: "Editar limite", icon: Pencil, onSelect: () => { setBudgetCategoryId(budget.category_id); setBudgetLimit(decimalToBrlInput(budget.limit_amount)); setFormSheet("budget"); } }, { label: "Excluir orçamento", icon: Trash2, destructive: true, onSelect: () => void onDeleteBudget(budget) }]} />
+                    items={[{ label: "Editar limite", icon: Pencil, onSelect: () => { setBudgetCategoryId(budget.category_id); setBudgetLimit(decimalToBrlInput(budget.limit_amount)); sheet("budget").onOpenChange(true); } }, { label: "Excluir orçamento", icon: Trash2, destructive: true, onSelect: () => void onDeleteBudget(budget) }]} />
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-[22px] leading-tight font-bold text-foreground tabular-nums">{card.percent}%</span>
