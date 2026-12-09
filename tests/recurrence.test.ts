@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateOccurrences } from "../src/domain/recurrence";
+import { generateOccurrences, monthlyEquivalentCents } from "../src/domain/recurrence";
 
 describe("recurrence rules", () => {
   it("clamps monthly dates without drifting after February", () => {
@@ -55,5 +55,21 @@ describe("recurrence rules", () => {
     expect(generateOccurrences({
       id: "limited", frequency: "daily", startsOn: "2026-11-01", endsOn: "2026-11-03"
     }, "2026-11-02", "2026-11-10")).toEqual(["2026-11-02", "2026-11-03"]);
+  });
+});
+
+describe("monthly equivalent of a recurrence", () => {
+  it("converts daily, weekly, biweekly, monthly and yearly amounts to a monthly value", () => {
+    expect(monthlyEquivalentCents({ frequency: "monthly", amountCents: 180000 })).toBe(180000);
+    expect(monthlyEquivalentCents({ frequency: "yearly", amountCents: 120000 })).toBe(10000);
+    expect(monthlyEquivalentCents({ frequency: "weekly", amountCents: 10000 })).toBe(43333);
+    expect(monthlyEquivalentCents({ frequency: "biweekly", amountCents: 20000 })).toBe(43333);
+    expect(monthlyEquivalentCents({ frequency: "daily", amountCents: 1000 })).toBe(30000);
+    expect(monthlyEquivalentCents({ frequency: "monthly", intervalCount: 2, amountCents: 10000 })).toBe(5000);
+  });
+  it("returns null for interval rules without a known unit and for invalid amounts", () => {
+    expect(monthlyEquivalentCents({ frequency: "interval", amountCents: 10000 })).toBeNull();
+    expect(monthlyEquivalentCents({ frequency: "interval", intervalUnit: "month", intervalCount: 3, amountCents: 9000 })).toBe(3000);
+    expect(monthlyEquivalentCents({ frequency: "monthly", amountCents: 0 })).toBeNull();
   });
 });

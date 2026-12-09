@@ -15,8 +15,9 @@ import { CategoryCombobox, type ComboCategory } from "./components/categories/Ca
 import { detectMerchant } from "./data/merchant-catalog";
 import { clearFinancialRecordsForUser } from "./lib/secure-storage";
 import { readFinancialSnapshot, saveFinancialSnapshot, type FinancialSnapshotData } from "./lib/financial-cache";
-import { generateOccurrences } from "./domain/recurrence";
+import { generateOccurrences, monthlyEquivalentCents } from "./domain/recurrence";
 import { calculateInvestmentSummary, normalizeManualReferencePrice, type InvestmentOperation } from "./domain/investments";
+import { calculateIncomeCoverage, calculatePassiveIncomeSnapshot, type IncomeCommitment } from "./domain/income-goals";
 import { parseCsvStatement, parseOfxStatement, planImportBatch } from "./domain/imports";
 import { calculateAccountBalance, calculateCardCommittedLimitCents, calculateInvoice, type InvoicePayment, type LedgerEntry } from "./domain/finance";
 import type { AccountBalanceRpcRow, AccountRow, BudgetRow, BudgetSpendRow, CardInvoiceInstallmentRow, CardInvoicePaymentRow, CardRow, CategoryRow, FinancialSummary, GoalContributionRow, GoalRow, ImportPreviewRow, IncomeEventRow, InvestmentAssetRow, InvestmentOperationRow, Profile, PushSubscriptionRow, RadarAlert, RadarFireRow, ReceiptDraft, ReceiptFileRow, RecurrenceRow, Theme, TransactionRow, WhatsappLinkState } from "./types/app";
@@ -40,7 +41,7 @@ import { BottomNav } from "./components/layout/BottomNav";
 import { MobileHeader } from "./components/layout/MobileHeader";
 import { ReceivablesPanel } from "./features/receivables/ReceivablesPanel";
 import { buildBriefing, type Briefing, type BriefingInput } from "./features/dashboard/briefing";
-import { monthKeyOf, monthLabel, monthTotals } from "./lib/finance-metrics";
+import { averageExpensesByCategory, averageMonthlyExpense, monthKeyOf, monthLabel, monthTotals } from "./lib/finance-metrics";
 import { useMediaQuery } from "./lib/use-media-query";
 import { screenDescription, screenTitle, type DashboardTab, type GastosView, type NavDestination } from "./components/layout/navigation";
 import { Button, DatePicker, FormGrid, FormSubmit, Modal, Toaster, TooltipProvider, toast, toastWithUndo } from "./components/ui";
@@ -344,9 +345,9 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
           client.from("budgets").select("id,category_id,year,month,limit_amount").eq("user_id", session.user.id).eq("year", currentBudgetYear).eq("month", currentBudgetMonth).order("created_at", { ascending: true }),
           client.rpc("get_budget_spend", { p_month_start: currentBudgetMonthStart, p_month_end: nextBudgetMonthStart }),
           // Ordenação manual (sort_order) quando a migração já foi aplicada; sem ela, volta para a ordem de criação.
-          client.from("goals").select("id,name,target_amount,current_amount,monthly_contribution,target_month,sort_order").eq("user_id", session.user.id).order("sort_order", { ascending: true }).order("created_at", { ascending: true }).then(async (ordered) => {
+          client.from("goals").select("id,name,target_amount,current_amount,monthly_contribution,target_month,sort_order,yield_assumption").eq("user_id", session.user.id).order("sort_order", { ascending: true }).order("created_at", { ascending: true }).then(async (ordered) => {
             if (!ordered.error) return ordered;
-            return client.from("goals").select("id,name,target_amount,current_amount,monthly_contribution,target_month").eq("user_id", session.user.id).order("created_at", { ascending: true });
+            return client.from("goals").select("id,name,target_amount,current_amount,monthly_contribution,target_month,yield_assumption").eq("user_id", session.user.id).order("created_at", { ascending: true });
           }),
           client.from("goal_contributions").select("id,goal_id,amount,contribution_date,source,created_at").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(100),
           client.from("investment_assets").select("id,symbol,name,asset_class,currency,current_price,price_as_of,price_source,metadata").eq("user_id", session.user.id).order("symbol", { ascending: true }),
@@ -647,6 +648,60 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
       nearestGoal,
     });
   }, [dataLoaded, currentBudgetDate, transactions, accounts, accountBalances, cards, cardCommittedAmounts, incomeEvents, budgets, budgetSpend, categories, goals, overtimeSummary]);
+  /** Projeção de renda passiva mensal por ativo e por caixinha (FII, ação, renda fixa, metas). */
+  const passiveIncomeProjection = useMemo(() => calculatePassiveIncomeSnapshot({
+    assets: investmentAssets,
+    operations: investmentOperations,
+    events: incomeEvents,
+    today: todayInBrazil(),
+    goals: goals.map((goal) => ({ id: goal.id, name: goal.name, current_amount: goal.current_amount, yield_assumption: goal.yield_assumption ?? null })),
+  }), [investmentAssets, investmentOperations, incomeEvents, goals]);
+  /** Despesas para a cascata "o que essa renda já paga": fatura, recorrências e categorias. */
+  const passiveIncomeExpenses = useMemo(() => {
+    const empty = { averageMonthlyExpenseCents: 0, currentMonthExpenseCents: 0, commitments: [] as IncomeCommitment[], expenseBaseCents: 0, expenseBaseLabel: "" };
+    if (!dataLoaded) return empty;
+    const currentMonthKey = monthKeyOf(currentBudgetDate);
+    const average = averageMonthlyExpense(transactions, currentMonthKey, 3);
+    const commitments: IncomeCommitment[] = [];
+    const today = todayInBrazil();
+    const invoiceDue = cards
+      .map((card) => ({ card, dueDate: nextDueDateISO(card.due_day, today) }))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    for (const { card } of invoiceDue) {
+      const amountCents = Math.round((cardCommittedAmounts[card.id] ?? 0) * 100);
+      if (amountCents > 0) commitments.push({ id: `invoice:${card.id}`, label: `Fatura ${card.institution_name ?? card.brand ?? card.name}`, detail: `vence dia ${card.due_day}`, amountCents });
+    }
+    const recurrenceDetail: Record<string, string> = {
+      daily: "todo dia, rateado no mês", weekly: "toda semana, rateado no mês", biweekly: "a cada 2 semanas, rateado no mês",
+      monthly: "todo mês", yearly: "por ano, rateado no mês", interval: "recorrente, rateado no mês",
+    };
+    for (const rule of recurrences) {
+      if (!rule.is_active || rule.kind !== "expense") continue;
+      const monthly = monthlyEquivalentCents({ frequency: rule.frequency, intervalCount: rule.interval_count, amountCents: Number(decimalToCents(rule.amount)) });
+      if (monthly === null || monthly <= 0) continue;
+      commitments.push({ id: `recurrence:${rule.id}`, label: rule.name, detail: recurrenceDetail[rule.frequency] ?? "todo mês", amountCents: monthly });
+    }
+    for (const category of averageExpensesByCategory(transactions, categories, currentMonthKey, 3).slice(0, 3)) {
+      commitments.push({ id: `category:${category.id}`, label: category.name, detail: "média mensal", amountCents: Math.round(category.amount * 100) });
+    }
+    const expenseBaseCents = average.averageCents > 0 ? average.averageCents : average.currentMonthCents;
+    const expenseBaseLabel = average.averageCents > 0
+      ? `média de ${average.monthsUsed} meses de despesas`
+      : `despesas de ${monthLabel(currentMonthKey)}`;
+    return {
+      averageMonthlyExpenseCents: average.averageCents,
+      currentMonthExpenseCents: average.currentMonthCents,
+      commitments: commitments.slice(0, 6),
+      expenseBaseCents,
+      expenseBaseLabel,
+    };
+  }, [dataLoaded, currentBudgetDate, transactions, categories, cards, cardCommittedAmounts, recurrences]);
+  /** Cascata de cobertura da renda projetada sobre os compromissos do mês. */
+  const passiveIncomeCoverage = useMemo(() => calculateIncomeCoverage({
+    projectedMonthlyCents: passiveIncomeProjection.projectedMonthlyCents,
+    averageMonthlyExpenseCents: passiveIncomeExpenses.expenseBaseCents,
+    commitments: passiveIncomeExpenses.commitments,
+  }), [passiveIncomeProjection, passiveIncomeExpenses]);
   const enabledAlerts = useMemo(() => alerts.filter((alert) => alert.is_enabled).length, [alerts]);
   useEffect(() => {
     if (!supabase || !session?.user) {
@@ -1507,6 +1562,47 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
     finally { setBusy(false); }
   }
 
+  /** Salva o dividendo mensal esperado por cota de um ativo (em metadata, sem migração). */
+  async function updateExpectedDividend(assetId: string, value: string | null): Promise<boolean> {
+    if (!supabase || !session) return false;
+    const asset = investmentAssets.find((item) => item.id === assetId);
+    if (!asset) return false;
+    setBusy(true); setNotice("");
+    try {
+      const metadata = { ...(asset.metadata ?? {}) };
+      if (value === null) delete metadata.expected_monthly_dividend_per_share;
+      else metadata.expected_monthly_dividend_per_share = value;
+      const { data, error } = await supabase.from("investment_assets")
+        .update({ metadata })
+        .eq("id", asset.id).eq("user_id", session.user.id)
+        .select("id,metadata").single();
+      if (error) throw error;
+      setInvestmentAssets((current) => current.map((item) => item.id === asset.id
+        ? { ...item, metadata: (data as { metadata: Record<string, unknown> }).metadata ?? {} }
+        : item));
+      return true;
+    } catch (error) { setNotice(errorMessage(error)); return false; }
+    finally { setBusy(false); }
+  }
+
+  /** Salva a taxa anual estimada de rendimento de uma caixinha (coluna yield_assumption). */
+  async function updateGoalYield(goalId: string, annualPercent: number | null): Promise<boolean> {
+    if (!supabase || !session) return false;
+    setBusy(true); setNotice("");
+    try {
+      const { data, error } = await supabase.from("goals")
+        .update({ yield_assumption: annualPercent })
+        .eq("id", goalId).eq("user_id", session.user.id)
+        .select("id,name,target_amount,current_amount,monthly_contribution,target_month,yield_assumption").single();
+      if (error) throw error;
+      setGoals((current) => current.map((item) => item.id === goalId
+        ? { ...(data as GoalRow), sort_order: item.sort_order }
+        : item));
+      return true;
+    } catch (error) { setNotice(errorMessage(error)); return false; }
+    finally { setBusy(false); }
+  }
+
   async function createInvestmentOperation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || !session) return;
@@ -1580,7 +1676,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         user_id: session.user.id, name: goalName.trim(), target_amount: target,
         monthly_contribution: monthly, target_month: goalTargetMonth ? `${goalTargetMonth}-01` : null,
         ...(goalsSortAvailable ? { sort_order: goals.length } : {}),
-      }).select("id,name,target_amount,current_amount,monthly_contribution,target_month").single();
+      }).select("id,name,target_amount,current_amount,monthly_contribution,target_month,yield_assumption").single();
       if (error) throw error;
       setGoals((current) => [...current, { ...(data as GoalRow), sort_order: goalsSortAvailable ? current.length : undefined }]);
       setGoalName(""); setGoalTarget(""); setGoalMonthly("0,00"); setGoalTargetMonth("");
@@ -1626,7 +1722,7 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
         name: values.name.trim(), target_amount: target,
         monthly_contribution: monthly, target_month: values.targetMonth ? `${values.targetMonth}-01` : null,
       }).eq("id", goal.id).eq("user_id", session.user.id)
-        .select("id,name,target_amount,current_amount,monthly_contribution,target_month").single();
+        .select("id,name,target_amount,current_amount,monthly_contribution,target_month,yield_assumption").single();
       if (error) throw error;
       setGoals((current) => current.map((item) => item.id === goal.id
         ? { ...(data as GoalRow), sort_order: item.sort_order } : item));
@@ -2410,6 +2506,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               onCreateIncomeEvent={createIncomeEvent}
               moduleNotice={moduleNotice}
               radarPriceStatus={radarPriceStatus}
+              passiveIncome={passiveIncomeProjection}
+              passiveIncomeCoverage={passiveIncomeCoverage}
+              passiveIncomeExpenses={passiveIncomeExpenses}
+              onUpdateExpectedDividend={(assetId, value) => updateExpectedDividend(assetId, value)}
+              onUpdateGoalYield={(goalId, rate) => updateGoalYield(goalId, rate)}
+              onOpenIncomeGoals={() => goTo("planejamento", { anchor: "metas-rendimentos" })}
             />
 
             <PlanningPanel

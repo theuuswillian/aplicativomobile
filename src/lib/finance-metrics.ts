@@ -56,6 +56,72 @@ export function monthTotals(transactions: readonly MetricTransaction[], monthKey
   };
 }
 
+export type MonthlyExpenseAverage = {
+  /** Média mensal (centavos) das despesas realizadas nos meses completos anteriores. */
+  averageCents: number;
+  /** Quantos meses completos entraram na média. */
+  monthsUsed: number;
+  /** Despesas realizadas no mês de referência (centavos). */
+  currentMonthCents: number;
+};
+
+/**
+ * Média mensal de despesas realizadas nos meses completos anteriores ao mês de
+ * referência (padrão: 3 meses). Meses sem movimento contam como zero na média.
+ * Serve de base para comparar com a renda passiva projetada.
+ */
+export function averageMonthlyExpense(transactions: readonly MetricTransaction[], referenceMonthKey: string, months = 3): MonthlyExpenseAverage {
+  const keys: string[] = [];
+  let key = referenceMonthKey;
+  for (let index = 0; index < months; index += 1) {
+    key = previousMonthKey(key);
+    keys.push(key);
+  }
+  let totalCents = 0n;
+  let currentMonthCents = 0n;
+  for (const item of transactions) {
+    if (item.status !== "paid" || item.kind !== "expense") continue;
+    const cents = decimalToCents(item.amount);
+    if (item.transaction_date.startsWith(referenceMonthKey)) currentMonthCents += cents;
+    else if (keys.includes(item.transaction_date.slice(0, 7))) totalCents += cents;
+  }
+  return {
+    averageCents: months > 0 ? Number(totalCents / BigInt(months)) : 0,
+    monthsUsed: months,
+    currentMonthCents: Number(currentMonthCents),
+  };
+}
+
+/**
+ * Despesas médias mensais por categoria, nos meses completos anteriores ao mês
+ * de referência (padrão: 3 meses), da maior para a menor. Meses sem movimento
+ * contam como zero na média da categoria.
+ */
+export function averageExpensesByCategory(transactions: readonly MetricTransaction[], categories: readonly CategoryRow[], referenceMonthKey: string, months = 3): CategorySpend[] {
+  const keys: string[] = [];
+  let key = referenceMonthKey;
+  for (let index = 0; index < months; index += 1) {
+    key = previousMonthKey(key);
+    keys.push(key);
+  }
+  const totals = new Map<string, bigint>();
+  for (const item of transactions) {
+    if (item.status !== "paid" || item.kind !== "expense" || !item.category_id) continue;
+    if (!keys.includes(item.transaction_date.slice(0, 7))) continue;
+    totals.set(item.category_id, (totals.get(item.category_id) ?? 0n) + decimalToCents(item.amount));
+  }
+  const divisor = BigInt(Math.max(1, months));
+  return categories
+    .filter((category) => category.kind === "expense" && (totals.get(category.id) ?? 0n) > 0n)
+    .map((category) => ({
+      id: category.id,
+      name: category.name,
+      icon: category.icon,
+      amount: Number((totals.get(category.id) ?? 0n) / divisor) / 100,
+    }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
 /** Série mensal de receitas e despesas realizadas, terminando no mês da data de referência. */
 export function monthlyFlow(transactions: readonly MetricTransaction[], referenceDate: string, months = 6): MonthlyFlowPoint[] {
   const reference = new Date(referenceDate + "T12:00:00Z");

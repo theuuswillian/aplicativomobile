@@ -11,6 +11,8 @@ import { ActionsMenu, Badge, Button, DatePicker, EmptyState, FormGrid, FormSheet
 import { FixedIncomeHub } from "../investments/FixedIncomeHub";
 import { PortfolioAllocation } from "../investments/PortfolioAllocation";
 import { InvestmentClassCards } from "../investments/InvestmentClassCards";
+import { PassiveIncomePanel } from "../investments/PassiveIncomePanel";
+import type { IncomeCommitment, IncomeCoverage, PassiveIncomeSnapshot } from "../../domain/income-goals";
 import { alertPriceStatus } from "../investments/portfolio-cards";
 
 /** "1 alerta cadastrado" / "3 alertas cadastrados". */
@@ -75,6 +77,12 @@ export type PatrimonioPanelProps = {
   onCreateIncomeEvent: (event: FormEvent<HTMLFormElement>) => void;
   moduleNotice: (...modules: OptionalModule[]) => ReactNode;
   radarPriceStatus: (alert: RadarAlert) => ReactNode;
+  passiveIncome: PassiveIncomeSnapshot;
+  passiveIncomeCoverage: IncomeCoverage;
+  passiveIncomeExpenses: { averageMonthlyExpenseCents: number; currentMonthExpenseCents: number; commitments: readonly IncomeCommitment[]; expenseBaseCents: number; expenseBaseLabel: string };
+  onUpdateExpectedDividend: (assetId: string, value: string | null) => Promise<boolean>;
+  onUpdateGoalYield: (goalId: string, annualPercent: number | null) => Promise<boolean>;
+  onOpenIncomeGoals: () => void;
 };
 
 /**
@@ -138,6 +146,12 @@ export function PatrimonioPanel({
   onCreateIncomeEvent,
   moduleNotice,
   radarPriceStatus,
+  passiveIncome,
+  passiveIncomeCoverage,
+  passiveIncomeExpenses,
+  onUpdateExpectedDividend,
+  onUpdateGoalYield,
+  onOpenIncomeGoals,
 }: PatrimonioPanelProps) {
   return (
     <section className="panel" id="patrimonio" hidden={hidden} aria-labelledby="patrimonio-title">
@@ -154,8 +168,19 @@ export function PatrimonioPanel({
         busy={busy}
       />
       <nav className="section-jump -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] lg:mx-0 lg:px-0 [&>a]:inline-flex [&>a]:min-h-9 [&>a]:shrink-0 [&>a]:items-center [&>a]:rounded-pill [&>a]:border [&>a]:border-border [&>a]:bg-card [&>a]:px-3.5 [&>a]:text-[13px] [&>a]:font-medium [&>a]:whitespace-nowrap [&>a]:text-muted-foreground [&>a]:no-underline [&>a]:transition-colors [&>a:hover]:border-ring [&>a:hover]:text-foreground" aria-label="Atalhos do patrimônio">
-        <a href="#patrimonio-radar">Radar</a><a href="#patrimonio-investimentos">Carteira</a><a href="#patrimonio-proventos">Proventos</a>
+        <a href="#patrimonio-renda-passiva">Renda passiva</a><a href="#patrimonio-radar">Radar</a><a href="#patrimonio-investimentos">Carteira</a><a href="#patrimonio-proventos">Proventos</a>
       </nav>
+      <PassiveIncomePanel
+        assets={investmentAssets}
+        projection={passiveIncome}
+        coverage={passiveIncomeCoverage}
+        expenseBaseCents={passiveIncomeExpenses.expenseBaseCents}
+        expenseBaseLabel={passiveIncomeExpenses.expenseBaseLabel}
+        onUpdateExpectedDividend={onUpdateExpectedDividend}
+        onUpdateGoalYield={onUpdateGoalYield}
+        onOpenIncomeGoals={onOpenIncomeGoals}
+        busy={busy}
+      />
       <section className="subpanel grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" id="patrimonio-investimentos" aria-labelledby="investments-title">
         <SectionHeader title={<><span className="sm:hidden">Carteira</span><span className="hidden sm:inline">Carteira de investimentos</span></>} titleId="investments-title" icon={TrendingUp} caption={`${investmentAssets.length} ${investmentAssets.length === 1 ? "investimento" : "investimentos"}`}
           action={<Button variant="primary" icon={Plus} aria-label="Adicionar investimento" className="min-h-11 lg:min-h-10" onClick={onAddInvestment}><span className="sm:hidden" aria-hidden="true">Adicionar</span><span className="hidden sm:inline">Adicionar investimento</span></Button>} />

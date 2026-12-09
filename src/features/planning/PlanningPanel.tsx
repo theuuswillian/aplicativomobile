@@ -176,6 +176,7 @@ export function PlanningPanel({
         assets={investmentAssets}
         operations={investmentOperations}
         events={incomeEvents}
+        savingsGoals={goals.map((goal) => ({ id: goal.id, name: goal.name, current_amount: goal.current_amount, yield_assumption: goal.yield_assumption ?? null }))}
         today={currentDate}
         onOpenInvestments={onOpenInvestments}
       />}

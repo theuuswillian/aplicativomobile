@@ -9,6 +9,7 @@ import {
   sortIncomeGoals,
   type IncomeAsset,
   type IncomeEvent,
+  type IncomeGoalInput,
   type IncomeGoalSortMode,
   type IncomeOperation,
 } from "../../domain/income-goals";
@@ -39,6 +40,8 @@ interface Props {
   assets: readonly IncomeAsset[];
   operations: readonly IncomeOperation[];
   events: readonly IncomeEvent[];
+  /** Caixinhas (metas de economia) para a projeção de rendimento. */
+  savingsGoals?: readonly IncomeGoalInput[];
   today: string;
   /** Abre a aba Investimentos, onde ficam a carteira, o radar e os proventos. */
   onOpenInvestments?: () => void;
@@ -65,7 +68,7 @@ function monthLabel(yyyyMm: string): string {
 }
 /** Centavos (número) → bigint para o componente Money. */
 const asCents = (cents: number) => BigInt(Math.round(Number.isFinite(cents) ? cents : 0));
-export function IncomeGoalsPanel({ client, userId, assets, operations, events, today, onOpenInvestments }: Props) {
+export function IncomeGoalsPanel({ client, userId, assets, operations, events, savingsGoals, today, onOpenInvestments }: Props) {
   const [goals, setGoals] = useState<IncomeGoalRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -77,7 +80,7 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editTarget, setEditTarget] = useState("");
-  const snapshot = useMemo(() => calculatePassiveIncomeSnapshot({ assets, operations, events, today }), [assets, operations, events, today]);
+  const snapshot = useMemo(() => calculatePassiveIncomeSnapshot({ assets, operations, events, today, goals: savingsGoals }), [assets, operations, events, savingsGoals, today]);
 
   // Painel de chegada: as metas são ordenadas, a renda mensal estimada é
   // distribuída entre elas na ordem exibida (cascata) e cada uma ganha uma
@@ -194,7 +197,7 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
     <div className="@container grid gap-2 rounded-card border border-border-soft bg-elevated p-4">
       <div className="flex flex-wrap justify-between gap-2 text-caption text-muted-foreground"><span>Renda mensal estimada</span><span className="inline-flex items-center gap-1"><TrendingUp size={15} aria-hidden="true" /> Atualizada com sua carteira</span></div>
       <Money value={asCents(snapshot.projectedMonthlyCents)} variant="figure" className="text-[clamp(26px,10cqi,32px)] leading-tight text-foreground" />
-      <small className={LABEL}>Proventos médios recebidos + estimativa de renda fixa prefixada</small>
+      <small className={LABEL}>Projeção por ativo + renda fixa prefixada + caixinhas com rendimento</small>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div className="grid gap-0.5 rounded-control bg-elevated p-3"><span className={LABEL}>FIIs e ações</span><b className="text-body font-semibold tabular-nums text-foreground"><Money value={asCents(snapshot.proventsMonthlyAverageCents)} /><small className="font-normal text-muted-foreground">/mês</small></b><small className={LABEL}>Média dos últimos 12 meses</small></div>
         <div className="grid gap-0.5 rounded-control bg-elevated p-3"><span className={LABEL}>Renda fixa</span><b className="text-body font-semibold tabular-nums text-foreground"><Money value={asCents(snapshot.fixedIncomeEstimatedMonthlyCents)} /><small className="font-normal text-muted-foreground">/mês</small></b><small className={LABEL}>Acúmulo estimado bruto</small></div>
@@ -275,6 +278,6 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
     {snapshot.unsupportedFixedIncomeCount > 0 && <p className={NOTE}><Info size={15} aria-hidden="true" /> {snapshot.unsupportedFixedIncomeCount} investimento(s) de renda fixa atrelado(s) ao CDI, IPCA ou Selic não entram na estimativa automática sem o índice de referência atualizado. Os valores recebidos continuam no histórico.</p>}
     {snapshot.foreignIncomeEventCount > 0 && <p className={NOTE}><Info size={15} aria-hidden="true" /> {snapshot.foreignIncomeEventCount} recebimento(s) em moeda estrangeira foram separados e não entram na soma em reais.</p>}
     {notice && !schemaUnavailable && <p className="rounded-control border border-border bg-elevated px-4 py-3 text-[13px] text-foreground" role="status">{notice}</p>}
-    <p className="text-caption leading-relaxed text-muted-foreground">Estimativa informativa, não garantia de renda futura. Ações e FIIs usam a média de proventos efetivamente recebidos nos últimos 12 meses. A renda fixa prefixada mostra acúmulo bruto estimado, que pode não ser pago mensalmente e não desconta impostos ou taxas. As previsões de conquista consideram só o crescimento dos proventos nesse período e podem mudar.</p>
+    <p className="text-caption leading-relaxed text-muted-foreground">Estimativa informativa, não garantia de renda futura. FIIs usam o último provento recebido nos últimos 90 dias, o dividendo esperado por cota ou a média de 12 meses; ações usam a média de proventos efetivamente recebidos nos últimos 12 meses. A renda fixa prefixada mostra acúmulo bruto estimado, que pode não ser pago mensalmente e não desconta impostos ou taxas. As previsões de conquista consideram só o crescimento dos proventos nesse período e podem mudar.</p>
   </Card>;
 }

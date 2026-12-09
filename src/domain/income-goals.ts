@@ -6,6 +6,8 @@ export interface IncomeAsset {
   id: string;
   asset_class: IncomeAssetClass;
   currency: "BRL" | "USD";
+  symbol?: string;
+  name?: string;
   metadata?: Record<string, unknown> | null;
 }
 export interface IncomeOperation {
@@ -23,8 +25,45 @@ export interface IncomeEvent {
   reference_date: string;
   payment_date: string | null;
   received_amount: string | number;
+  /** Valor anunciado/previsto (para eventos ainda não recebidos). */
+  announced_amount?: string | number;
   status: "announced" | "planned" | "received" | "cancelled";
 }
+export interface IncomeGoalInput {
+  id: string;
+  name: string;
+  /** Saldo atual da caixinha, decimal em reais ("2500.00"). */
+  current_amount: string | number;
+  /**
+   * Taxa anual estimada da caixinha, em % ao ano ("10.5"). Coluna
+   * `yield_assumption` da tabela goals; null quando não informada.
+   */
+  yield_assumption?: string | number | null;
+}
+
+/** Projeção mensal de um ativo, com a base usada — mostrada na tela. */
+export type AssetProjectionBasis = "last" | "expected" | "average12m" | "fixed_income" | "none";
+export interface AssetMonthlyProjection {
+  assetId: string;
+  symbol: string;
+  name: string;
+  assetClass: IncomeAssetClass;
+  quantity: number;
+  monthlyCents: number;
+  /** Centavos por cota no mês (null quando não faz sentido, ex. renda fixa). */
+  monthlyPerShareCents: number | null;
+  basis: AssetProjectionBasis;
+  /** Último provento recebido (centavos), quando a base é "last". */
+  lastAmountCents: number | null;
+}
+
+export interface UpcomingPayment {
+  date: string;
+  assetId: string;
+  symbol: string;
+  amountCents: number;
+}
+
 export interface PassiveIncomeSnapshot {
   proventsReceived12mCents: number;
   proventsMonthlyAverageCents: number;
@@ -39,6 +78,18 @@ export interface PassiveIncomeSnapshot {
    * Serve só para prever quando cada meta será conquistada, se o ritmo continuar.
    */
   proventsMonthlyTrendCents: number;
+  /** Soma por ativo da projeção mensal (último provento, dividendo esperado ou média). */
+  proventsProjectedMonthlyCents: number;
+  /** Renda mensal estimada das caixinhas com taxa de rendimento informada. */
+  savingsMonthlyCents: number;
+  /** Projeção por ativo, só para classes com renda mensal projetável. */
+  perAsset: AssetMonthlyProjection[];
+  /** Projeção por caixinha com saldo e taxa informada. */
+  savings: { goalId: string; name: string; principalCents: number; annualRatePercent: number | null; monthlyCents: number }[];
+  /** Total anunciado/previsto para os próximos 30 dias. */
+  upcomingCents30d: number;
+  upcomingCount: number;
+  nextPayment: UpcomingPayment | null;
 }
 function cents(value: string | number): bigint {
   const raw = String(value);
@@ -101,11 +152,69 @@ function leastSquaresSlopePerMonth(values: readonly number[]): number {
   return (n * sumXY - sumX * sumY) / denominator;
 }
 
+/** Quantidade atual de um ativo (cotas), a partir das operações. */
+function investmentQuantity(assetId: string, operations: readonly IncomeOperation[]): number {
+  let quantity = 0;
+  for (const item of operations.filter((entry) => entry.asset_id === assetId)) {
+    const amount = Number(item.quantity);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    if (item.operation_type === "opening" || item.operation_type === "buy") quantity += amount;
+    else if (item.operation_type === "sell" && amount <= quantity) quantity -= amount;
+  }
+  return Math.max(0, Math.round(quantity * 1e8) / 1e8);
+}
+
+/** Taxa anual em % ("10,5" ou 10.5) → número, ou null quando inválida. */
+function parseAnnualRatePercent(value: unknown): number | null {
+  const rate = Number(String(value ?? "").replace(",", "."));
+  return Number.isFinite(rate) && rate > 0 && rate <= 1000 ? rate : null;
+}
+
+/** Taxa mensal equivalente (fração) de uma taxa anual em %. */
+function monthlyRateFromAnnual(annualPercent: number): number {
+  return Math.pow(1 + annualPercent / 100, 1 / 12) - 1;
+}
+
+/**
+ * Dividendo mensal esperado por cota, guardado em `metadata.expected_monthly_dividend_per_share`
+ * (decimal em reais por cota, até 8 casas). Devolve átomos (1e-8 de real) ou null.
+ */
+function expectedDividendPerShareAtoms(asset: IncomeAsset): bigint | null {
+  const raw = asset.metadata?.expected_monthly_dividend_per_share;
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  const match = /^(\d+)(?:\.(\d{1,8}))?$/.exec(String(raw).trim());
+  if (!match) return null;
+  const atoms = BigInt(match[1]) * 100_000_000n + BigInt((match[2] ?? "").padEnd(8, "0"));
+  return atoms > 0n ? atoms : null;
+}
+
+/** Centavos por mês de um dividendo por cota (átomos) vezes a quantidade de cotas. */
+function monthlyCentsFromPerShare(perShareAtoms: bigint, quantity: number): number {
+  // perShare (1e-8 BRL) × qty (1e-8 cotas) × 100 centavos/BRL ÷ 1e16.
+  return divideRounded(perShareAtoms * quantityToAtoms(quantity) * 100n, 10n ** 16n);
+}
+
+/** Data ISO N dias antes de `today` (AAAA-MM-DD). */
+function daysBeforeIso(today: string, days: number): string {
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Data ISO N dias depois de `today` (AAAA-MM-DD). */
+function daysAfterIso(today: string, days: number): string {
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export function calculatePassiveIncomeSnapshot(input: {
   assets: readonly IncomeAsset[];
   operations: readonly IncomeOperation[];
   events: readonly IncomeEvent[];
   today: string;
+  /** Caixinhas (metas de economia) para a projeção de rendimento. */
+  goals?: readonly IncomeGoalInput[];
 }): PassiveIncomeSnapshot {
   const assets = new Map(input.assets.map((asset) => [asset.id, asset]));
   let proventsReceived12mCents = 0n;
@@ -114,6 +223,9 @@ export function calculatePassiveIncomeSnapshot(input: {
   // Série mensal de proventos (12 baldes, do mês mais antigo ao mês atual).
   const monthlyProventsCents = Array.from({ length: 12 }, () => 0);
   const firstBucketIndex = monthIndex(input.today.slice(0, 7)) - 11;
+  // Totais de proventos por ativo nos últimos 12 meses, e o último recebido.
+  const provents12mByAsset = new Map<string, bigint>();
+  const lastReceivedByAsset = new Map<string, { date: string; amountCents: number }>();
   for (const event of input.events) {
     if (event.status !== "received" || !inLast12Months(event.payment_date ?? event.reference_date, input.today)) continue;
     const asset = assets.get(event.asset_id);
@@ -127,12 +239,35 @@ export function calculatePassiveIncomeSnapshot(input: {
     if ((asset.asset_class === "stock" || asset.asset_class === "fii") &&
         ["dividend", "jcp", "distribution"].includes(event.event_type)) {
       proventsReceived12mCents += amount;
+      provents12mByAsset.set(event.asset_id, (provents12mByAsset.get(event.asset_id) ?? 0n) + amount);
+      const date = event.payment_date ?? event.reference_date;
+      const previous = lastReceivedByAsset.get(event.asset_id);
+      if (!previous || date >= previous.date) lastReceivedByAsset.set(event.asset_id, { date, amountCents: Number(amount) });
       const bucket = monthIndex((event.payment_date ?? event.reference_date).slice(0, 7)) - firstBucketIndex;
       // Os poucos dias do mês parcial anterior ao primeiro balde caem nele.
       monthlyProventsCents[Math.min(11, Math.max(0, bucket))] += Number(amount);
     }
   }
+  // Próximos recebimentos: anunciados/previstos com pagamento nos próximos 30 dias.
+  const upcomingEnd = daysAfterIso(input.today, 30);
+  let upcomingCents30d = 0;
+  let upcomingCount = 0;
+  let nextPayment: UpcomingPayment | null = null;
+  for (const event of input.events) {
+    if (!["announced", "planned"].includes(event.status) || !event.payment_date) continue;
+    if (event.payment_date < input.today || event.payment_date > upcomingEnd) continue;
+    const asset = assets.get(event.asset_id);
+    if (!asset || asset.currency !== "BRL") continue;
+    const amountCents = Number(cents(event.announced_amount ?? event.received_amount));
+    if (amountCents <= 0) continue;
+    upcomingCents30d += amountCents;
+    upcomingCount += 1;
+    if (!nextPayment || event.payment_date < nextPayment.date) {
+      nextPayment = { date: event.payment_date, assetId: event.asset_id, symbol: asset.symbol ?? asset.id, amountCents };
+    }
+  }
   let fixedIncomeEstimatedMonthlyCents = 0;
+  const fixedIncomeMonthlyByAsset = new Map<string, number>();
   let unsupportedFixedIncomeCount = 0;
   for (const asset of input.assets) {
     if (asset.asset_class !== "fixed_income" || asset.currency !== "BRL") continue;
@@ -162,7 +297,94 @@ export function calculatePassiveIncomeSnapshot(input: {
     const principalCents = investmentCostBasisCents(asset.id, input.operations);
     if (principalCents <= 0) continue;
     const monthlyRate = Math.pow(1 + annualRate / 100, 1 / 12) - 1;
-    fixedIncomeEstimatedMonthlyCents += Math.round(principalCents * monthlyRate);
+    const monthly = Math.round(principalCents * monthlyRate);
+    fixedIncomeMonthlyByAsset.set(asset.id, monthly);
+    fixedIncomeEstimatedMonthlyCents += monthly;
+  }
+  // Projeção mensal por ativo. FII paga todo mês: o último provento recebido
+  // (até 90 dias) é a melhor estimativa; sem ele, vale o dividendo esperado por
+  // cota informado; sem nenhum dos dois, a média dos últimos 12 meses. Ações
+  // pagam de forma irregular, então a média de 12 meses vem primeiro.
+  const recentThreshold = daysBeforeIso(input.today, 90);
+  const perAsset: AssetMonthlyProjection[] = [];
+  let proventsProjectedMonthlyCents = 0;
+  for (const asset of input.assets) {
+    if (asset.currency !== "BRL") continue;
+    if (asset.asset_class === "fixed_income") {
+      const monthly = fixedIncomeMonthlyByAsset.get(asset.id);
+      if (monthly === undefined) continue;
+      perAsset.push({
+        assetId: asset.id, symbol: asset.symbol ?? asset.id, name: asset.name ?? asset.symbol ?? asset.id,
+        assetClass: asset.asset_class, quantity: investmentQuantity(asset.id, input.operations),
+        monthlyCents: monthly, monthlyPerShareCents: null, basis: "fixed_income", lastAmountCents: null,
+      });
+      continue;
+    }
+    if (asset.asset_class !== "stock" && asset.asset_class !== "fii" &&
+        asset.asset_class !== "etf" && asset.asset_class !== "bdr") continue;
+    const quantity = investmentQuantity(asset.id, input.operations);
+    const total12m = Number(provents12mByAsset.get(asset.id) ?? 0n);
+    const average12m = Math.round(total12m / 12);
+    const expectedAtoms = expectedDividendPerShareAtoms(asset);
+    const last = lastReceivedByAsset.get(asset.id);
+    const lastRecent = last && last.date >= recentThreshold ? last : null;
+    // Sem quantidade registrada, o último provento e a média ainda projetam:
+    // só o dividendo esperado por cota precisa da quantidade de cotas.
+    if (quantity <= 0) {
+      if (asset.asset_class === "fii" && lastRecent) {
+        proventsProjectedMonthlyCents += lastRecent.amountCents;
+        perAsset.push({
+          assetId: asset.id, symbol: asset.symbol ?? asset.id, name: asset.name ?? asset.symbol ?? asset.id,
+          assetClass: asset.asset_class, quantity: 0, monthlyCents: lastRecent.amountCents,
+          monthlyPerShareCents: null, basis: "last", lastAmountCents: lastRecent.amountCents,
+        });
+      } else if (average12m > 0) {
+        proventsProjectedMonthlyCents += average12m;
+        perAsset.push({
+          assetId: asset.id, symbol: asset.symbol ?? asset.id, name: asset.name ?? asset.symbol ?? asset.id,
+          assetClass: asset.asset_class, quantity: 0, monthlyCents: average12m,
+          monthlyPerShareCents: null, basis: "average12m", lastAmountCents: lastRecent ? lastRecent.amountCents : null,
+        });
+      }
+      continue;
+    }
+    let monthlyCents = 0;
+    let basis: AssetProjectionBasis = "none";
+    let monthlyPerShareCents: number | null = null;
+    if (asset.asset_class === "fii" && lastRecent) {
+      monthlyCents = lastRecent.amountCents;
+      basis = "last";
+      monthlyPerShareCents = Math.round(monthlyCents / quantity);
+    } else if (asset.asset_class === "fii" && expectedAtoms !== null) {
+      monthlyCents = monthlyCentsFromPerShare(expectedAtoms, quantity);
+      basis = "expected";
+      monthlyPerShareCents = divideRounded(expectedAtoms, 1_000_000n);
+    } else if (average12m > 0) {
+      monthlyCents = average12m;
+      basis = "average12m";
+      monthlyPerShareCents = Math.round(monthlyCents / quantity);
+    } else if (expectedAtoms !== null) {
+      monthlyCents = monthlyCentsFromPerShare(expectedAtoms, quantity);
+      basis = "expected";
+      monthlyPerShareCents = divideRounded(expectedAtoms, 1_000_000n);
+    }
+    proventsProjectedMonthlyCents += monthlyCents;
+    perAsset.push({
+      assetId: asset.id, symbol: asset.symbol ?? asset.id, name: asset.name ?? asset.symbol ?? asset.id,
+      assetClass: asset.asset_class, quantity, monthlyCents, monthlyPerShareCents, basis,
+      lastAmountCents: lastRecent ? lastRecent.amountCents : null,
+    });
+  }
+  // Caixinhas: saldo atual × taxa mensal equivalente à taxa anual informada.
+  const savings: PassiveIncomeSnapshot["savings"] = [];
+  let savingsMonthlyCents = 0;
+  for (const goal of input.goals ?? []) {
+    const principalCents = Number(cents(goal.current_amount));
+    if (principalCents <= 0) continue;
+    const annualRatePercent = parseAnnualRatePercent(goal.yield_assumption);
+    const monthlyCents = annualRatePercent === null ? 0 : Math.round(principalCents * monthlyRateFromAnnual(annualRatePercent));
+    savingsMonthlyCents += monthlyCents;
+    savings.push({ goalId: goal.id, name: goal.name, principalCents, annualRatePercent, monthlyCents });
   }
   const provents = Number(proventsReceived12mCents);
   const average = Math.round(provents / 12);
@@ -171,10 +393,77 @@ export function calculatePassiveIncomeSnapshot(input: {
     proventsMonthlyAverageCents: average,
     allIncomeReceived12mCents: Number(allIncomeReceived12mCents),
     fixedIncomeEstimatedMonthlyCents,
-    projectedMonthlyCents: average + fixedIncomeEstimatedMonthlyCents,
+    projectedMonthlyCents: proventsProjectedMonthlyCents + fixedIncomeEstimatedMonthlyCents + savingsMonthlyCents,
     unsupportedFixedIncomeCount,
     foreignIncomeEventCount,
     proventsMonthlyTrendCents: Math.max(0, Math.round(leastSquaresSlopePerMonth(monthlyProventsCents))),
+    proventsProjectedMonthlyCents,
+    savingsMonthlyCents,
+    perAsset,
+    savings,
+    upcomingCents30d,
+    upcomingCount,
+    nextPayment,
+  };
+}
+
+/** Compromisso mensal que a renda passiva pode pagar (fatura, recorrência, categoria). */
+export interface IncomeCommitment {
+  id: string;
+  label: string;
+  /** Detalhe curto, ex. "vence dia 17" ou "média mensal". */
+  detail?: string;
+  amountCents: number;
+}
+
+export interface IncomeCoverage {
+  /** % da despesa média mensal coberta pela renda projetada; null sem despesa média. */
+  coveragePercent: number | null;
+  covered: { id: string; label: string; detail?: string; amountCents: number; allocatedCents: number }[];
+  /** Próximo compromisso ainda não coberto, com quanto falta. */
+  next: { id: string; label: string; detail?: string; amountCents: number; remainingCents: number } | null;
+  remainingIncomeCents: number;
+  uncoveredCommitmentsCents: number;
+}
+
+/**
+ * Cascata de cobertura: a renda mensal projetada paga os compromissos na ordem
+ * informada (fatura, recorrências, categorias) e nunca é contada duas vezes.
+ * O mesmo valor não aparece como se pagasse dois compromissos ao mesmo tempo.
+ */
+export function calculateIncomeCoverage(input: {
+  projectedMonthlyCents: number;
+  averageMonthlyExpenseCents: number;
+  commitments: readonly IncomeCommitment[];
+}): IncomeCoverage {
+  const projected = Math.max(0, Math.round(input.projectedMonthlyCents));
+  const average = Math.max(0, Math.round(input.averageMonthlyExpenseCents));
+  let remaining = projected;
+  const covered: IncomeCoverage["covered"] = [];
+  let next: IncomeCoverage["next"] = null;
+  let uncoveredCommitmentsCents = 0;
+  for (const commitment of input.commitments) {
+    const amount = Math.max(0, Math.round(commitment.amountCents));
+    if (amount <= 0) continue;
+    if (next) {
+      uncoveredCommitmentsCents += amount;
+      continue;
+    }
+    const allocated = Math.min(amount, remaining);
+    remaining -= allocated;
+    if (allocated >= amount) {
+      covered.push({ id: commitment.id, label: commitment.label, detail: commitment.detail, amountCents: amount, allocatedCents: allocated });
+    } else {
+      next = { id: commitment.id, label: commitment.label, detail: commitment.detail, amountCents: amount, remainingCents: amount - allocated };
+      uncoveredCommitmentsCents += amount - allocated;
+    }
+  }
+  return {
+    coveragePercent: average > 0 ? Math.round((projected / average) * 100) : null,
+    covered,
+    next,
+    remainingIncomeCents: remaining,
+    uncoveredCommitmentsCents,
   };
 }
 
