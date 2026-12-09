@@ -77,6 +77,8 @@ export type GastosAccountsPanelProps = {
   onArchiveCard: (card: CardRow) => void;
   onRegisterInvoicePayment: (event: FormEvent<HTMLFormElement>) => void;
   onDeleteInvoicePayment: (payment: CardInvoicePaymentRow) => void;
+  /** Abre o formulário de novo lançamento (ação do estado vazio do resumo); sem ele, o vazio fica sem ação. */
+  onNewTransaction?: () => void;
 };
 
 /**
@@ -148,11 +150,12 @@ export function GastosAccountsPanel({
   onArchiveCard,
   onRegisterInvoicePayment,
   onDeleteInvoicePayment,
+  onNewTransaction,
 }: GastosAccountsPanelProps) {
   return (
     <>
               <TransactionsSummary hidden={gastosView !== "lancamentos"} loading={!dataLoaded} accountsCount={accounts.length} cardsCount={cards.length}
-                monthKey={transactionsMonth ?? ""} transactions={transactions} categories={categories} />
+                monthKey={transactionsMonth ?? ""} transactions={transactions} categories={categories} onNew={onNewTransaction} />
               
 <div className="finance-totals grid grid-cols-3 gap-2" hidden={gastosView !== "contas"}>
                 <div className="grid gap-0.5 rounded-card border border-border-soft bg-card px-3 py-3 text-center shadow-surface">
@@ -180,7 +183,7 @@ export function GastosAccountsPanel({
   <FormActions><Button variant="primary" type="submit" disabled={busy}>{busy?"Salvando…":editingAccountId?"Salvar alterações":"Adicionar conta"}</Button>{editingAccountId&&<Button variant="quiet" onClick={onCloseAccountForm}>Cancelar</Button>}</FormActions>
  </FormGrid></FormSheet>
                 {!dataLoaded ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">{[0, 1].map((key) => <Skeleton key={key} height={176} radius={14} />)}</div>
-                  : accounts.length === 0 ? <EmptyState icon={Landmark} title="Nenhuma conta ainda" compact>Cadastre sua primeira conta para começar.</EmptyState>
+                  : accounts.length === 0 ? <EmptyState icon={Landmark} title="Nenhuma conta ainda" compact action={<Button variant="primary" icon={Plus} onClick={() => setFormSheet("account")}>Adicionar conta</Button>}>Cadastre sua primeira conta para começar.</EmptyState>
                   : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{accounts.map((account) => <AccountCard key={account.id} account={account}
                     bank={findBank(account.institution_logo_key) ?? findBankByCode(account.institution_code)} balance={accountBalances[account.id] ?? Number(account.opening_balance)}
                     balancesHidden={balancesHidden} busy={busy} onEdit={() => onBeginAccountEdit(account)} onDelete={() => void onArchiveAccount(account)} />)}</div>}
@@ -196,7 +199,7 @@ export function GastosAccountsPanel({
   <FormActions><Button variant="primary" type="submit" disabled={busy}>{busy?"Salvando…":editingCardId?"Salvar alterações":"Adicionar cartão"}</Button>{editingCardId&&<Button variant="quiet" onClick={onCloseCardForm}>Cancelar</Button>}</FormActions>
  </FormGrid></FormSheet>
                 {!dataLoaded ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true"><Skeleton height={300} radius={14} /></div>
-                  : cards.length === 0 ? <EmptyState icon={CreditCard} title="Nenhum cartão cadastrado" compact>Cadastre um cartão para acompanhar limite e faturas.</EmptyState>
+                  : cards.length === 0 ? <EmptyState icon={CreditCard} title="Nenhum cartão cadastrado" compact action={<Button variant="primary" icon={Plus} onClick={() => setFormSheet("card")}>Adicionar cartão</Button>}>Cadastre um cartão para acompanhar limite e faturas.</EmptyState>
                   : <div className="finance-card-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{cards.map((card) => {
                     const issuer = findBankByName(card.institution_name) ?? findBankByName(card.name);
                     const isDmIssuer = /\bdm\b|dmcard/i.test(card.institution_name) || /\bdm\b|dmcard/i.test(card.name);

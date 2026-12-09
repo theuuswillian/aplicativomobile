@@ -50,27 +50,19 @@ export function AccountCard({ account, bank, balance, balancesHidden, busy, onEd
   </article>;
 }
 
-const BRAND_SLUG: Record<string, string> = { "Visa": "visa", "Mastercard": "mastercard", "Elo": "elo", "American Express": "amex", "Hipercard": "hipercard", "Diners Club": "dinersclub", "Discover": "discover", "JCB": "jcb", "UnionPay": "unionpay" };
-const BRAND_WORD_CLASS: Record<string, string> = {
-  visa: "text-brand-visa text-[19px] font-black italic tracking-[-.075em]",
-  mastercard: "text-foreground",
-  elo: "text-brand-elo text-[17px] tracking-[-.06em]",
-  amex: "text-brand-amex text-sm tracking-[-.02em]",
-  hipercard: "text-brand-hipercard",
-  dinersclub: "text-brand-dinersclub text-caption tracking-[.04em]",
-  discover: "text-brand-discover",
-  jcb: "text-brand-jcb",
-  unionpay: "text-brand-unionpay text-caption",
-  generic: "text-muted-foreground text-[10px] tracking-[.08em]",
-};
+/** Palavra da marca em branco, um só tamanho/estilo para todas as bandeiras: o cartão visual é preto e não usa cores de marca. */
+function brandWord(brand: string | null): string {
+  if (brand === "American Express") return "AMEX";
+  if (brand === "Diners Club") return "DINERS";
+  if (brand === "Sem bandeira") return "PRIVATE LABEL";
+  return brand || "CRÉDITO";
+}
 
 /** Marca da bandeira desenhada em texto (sem baixar imagens de terceiros). */
 export function CardBrandMark({ brand }: { brand: string | null }) {
-  const slug = BRAND_SLUG[brand ?? ""] ?? "generic";
-  const word = brand === "American Express" ? "AMEX" : brand === "Diners Club" ? "DINERS" : brand === "Sem bandeira" ? "PRIVATE LABEL" : brand || "CRÉDITO";
-  return <span className={cn("finance-card-brand-mark inline-flex min-h-[34px] min-w-0 items-center justify-end gap-[7px] text-[13px] leading-none font-extrabold tracking-[-.045em] whitespace-nowrap", `is-${slug}`, slug === "mastercard" && "gap-[5px]")} aria-label={`Bandeira ${brand || "Crédito"}`}>
-    {slug === "mastercard" && <span className="inline-flex h-[19px] w-[29px] items-center" aria-hidden="true"><i className="block size-[17px] rounded-full bg-brand-mastercard-red" /><i className="-ml-1.5 block size-[17px] rounded-full bg-brand-mastercard-orange mix-blend-screen" /></span>}
-    <span className={cn("inline-block", BRAND_WORD_CLASS[slug])}>{word}</span>
+  return <span className="finance-card-brand-mark inline-flex min-h-[34px] min-w-0 items-center justify-end gap-[7px] text-[15px] leading-none font-extrabold tracking-[-.02em] whitespace-nowrap" aria-label={`Bandeira ${brand || "Crédito"}`}>
+    {brand === "Mastercard" && <span className="inline-flex h-[19px] w-[29px] items-center" aria-hidden="true"><i className="block size-[17px] rounded-full bg-current opacity-90" /><i className="-ml-1.5 block size-[17px] rounded-full bg-current opacity-50 mix-blend-screen" /></span>}
+    <span className="inline-block">{brandWord(brand)}</span>
   </span>;
 }
 
@@ -90,11 +82,7 @@ const INVOICE_STATUS_TONE: Record<InvoiceStatus, "positive" | "warning" | "neutr
   overdue: "negative",
 };
 
-/** Gradiente do cartão visual por bandeira (o desenho vive em app.css). */
-function visualCardClass(brand: string | null): string {
-  const slug = BRAND_SLUG[brand ?? ""] ?? "generic";
-  return `finance-visual-card finance-visual-card--${slug}`;
-}
+/** Cartão visual único (preto) para todas as bandeiras — o desenho vive em app.css. */
 
 type CreditCardTileProps = {
   card: CardRow;
@@ -122,7 +110,7 @@ export function CreditCardTile({ card, issuerLogo, used, balancesHidden, busy, i
   const available = Math.max(0, total - used);
   const ratio = total > 0 ? used / total : 0;
   return <article className={cn(SURFACE, "finance-credit-card content-start gap-1 p-4 [background:var(--finance-card-bg)] sm:p-5")}>
-    <div className={cn(visualCardClass(card.brand), "relative aspect-[16/9] w-full overflow-hidden rounded-2xl p-4 shadow-lg")}>
+    <div className={cn("finance-visual-card", "relative aspect-[16/9] w-full overflow-hidden rounded-[22px] border border-(--finance-card-border) p-4 shadow-lg")}>
       <div className="flex items-start justify-between gap-3">
         <span className="finance-visual-chip" aria-hidden="true" />
         <CardBrandMark brand={card.brand} />

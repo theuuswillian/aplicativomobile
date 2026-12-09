@@ -1,5 +1,5 @@
 import type { ComponentProps, Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
-import { Bell, MessageCircle, Pause, Pencil, PiggyBank, Play, Repeat, Trash2, Upload } from "lucide-react";
+import { Bell, MessageCircle, Pause, Pencil, PiggyBank, Play, Plus, Repeat, Trash2, Upload } from "lucide-react";
 import { formatDateBR, todayInBrazil } from "../../lib/date";
 import { formatCents } from "../../lib/format";
 import { decimalToBrlInput, decimalToCents, formatBrlInput } from "../../lib/money";
@@ -233,7 +233,7 @@ export function GastosPlanningPanel({
           <label>Limite mensal (R$)<input inputMode="decimal" value={budgetLimit} onChange={(event) => setBudgetLimit(formatBrlInput(event.target.value))} placeholder="0,00" required /></label>
           <FormSubmit disabled={busy || categories.every((category) => category.kind !== "expense")}>Definir ou atualizar limite</FormSubmit>
         </FormGrid></FormSheet>
-        {!dataLoaded ? <ListSkeleton rows={3} /> : budgets.length === 0 ? <EmptyState icon={PiggyBank} compact title="Nenhum orçamento neste mês">Defina limites para acompanhar os gastos por categoria neste mês.</EmptyState> : (() => {
+        {!dataLoaded ? <ListSkeleton rows={3} /> : budgets.length === 0 ? <EmptyState icon={PiggyBank} compact title="Nenhum orçamento neste mês" action={<Button variant="primary" icon={Plus} onClick={() => sheet("budget").onOpenChange(true)}>Definir primeiro orçamento</Button>}>Defina limites para acompanhar os gastos por categoria neste mês.</EmptyState> : (() => {
           const cards = sortBudgetCards(budgets.map((budget) => ({
             id: budget.id,
             name: categories.find((item) => item.id === budget.category_id)?.name ?? "Categoria",
@@ -283,13 +283,13 @@ export function GastosPlanningPanel({
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-[22px] leading-tight font-bold text-foreground tabular-nums">{card.percent}%</span>
-                  <span className="shrink-0 text-right text-caption text-muted-foreground tabular-nums"><Money value={card.spentCents} className="block text-body text-foreground" masked={balancesHidden} />de <Money value={card.limitCents} variant="inline" masked={balancesHidden} /></span>
+                  <span className="shrink-0 text-right text-caption text-muted-foreground tabular-nums"><Money value={card.spentCents} className="block text-body text-foreground" masked={balancesHidden} />{" "}de <Money value={card.limitCents} variant="inline" masked={balancesHidden} /></span>
                 </div>
                 <GoalProgress mode="budget" current={Number(card.spentCents)} target={Number(card.limitCents)} label={`Uso do orçamento de ${card.name}`} format={(cents) => formatCents(BigInt(Math.round(cents)))} />
                 <p className="m-0 text-caption text-muted-foreground tabular-nums">{card.exceeded
                   ? <>Passou <Money value={-card.remainingCents} variant="inline" masked={balancesHidden} /> do limite</>
                   : daysLeft > 0
-                    ? <>Restam <Money value={card.remainingCents} variant="inline" masked={balancesHidden} /> · <Money value={pace} variant="inline" masked={balancesHidden} />/dia até dia {lastDay}</>
+                    ? <>Restam <Money value={card.remainingCents} variant="inline" masked={balancesHidden} /> · <Money value={pace} variant="inline" masked={balancesHidden} />{" "}/dia até dia {lastDay}</>
                     : <>Restam <Money value={card.remainingCents} variant="inline" masked={balancesHidden} /></>}</p>
               </li>;
             })}</ul>
@@ -369,7 +369,7 @@ export function GastosPlanningPanel({
           <label>Cartão<select value={recurrenceCardId} onChange={(event) => { setRecurrenceCardId(event.target.value); if (event.target.value) setRecurrenceAccountId(""); }} disabled={recurrenceKind !== "expense"}><option value="">Não vincular cartão</option>{cards.map((card) => <option key={card.id} value={card.id}>{card.name} · final {card.last_four}</option>)}</select></label>
           <FormSubmit disabled={busy}>Criar recorrência</FormSubmit>
         </FormGrid></FormSheet>
-        {!dataLoaded ? <ListSkeleton rows={2} /> : recurrences.length === 0 ? <EmptyState icon={Repeat} compact title="Nenhuma recorrência">Cadastre uma regra para acompanhar despesas e receitas periódicas.</EmptyState> : <ul className="recurrence-list m-0 grid list-none p-0">{recurrences.map((rule) => <li key={rule.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" data-active={rule.is_active ? "true" : "false"}>
+        {!dataLoaded ? <ListSkeleton rows={2} /> : recurrences.length === 0 ? <EmptyState icon={Repeat} compact title="Nenhuma recorrência" action={<Button variant="primary" icon={Plus} onClick={() => sheet("recurrence").onOpenChange(true)}>Criar recorrência</Button>}>Cadastre uma regra para acompanhar despesas e receitas periódicas.</EmptyState> : <ul className="recurrence-list m-0 grid list-none p-0">{recurrences.map((rule) => <li key={rule.id} className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" data-active={rule.is_active ? "true" : "false"}>
           <span className={rule.kind === "income" ? "tx-icon is-income" : "tx-icon is-expense"} aria-hidden="true"><Repeat size={18} strokeWidth={1.75} /></span>
           <span className="grid min-w-0 flex-1 gap-0.5">
             <strong className="truncate text-body font-medium text-foreground">{rule.name}</strong>

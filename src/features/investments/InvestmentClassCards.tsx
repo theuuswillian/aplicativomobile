@@ -48,14 +48,14 @@ type InvestmentClassCardsProps = {
 /** "Quanto tenho hoje" por moeda, com custo, valorização, realizado e proventos. */
 function PortfolioTotals({ groups }: { groups: readonly ClassCardData[] }) {
   const totals = summarizePortfolio(groups);
-  return <div className="portfolio-rentability grid gap-3 rounded-card border border-border-soft bg-background p-4" aria-label="Patrimônio investido hoje e rentabilidade">
+  return <div className="portfolio-rentability grid gap-3 rounded-card border border-border-soft bg-elevated p-4" aria-label="Patrimônio investido hoje e rentabilidade">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <strong className="text-section font-semibold text-foreground">Quanto tenho hoje</strong>
       <span className="text-caption font-medium text-muted-foreground">Valor atual · por moeda</span>
     </div>
     {totals.map((total) => <div key={total.currency} className="grid gap-0.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
       <span className="text-[13px] text-muted-foreground">Patrimônio investido · {total.currency}</span>
-      <Money value={total.currentValue} currency={total.currency} variant="figure" className="text-[clamp(22px,8cqi,26px)] leading-tight text-foreground" />
+      <Money value={total.currentValue} currency={total.currency} variant="figure" className="text-[clamp(24px,8cqi,28px)] leading-tight text-foreground" />
       <span className="text-[13px] text-muted-foreground tabular-nums">Custo <Money value={total.cost} currency={total.currency} variant="inline" /> · Valorização <Money value={total.gain} currency={total.currency} variant="inline" tone="auto" />{total.gainPercent !== null && ` (${formatGainPercent(total.gainPercent)})`}</span>
       <span className="text-[13px] text-muted-foreground tabular-nums">Resultado realizado <Money value={total.realized} currency={total.currency} variant="inline" tone="auto" /> · Proventos recebidos <Money value={total.dividends} currency={total.currency} variant="inline" /></span>
       {total.estimated && <small className="text-caption text-muted-foreground">Parte do total usa o custo investido, porque nem todo ativo tem preço de referência.</small>}
@@ -76,7 +76,7 @@ function ClassCard({ group, totals, manualPriceInputs, onManualPriceChange, onUp
   const Icon = KIND_ICON[group.kind];
   const isFixedIncome = group.kind === "fixed_income";
   const assetCount = group.positions.length;
-  return <article className="investment-class-card grid min-w-0 content-start gap-3 rounded-card border border-border-soft bg-background p-4" aria-label={`Classe ${group.label}`}>
+  return <article className="investment-class-card grid min-w-0 content-start gap-3 rounded-card border border-border-soft bg-elevated p-4" aria-label={`Classe ${group.label}`}>
     <div className="flex min-w-0 items-center gap-3">
       <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary" aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>
       <div className="grid min-w-0 flex-1">
@@ -90,7 +90,7 @@ function ClassCard({ group, totals, manualPriceInputs, onManualPriceChange, onUp
       const share = portfolioTotal > 0 ? total.currentValue / portfolioTotal * 100 : 0;
       return <div key={total.currency} className="grid gap-0.5 rounded-control bg-elevated p-3">
         <span className="text-caption text-muted-foreground">{isFixedIncome ? "Capital aplicado" : "Valor atual"} · {total.currency}</span>
-        <Money value={isFixedIncome ? total.cost : total.currentValue} currency={total.currency} variant="figure" className="text-[clamp(20px,6vw,24px)] leading-tight text-foreground" />
+        <Money value={isFixedIncome ? total.cost : total.currentValue} currency={total.currency} variant="figure" className="text-[clamp(24px,6vw,28px)] leading-tight text-foreground" />
         {isFixedIncome
           ? <span className="text-[13px] text-muted-foreground tabular-nums">Rendimentos recebidos <Money value={total.dividends} currency={total.currency} variant="inline" /></span>
           : <span className="text-[13px] text-muted-foreground tabular-nums">Custo <Money value={total.cost} currency={total.currency} variant="inline" /> · Valorização <Money value={total.gain} currency={total.currency} variant="inline" tone="auto" />{total.gainPercent !== null && ` (${formatGainPercent(total.gainPercent)})`}</span>}
@@ -107,7 +107,7 @@ function ClassCard({ group, totals, manualPriceInputs, onManualPriceChange, onUp
       : <ul className="m-0 grid list-none gap-3 p-0">{group.positions.map((position) => {
         const asset = position.asset;
         const summary = position.summary;
-        return <li className="investment-asset-card grid min-w-0 gap-1 rounded-card border border-border-soft bg-background p-4" key={asset.id}>
+        return <li className="investment-asset-card grid min-w-0 gap-1 rounded-card border border-border-soft bg-elevated p-4" key={asset.id}>
           <strong className="text-body font-semibold text-foreground [overflow-wrap:anywhere]">{KIND_BY_ID[effectiveKind(asset)].mode === "market" ? `${asset.symbol} · ${asset.name}` : asset.name}</strong>
           <span className="text-caption text-muted-foreground">{KIND_BY_ID[effectiveKind(asset)].singular} · {asset.currency}</span>
           <small className="text-caption text-muted-foreground tabular-nums">Quantidade: {summary.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 8 })} · Custo: <Money value={BigInt(summary.costBasisCents)} currency={asset.currency} variant="inline" /> · Custo médio: <Money value={BigInt(summary.averageCostCents)} currency={asset.currency} variant="inline" /></small>

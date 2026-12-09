@@ -47,7 +47,7 @@ export function ProfileCard({ profile, email, busy, onSaveName }: Props) {
 
   const initials = (profile?.display_name || email || "GV").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
 
-  return <Card className="settings-profile-card bg-background md:col-span-2" title="Perfil" titleId="settings-profile-title" icon={UserRound}
+  return <Card className="settings-profile-card md:col-span-2" title="Perfil" titleId="settings-profile-title" icon={UserRound}
     caption="Seus dados de identificação"
     action={<Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild><Button variant="secondary" icon={Pencil} className="min-h-11 lg:min-h-10" disabled={busy}>Editar nome</Button></DialogTrigger>
@@ -75,7 +75,7 @@ export function ProfileCard({ profile, email, busy, onSaveName }: Props) {
         </DialogFooter>
       </DialogContent>
     </Dialog>}>
-    <div className="account-profile-card flex min-w-0 items-center gap-3 rounded-card border border-border-soft bg-background p-4">
+    <div className="account-profile-card flex min-w-0 items-center gap-3 rounded-card border border-border-soft bg-elevated p-4">
       <span className="account-avatar grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-base font-bold text-primary-on-soft" aria-hidden="true">{initials}</span>
       <span className="grid min-w-0 gap-0.5"><strong className="truncate text-body font-semibold text-foreground">{profile?.display_name || "Minha conta"}</strong><small className="truncate text-caption text-muted-foreground">{email}</small></span>
     </div>

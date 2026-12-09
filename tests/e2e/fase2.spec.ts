@@ -100,6 +100,7 @@ const SCREENS: Array<{ nav: string; name: string; ready: (page: Page) => Promise
   { nav: "conexoes", name: "conexoes", ready: async (page) => { await expect(page.locator("#gastos-integracoes")).toBeVisible(); } },
   { nav: "investimentos", name: "investimentos", ready: async (page) => { await expect(page.locator("#patrimonio-investimentos")).toBeVisible(); } },
   { nav: "metas", name: "metas", ready: async (page) => { await expect(page.locator("#planejamento-metas")).toBeVisible(); } },
+  { nav: "recebiveis", name: "recebiveis", ready: async (page) => { await expect(page.locator("#recebiveis")).toBeVisible(); } },
   { nav: "ajustes", name: "ajustes", ready: async (page) => { await expect(page.locator("#conta")).toBeVisible(); } },
 ];
 
@@ -136,7 +137,7 @@ test("formulários de cadastro abrem em folha: diálogo nomeado, foco preso, Esc
   const mobile = (page.viewportSize()?.width ?? 0) < 1024;
   const sheets: Array<{ nav: string; section: string; label: string; field: string }> = [
     { nav: "metas", section: "#planejamento-metas", label: "Criar nova meta", field: "Nome da meta" },
-    { nav: "metas", section: "#planejamento .receivables-panel", label: "Registrar empréstimo", field: "Nome da pessoa" },
+    { nav: "recebiveis", section: "#recebiveis", label: "Registrar empréstimo", field: "Nome da pessoa" },
     { nav: "orcamentos", section: "#gastos-orcamentos", label: "Definir orçamento", field: "Limite mensal (R$)" },
     { nav: "investimentos", section: "#patrimonio-investimentos", label: "Registrar operação", field: "Quantidade de cotas" },
     { nav: "cartoes", section: "#gastos-cartoes", label: "Adicionar cartão", field: "Nome do cartão" },
@@ -230,7 +231,7 @@ test("investimentos e metas: renda fixa, alocação e metas de rendimento com al
   await card.getByText("Atualizar preço de referência manual").click();
   await expect(card.getByLabel("Preço informado (BRL)")).toBeVisible();
   const hub = page.locator(".fixed-income-hub");
-  await expect(hub.getByRole("heading", { name: "Seu dinheiro em movimento" })).toBeVisible();
+  await expect(hub.getByRole("heading", { name: "Renda fixa" })).toBeVisible();
   await hub.getByText("Entenda a renda fixa sem complicação").click();
   await expect(hub.getByText("Prefixado", { exact: true })).toBeVisible();
   await noHorizontalScroll(page);
@@ -243,14 +244,19 @@ test("investimentos e metas: renda fixa, alocação e metas de rendimento com al
   // O painel de chegada (metas de rendimento) mora na aba Metas, não em Investimentos.
   const goals = page.locator("#metas-rendimentos");
   await expect(goals.getByRole("heading", { name: "Metas de rendimentos" })).toBeVisible();
-  const receivables = page.locator("#planejamento .receivables-panel");
-  await expect(receivables.locator(".receivables-summary")).toBeVisible();
-  const value = receivables.locator(".receivables-summary strong").first();
-  expect(await value.evaluate((element) => getComputedStyle(element).fontVariantNumeric)).toContain("tabular-nums");
   const progress = page.locator("#planejamento-metas").getByRole("progressbar", { name: "Progresso da meta Reserva de emergência" });
   await expect(progress).toHaveAttribute("aria-valuenow", "25");
   await noHorizontalScroll(page);
   await expectAccessible(page, "Metas");
+  // Recebíveis tem aba própria: o resumo fica fora de #planejamento.
+  await navigate(page, "recebiveis");
+  const receivables = page.locator("#recebiveis");
+  await expect(receivables.locator(".receivables-summary")).toBeVisible();
+  const value = receivables.locator(".receivables-summary strong").first();
+  expect(await value.evaluate((element) => getComputedStyle(element).fontVariantNumeric)).toContain("tabular-nums");
+  await noHorizontalScroll(page);
+  await expectAccessible(page, "Recebíveis");
+  await navigate(page, "metas");
   const goalsShot = shotPath(testInfo, "metas", width);
   if (goalsShot && testInfo.project.name === "chromium-iphone") { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: goalsShot, fullPage: true }); }
 });

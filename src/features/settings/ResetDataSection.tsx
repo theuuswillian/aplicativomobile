@@ -41,7 +41,7 @@ export function ResetDataSection({ busy, onExport, onReset }: Props) {
     }
   }
 
-  return <section className="danger-zone grid min-w-0 gap-3 rounded-card border border-negative/40 bg-background p-4" aria-labelledby="danger-zone-title">
+  return <section className="danger-zone grid min-w-0 gap-3 rounded-card border border-negative/40 bg-card p-4" aria-labelledby="danger-zone-title">
     <header className="grid gap-1">
       <h3 id="danger-zone-title" className="m-0 flex items-center gap-2 text-body font-semibold text-negative"><AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" /> Zona de perigo</h3>
       <p className="m-0 text-[13px] text-muted-foreground">Apague todos os dados financeiros e recomece do zero. Seu login, perfil, preferências e o vínculo do WhatsApp continuam.</p>

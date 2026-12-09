@@ -14,7 +14,7 @@ type Props = {
 
 /** Cartão de aparência de Ajustes: tema claro, escuro ou do sistema, e ocultar saldos. */
 export function AppearanceCard({ theme, effectiveTheme, onThemeChange, balancesHidden, onToggleBalancesHidden }: Props) {
-  return <Card className="settings-appearance-card bg-background" title="Aparência" titleId="settings-appearance-title" icon={Palette} caption="Tema e exibição de valores">
+  return <Card className="settings-appearance-card" title="Aparência" titleId="settings-appearance-title" icon={Palette} caption="Tema e exibição de valores">
     <div className="grid gap-1.5">
       <span id="settings-theme-label" className="text-[13px] font-medium text-foreground">Tema</span>
       <div className="grid grid-cols-3 gap-0.5 rounded-control border border-border bg-surface p-[3px]" role="radiogroup" aria-labelledby="settings-theme-label">

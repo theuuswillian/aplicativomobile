@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Check, Coffee, Info, Pencil, Plus, Sparkles, Target, Trash2, TrendingUp } from "lucide-react";
+import { BookOpen, Car, Check, Droplets, HeartPulse, Home, Info, Lightbulb, PartyPopper, Pencil, Plane, Plus, ShoppingCart, Smartphone, Sparkles, Target, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   allocateMonthlyIncome,
@@ -48,6 +48,14 @@ function parseAmount(value: string): string | null {
   return parseBrlAmount(value);
 }
 function goalIconForName(value:string):string{const n=value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();if(/aluguel|casa|moradia/.test(n))return "🏠";if(/luz|energia|eletric/.test(n))return "💡";if(/agua/.test(n))return "💧";if(/internet|telefone/.test(n))return "📱";if(/mercado|aliment/.test(n))return "🛒";if(/saude|farmac/.test(n))return "🩺";if(/viagem/.test(n))return "✈️";if(/carro|combust|transporte/.test(n))return "🚗";if(/educa|curso/.test(n))return "📚";if(/invest|renda|dividend/.test(n))return "📈";return "🎯";}
+/** O ícone da meta é guardado como emoji no banco, mas na tela vira ícone lucide (sem emoji como ícone). */
+const GOAL_ICON_BY_EMOJI: Record<string, LucideIcon> = {
+  "🏠": Home, "💡": Lightbulb, "💧": Droplets, "📱": Smartphone, "🛒": ShoppingCart,
+  "🩺": HeartPulse, "✈️": Plane, "🚗": Car, "📚": BookOpen, "📈": TrendingUp, "🎯": Target,
+};
+function goalIcon(goal: IncomeGoalRow): LucideIcon {
+  return GOAL_ICON_BY_EMOJI[goal.icon] ?? GOAL_ICON_BY_EMOJI[goalIconForName(goal.name)] ?? Target;
+}
 function money(cents: number): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 }
@@ -175,15 +183,7 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
     setBusy(false);
   }
 
-  return <Card id="metas-rendimentos" className="income-goals-panel scroll-mt-[72px] gap-4" aria-labelledby="income-goals-title">
-    <header className="grid gap-2">
-      <div className="grid gap-1">
-        <span className="inline-flex items-center gap-2 text-caption font-medium uppercase tracking-[.04em] text-muted-foreground">RENDA QUE TRABALHA POR VOCÊ</span>
-        <h3 id="income-goals-title" className="text-xl font-bold tracking-tight">Metas de rendimentos</h3>
-        <p className="text-[13px] text-muted-foreground">Quanto falta para sua renda passiva pagar cada despesa mensal — e quando cada uma deve ser conquistada.</p>
-      </div>
-      <Badge tone="accent" className="justify-self-start"><Sparkles size={14} aria-hidden="true" /> Visão inteligente</Badge>
-    </header>
+  return <Card id="metas-rendimentos" className="income-goals-panel scroll-mt-[72px] gap-4" title="Metas de rendimentos" titleId="income-goals-title" icon={TrendingUp} caption="Quanto falta para sua renda passiva pagar cada despesa mensal — e quando cada uma deve ser conquistada." action={<Badge tone="accent"><Sparkles size={14} aria-hidden="true" /> Visão inteligente</Badge>}>
 
     <Disclosure variant="inline" summary="Qual a diferença entre os tipos de meta?">
       <p className="text-[13px] leading-relaxed text-muted-foreground"><strong className="font-semibold text-foreground">Metas de economia</strong> juntam um montante: você define um valor, como a viagem dos sonhos, e registra contribuições até chegar lá. Elas ficam nesta tela, na seção Metas financeiras.</p>
@@ -191,7 +191,7 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
       {onOpenInvestments && <Button variant="quiet" className="justify-self-start" onClick={onOpenInvestments}>Ver investimentos</Button>}
     </Disclosure>
 
-    <div className="@container grid gap-2 rounded-card border border-border-soft bg-background p-4">
+    <div className="@container grid gap-2 rounded-card border border-border-soft bg-elevated p-4">
       <div className="flex flex-wrap justify-between gap-2 text-caption text-muted-foreground"><span>Renda mensal estimada</span><span className="inline-flex items-center gap-1"><TrendingUp size={15} aria-hidden="true" /> Atualizada com sua carteira</span></div>
       <Money value={asCents(snapshot.projectedMonthlyCents)} variant="figure" className="text-[clamp(26px,10cqi,32px)] leading-tight text-foreground" />
       <small className={LABEL}>Proventos médios recebidos + estimativa de renda fixa prefixada</small>
@@ -203,11 +203,11 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
     </div>
 
     <div className="grid grid-cols-2 gap-2">
-      <article className="grid gap-0.5 rounded-control border border-border bg-background p-3"><span className={LABEL}>Recebido em 12 meses</span><Money value={asCents(snapshot.allIncomeReceived12mCents)} className="text-section text-foreground" /><small className={LABEL}>Somente proventos marcados como recebidos</small></article>
-      <article className="grid gap-0.5 rounded-control border border-border bg-background p-3"><span className={LABEL}>Metas já alcançadas</span><strong className="text-section font-semibold tabular-nums text-foreground">{reachedCount} <small className="text-caption font-normal text-muted-foreground">de {goals.length}</small></strong><small className={LABEL}>Com a renda mensal estimada</small></article>
+      <article className="grid gap-0.5 rounded-control border border-border bg-elevated p-3"><span className={LABEL}>Recebido em 12 meses</span><Money value={asCents(snapshot.allIncomeReceived12mCents)} className="text-section text-foreground" /><small className={LABEL}>Somente proventos marcados como recebidos</small></article>
+      <article className="grid gap-0.5 rounded-control border border-border bg-elevated p-3"><span className={LABEL}>Metas já alcançadas</span><strong className="text-section font-semibold tabular-nums text-foreground">{reachedCount} <small className="text-caption font-normal text-muted-foreground">de {goals.length}</small></strong><small className={LABEL}>Com a renda mensal estimada</small></article>
     </div>
 
-    {!loading && !schemaUnavailable && goals.length > 0 && <div className="grid gap-2 rounded-card border border-border-soft bg-background p-4">
+    {!loading && !schemaUnavailable && goals.length > 0 && <div className="grid gap-2 rounded-card border border-border-soft bg-elevated p-4">
       <div className="flex flex-wrap justify-between gap-2 text-caption text-muted-foreground"><span>Quanto falta para pagar todas as metas</span><span className="tabular-nums"><Money value={asCents(totalAllocatedCents)} variant="inline" /> de <Money value={asCents(totalTargetCents)} variant="inline" />/mês</span></div>
       <GoalProgress mode="goal" current={totalAllocatedCents} target={totalTargetCents} monthly={snapshot.proventsMonthlyTrendCents} today={today} label="Progresso para pagar todas as metas de rendimento" format={money} remainingSuffix="/mês" />
       <small className={LABEL}>A renda é distribuída na ordem exibida: as primeiras metas usam a renda primeiro e só o que sobra vai para as próximas. O mesmo valor não paga duas metas ao mesmo tempo.</small>
@@ -219,19 +219,21 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
     </div>
     {loading ? <p className="rounded-card border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground" role="status">Carregando suas metas...</p> : schemaUnavailable
       ? <p className={NOTE}><Info size={17} aria-hidden="true" />{notice}</p>
-      : goals.length === 0 ? <EmptyState icon={Coffee} title="Comece por uma conquista pequena">Cadastre o valor de um café, da conta de luz ou de outra despesa mensal. O GranaViva acompanha quando sua renda alcançar cada uma.</EmptyState>
+      : goals.length === 0 ? <EmptyState icon={Target} title="Comece por uma conquista pequena" action={<Button variant="primary" onClick={() => { const details = document.querySelector<HTMLDetailsElement>("#income-goals-create"); if (details) { details.open = true; details.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>Criar primeira meta de rendimento</Button>}>Cadastre o valor de um café, da conta de luz ou de outra despesa mensal. O GranaViva acompanha quando sua renda alcançar cada uma.</EmptyState>
       : <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">{sortedGoals.map((goal, index) => {
         const allocation = allocationById.get(goal.id);
         if (!allocation) return null;
         const forecast = forecasts[index] ?? null;
         const editing = editingId === goal.id;
+        const GoalIcon = goalIcon(goal);
         return <li key={goal.id}>
-          <article className={cn("grid min-w-0 content-start gap-3 rounded-card border border-border-soft bg-background p-4", allocation.reached && "border-primary")}>
+          <article className={cn("grid min-w-0 content-start gap-3 rounded-card border border-border-soft bg-elevated p-4", allocation.reached && "animate-celebrate border-primary")}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-elevated text-[18px]" aria-hidden="true">{goal.icon}</span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-elevated text-primary" aria-hidden="true"><GoalIcon size={18} strokeWidth={1.75} /></span>
                 <div className="grid min-w-0 gap-0.5">
                   <strong className="truncate text-body font-semibold text-foreground">{goal.name}</strong>
+                  {allocation.reached && <Badge tone="positive" className="justify-self-start"><PartyPopper size={12} aria-hidden="true" /> Meta batida</Badge>}
                   <span className="text-caption text-muted-foreground tabular-nums">Despesa mensal · <Money value={asCents(allocation.targetMonthlyCents)} variant="inline" /></span>
                 </div>
               </div>
@@ -262,7 +264,7 @@ export function IncomeGoalsPanel({ client, userId, assets, operations, events, t
         </li>;
       })}</ul>}
 
-    <Disclosure summary={<><Plus size={17} aria-hidden="true" /> Criar meta de rendimento</>}>
+    <Disclosure id="income-goals-create" summary={<><Plus size={17} aria-hidden="true" /> Criar meta de rendimento</>}>
       <form className="grid gap-3 min-[560px]:grid-cols-2" onSubmit={(event) => void createGoal(event)}>
         <p className={cn(LABEL, "col-span-full")}>O ícone é escolhido automaticamente pelo nome da meta.</p>
         <label>Nome da conquista<input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Ex.: Conta de luz" required/></label>

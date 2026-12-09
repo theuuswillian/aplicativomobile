@@ -1,7 +1,7 @@
 // Mapa de navegação: destinos reais do app (activeTab + sub-aba de Gastos).
-import { BarChart3, CreditCard, LayoutDashboard, PiggyBank, Plug, ReceiptText, Settings, Target, TrendingUp, type LucideIcon } from "lucide-react";
+import { Banknote, BarChart3, CreditCard, LayoutDashboard, PiggyBank, Plug, ReceiptText, Settings, Target, TrendingUp, type LucideIcon } from "lucide-react";
 
-export type DashboardTab = "inicio" | "gastos" | "patrimonio" | "planejamento" | "relatorios" | "conta";
+export type DashboardTab = "inicio" | "gastos" | "patrimonio" | "planejamento" | "relatorios" | "conta" | "recebiveis";
 export type GastosView = "lancamentos" | "contas" | "planejar" | "conexoes";
 
 export const GASTOS_VIEWS: Array<{ id: GastosView; label: string }> = [
@@ -27,13 +27,23 @@ const DESTINATIONS = {
   conexoes: { id: "conexoes", label: "Conexões", icon: Plug, tab: "gastos", view: "conexoes" },
   investimentos: { id: "investimentos", label: "Investimentos", icon: TrendingUp, tab: "patrimonio" },
   metas: { id: "metas", label: "Metas", icon: Target, tab: "planejamento" },
+  recebiveis: { id: "recebiveis", label: "Recebíveis", icon: Banknote, tab: "recebiveis" },
   relatorios: { id: "relatorios", label: "Relatórios", icon: BarChart3, tab: "relatorios" },
   ajustes: { id: "ajustes", label: "Ajustes", icon: Settings, tab: "conta" },
 } satisfies Record<string, NavDestination>;
 
+/** Barra inferior do mobile: 5 destinos principais, sempre visíveis. */
+export const BOTTOM_NAV: NavDestination[] = [
+  { ...DESTINATIONS.inicio, label: "Início" },
+  DESTINATIONS.lancamentos,
+  { ...DESTINATIONS.cartoes, label: "Contas" },
+  { ...DESTINATIONS.investimentos, label: "Investir" },
+  DESTINATIONS.metas,
+];
+
 /** Barra lateral: fixa no desktop e gaveta (off-canvas) abaixo de 1024px; todos os destinos agrupados por domínio. */
 export const SIDEBAR_GROUPS: Array<{ label: string; items: NavDestination[] }> = [
-  { label: "Principal", items: [DESTINATIONS.inicio, DESTINATIONS.lancamentos, { ...DESTINATIONS.cartoes, label: "Contas e cartões" }] },
+  { label: "Principal", items: [DESTINATIONS.inicio, DESTINATIONS.lancamentos, { ...DESTINATIONS.cartoes, label: "Contas e cartões" }, DESTINATIONS.recebiveis] },
   { label: "Planejamento", items: [DESTINATIONS.orcamentos, DESTINATIONS.metas, DESTINATIONS.investimentos, DESTINATIONS.relatorios] },
   { label: "Conta", items: [DESTINATIONS.conexoes, DESTINATIONS.ajustes] },
 ];
@@ -52,7 +62,7 @@ export function screenTitle(tab: DashboardTab, view: GastosView): string {
     if (view === "conexoes") return "Conexões";
     return "Lançamentos";
   }
-  return ({ inicio: "Visão Geral", patrimonio: "Investimentos", planejamento: "Metas", relatorios: "Relatórios", conta: "Ajustes" } as const)[tab];
+  return ({ inicio: "Visão Geral", patrimonio: "Investimentos", planejamento: "Metas", relatorios: "Relatórios", conta: "Ajustes", recebiveis: "Recebíveis" } as const)[tab];
 }
 
 /** Frase de apoio exibida sob o título no desktop. */
@@ -69,5 +79,6 @@ export function screenDescription(tab: DashboardTab, view: GastosView): string {
     planejamento: "Objetivos, contribuições, renda passiva e valores a receber.",
     relatorios: "Resultado do mês calculado com lançamentos realizados.",
     conta: "Perfil, aparência, privacidade e ferramentas.",
+    recebiveis: "Horas extras e valores a receber.",
   } as const)[tab];
 }

@@ -25,17 +25,19 @@ type SummaryProps = {
   monthKey: string;
   transactions: readonly TransactionRow[];
   categories: readonly CategoryRow[];
+  /** Abre o formulário de novo lançamento (ação do estado vazio); sem ele, o vazio fica sem ação. */
+  onNew?: () => void;
 };
 
 /** Resumo da área de gastos: receitas, despesas e saldo do mês e gastos por categoria. */
-export function TransactionsSummary({ hidden, loading, monthKey, transactions, categories }: SummaryProps) {
+export function TransactionsSummary({ hidden, loading, monthKey, transactions, categories, onNew }: SummaryProps) {
   const allMonths = monthKey === "";
   const totals = monthTotals(transactions, monthKey);
   const rows = expensesByCategory(transactions, categories, monthKey);
   const total = rows.reduce((sum, item) => sum + item.amount, 0);
   const stat = "@container grid min-w-0 content-start gap-0.5 rounded-card border border-border-soft bg-card shadow-surface p-4";
   const statLabel = "text-caption font-medium text-muted-foreground";
-  const statValue = "text-[clamp(22px,11cqi,28px)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums text-foreground";
+  const statValue = "text-[clamp(24px,11cqi,30px)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums text-foreground";
   return <>
     <div className="area-summary grid grid-cols-2 gap-3 md:grid-cols-3" hidden={hidden} aria-label="Resumo da área de gastos" aria-busy={loading || undefined}>
       <article className={stat}><span className={statLabel}>{allMonths ? "Receitas realizadas (todos os meses)" : "Receitas realizadas no mês"}</span>{loading ? <Skeleton width="60%" height={24} /> : <strong className={statValue}><Money value={totals.income} tone="positive" variant="figure" /></strong>}<small className={statLabel}>com base nos lançamentos carregados</small></article>
@@ -54,7 +56,7 @@ export function TransactionsSummary({ hidden, loading, monthKey, transactions, c
             <strong className="w-10 shrink-0 text-right font-semibold text-foreground tabular-nums">{Math.round(item.amount / total * 100)}%</strong>
           </li>)}</ul>
         </div>
-        : <EmptyState icon={ChartPie} compact>As categorias aparecerão aqui quando houver despesas realizadas neste mês.</EmptyState>}
+        : <EmptyState icon={ChartPie} compact title="Nenhuma despesa realizada" action={onNew ? <Button variant="primary" icon={Plus} onClick={onNew}>Registrar o primeiro</Button> : undefined}>As categorias aparecerão aqui quando houver despesas realizadas neste mês.</EmptyState>}
     </section>
   </>;
 }
@@ -185,7 +187,7 @@ export function TransactionsList({ hidden, loading, today, transactions, categor
               { label: "Excluir", icon: Trash2, onSelect: () => onDelete(item), destructive: true, disabled: busy },
             ];
             return <li key={item.id} data-kind={item.kind} data-status={item.status}
-              className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center border-t border-border pr-3 first:border-t-0 lg:pr-4", expanded && "is-expanded bg-background")}>
+              className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center border-t border-border pr-3 first:border-t-0 lg:pr-4", expanded && "is-expanded bg-elevated")}>
               <button type="button" className="transaction-main flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 border-0 bg-transparent py-3 pr-2 pl-4 text-left text-inherit transition-colors duration-150 hover:bg-accent/60 lg:pl-6"
                 aria-expanded={expanded} onClick={() => onToggleExpanded(expanded ? null : item.id)}>
                 <TransactionGlyph kind={item.kind} description={item.description} category={category} />

@@ -44,15 +44,15 @@ describe("design system accessibility foundations", () => {
     }
   });
 
-  it("uses the approved fintech dark palette", () => {
+  it("uses the approved all-black + green palette", () => {
     const dark = block(".app-shell");
-    expect(color(dark, "bg-app").toLowerCase()).toBe("#09090b");
-    expect(color(dark, "bg-surface").toLowerCase()).toBe("#121216");
-    expect(color(dark, "bg-elevated").toLowerCase()).toBe("#1a1a22");
-    expect(color(dark, "border-subtle").toLowerCase()).toBe("#27272f");
+    expect(color(dark, "bg-app").toLowerCase()).toBe("#050505");
+    expect(color(dark, "bg-surface").toLowerCase()).toBe("#0f0f12");
+    expect(color(dark, "bg-elevated").toLowerCase()).toBe("#18181d");
+    expect(color(dark, "border-subtle").toLowerCase()).toBe("#222228");
     expect(color(dark, "accent-primary").toLowerCase()).toBe("#10b981");
-    expect(color(dark, "accent-secondary").toLowerCase()).toBe("#6366f1");
-    expect(color(dark, "text-primary").toLowerCase()).toBe("#f4f4f5");
+    expect(color(dark, "accent-secondary").toLowerCase()).toBe("#34d399");
+    expect(color(dark, "text-primary").toLowerCase()).toBe("#f5f5f4");
   });
 
   it("defines visible keyboard focus and reduced-motion support", () => {

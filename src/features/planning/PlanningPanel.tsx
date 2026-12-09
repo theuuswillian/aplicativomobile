@@ -1,14 +1,14 @@
 import { useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ChevronDown, ChevronUp, Pencil, Target, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, HandCoins, PartyPopper, Pencil, Target, Trash2 } from "lucide-react";
 import { formatDateBR } from "../../lib/date";
 import { formatCents } from "../../lib/format";
 import { decimalToBrlInput, decimalToCents, formatBrlInput } from "../../lib/money";
+import { cn } from "../../lib/utils";
 import type { AccountRow, GoalContributionRow, GoalRow, IncomeEventRow, InvestmentAssetRow, InvestmentOperationRow } from "../../types/app";
-import { Button, EmptyState, FormGrid, FormSheet, FormSubmit, GoalProgress, IconButton, ListSkeleton, Money, MonthPicker, SectionHeader } from "../../components/ui";
+import { Badge, Button, EmptyState, FormGrid, FormSheet, FormSubmit, GoalProgress, IconButton, ListSkeleton, Money, MonthPicker, SectionHeader } from "../../components/ui";
 import { IncomeGoalsPanel } from "../income-goals/IncomeGoalsPanel";
-import { ReceivablesPanel } from "../receivables/ReceivablesPanel";
 
 /** "1 meta cadastrada" / "3 metas cadastradas". */
 function plural(count: number, singular: string, pluralForm: string): string {
@@ -50,10 +50,14 @@ export type PlanningPanelProps = {
   accounts: readonly AccountRow[];
   onNotice: (message: string) => void;
   onLedgerChange: () => void;
+  /** Abre a aba própria de Recebíveis. Os valores a receber saíram desta tela e ganharam aba própria; o App liga esta ação ao navegar para ela. */
+  onOpenReceivables?: () => void;
 };
 
 /**
- * Secao "Metas e planejamento": metas financeiras, metas de rendimento e valores a receber.
+ * Secao "Metas e planejamento": metas financeiras e metas de rendimento.
+ * Os valores a receber (empréstimos e horas extras) ganharam aba própria; aqui fica só
+ * um cartão-resumo com link, ligado por `onOpenReceivables` quando o App passar a ação.
  * Extraida do App.tsx sem mudanca de comportamento; tudo chega por props.
  */
 export function PlanningPanel({
@@ -88,9 +92,7 @@ export function PlanningPanel({
   supabaseClient,
   sessionUserId,
   dataResetVersion,
-  accounts,
-  onNotice,
-  onLedgerChange,
+  onOpenReceivables,
 }: PlanningPanelProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -115,8 +117,8 @@ export function PlanningPanel({
 
   return (
     <section className="panel planning-panel" id="planejamento" hidden={hidden} aria-labelledby="planning-title">
-      <h2 id="planning-title" className="sr-only">Metas e planejamento</h2>
-      {/* Metas primeiro: o menu "Metas" abre direto nelas; as metas de rendimento vêm logo depois; valores a receber e horas extras por último. */}
+      <SectionHeader title="Metas e planejamento" titleId="planning-title" icon={Target} caption="Metas de economia e de rendimento" />
+      {/* Metas primeiro: o menu "Metas" abre direto nelas; as metas de rendimento vêm logo depois; valores a receber e horas extras ficam na aba própria de Recebíveis. */}
       <section className="planning-content grid min-w-0 content-start gap-4 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" id="planejamento-metas" aria-labelledby="goals-title" aria-busy={!dataLoaded || undefined}>
         <SectionHeader title="Metas financeiras" titleId="goals-title" icon={Target} caption={plural(goals.length, "cadastrada", "cadastradas")} />
         <FormSheet {...sheet("goal")} label="Criar nova meta" title="Criar nova meta"><FormGrid onSubmit={(event) => void onCreateGoal(event)}>
@@ -126,15 +128,16 @@ export function PlanningPanel({
           <MonthPicker label="Mês desejado (opcional)" value={goalTargetMonth} onChange={(value) => setGoalTargetMonth(value)} />
           <FormSubmit disabled={busy}>Criar meta</FormSubmit>
         </FormGrid></FormSheet>
-        {!dataLoaded ? <ListSkeleton rows={2} /> : goals.length === 0 ? <EmptyState icon={Target} compact title="Nenhuma meta ainda">Crie uma meta e registre contribuições para acompanhar sua evolução.</EmptyState> : <ul className="goal-list m-0 grid list-none gap-3 p-0 md:grid-cols-2">{goals.map((goal, index) => {
+        {!dataLoaded ? <ListSkeleton rows={2} /> : goals.length === 0 ? <EmptyState icon={Target} compact title="Nenhuma meta ainda" action={<Button variant="primary" onClick={() => sheet("goal").onOpenChange(true)}>Criar primeira meta</Button>}>Crie uma meta e registre contribuições para acompanhar sua evolução.</EmptyState> : <ul className="goal-list m-0 grid list-none gap-3 p-0 md:grid-cols-2">{goals.map((goal, index) => {
           const current = decimalToCents(goal.current_amount);
           const target = decimalToCents(goal.target_amount);
           const reached = current >= target;
           const editing = editingId === goal.id;
-          return <li key={goal.id} className="goal-card grid min-w-0 content-start gap-3 rounded-card border border-border-soft bg-background p-4" data-reached={reached ? "true" : "false"}>
+          return <li key={goal.id} className={cn("goal-card grid min-w-0 content-start gap-3 rounded-card border border-border-soft bg-elevated p-4", reached && "animate-celebrate")} data-reached={reached ? "true" : "false"}>
             <div className="flex items-start justify-between gap-2">
               <div className="grid min-w-0 gap-0.5">
                 <strong className="truncate text-body font-semibold text-foreground">{goal.name}</strong>
+                {reached && <Badge tone="positive" className="justify-self-start"><PartyPopper size={12} aria-hidden="true" /> Meta batida</Badge>}
                 <span className="text-caption text-muted-foreground tabular-nums"><Money value={current} variant="figure" className="text-[clamp(18px,5vw,22px)] text-foreground" /> de <Money value={target} variant="inline" /></span>
               </div>
               {!editing && <div className="flex shrink-0 items-center">
@@ -176,7 +179,11 @@ export function PlanningPanel({
         today={currentDate}
         onOpenInvestments={onOpenInvestments}
       />}
-      {signedIn && supabaseClient && sessionUserId && <ReceivablesPanel key={`receivables-${dataResetVersion}`} client={supabaseClient} userId={sessionUserId} accounts={accounts} onNotice={onNotice} onLedgerChange={onLedgerChange} />}
+      {onOpenReceivables && <section className="grid min-w-0 content-start gap-3 rounded-card border border-border-soft bg-card shadow-surface p-4 lg:p-6" aria-labelledby="receivables-summary-title">
+        <SectionHeader title="Recebíveis" titleId="receivables-summary-title" icon={HandCoins} caption="Horas extras e valores a receber" />
+        <p className="m-0 text-[13px] text-muted-foreground">Empréstimos a receber, devoluções e o banco de horas extras agora ficam numa aba própria.</p>
+        <Button variant="primary" icon={ArrowRight} className="justify-self-start" onClick={onOpenReceivables}>Ver recebíveis</Button>
+      </section>}
     </section>
   );
 }

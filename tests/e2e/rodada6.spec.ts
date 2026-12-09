@@ -113,19 +113,19 @@ test("campo de arquivo em português e valor do comprovante com a máscara de re
   await shot(page, "comprovante", testInfo.project.name);
 });
 
-test("Metas abre pelas metas; valores a receber vêm depois", async ({ page }) => {
+test("Metas abre pelas metas; Recebíveis tem aba própria", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
   await navigate(page, "metas");
   const goals = page.locator("#planejamento-metas");
-  const receivables = page.locator("#planejamento .receivables-panel");
   await expect(goals).toBeVisible();
   await expect(goals.getByText("Reserva de emergência")).toBeVisible();
+  await expect(page.locator("#planejamento .receivables-panel")).toHaveCount(0);
+  await navigate(page, "recebiveis");
+  const receivables = page.locator("#recebiveis");
   await expect(receivables).toBeVisible();
-  const goalsBox = await goals.boundingBox();
-  const receivablesBox = await receivables.boundingBox();
-  expect(goalsBox && receivablesBox && goalsBox.y < receivablesBox.y).toBe(true);
+  await expect(receivables.getByRole("heading", { name: "Recebíveis" })).toBeVisible();
 });
 
 test("tipos de investimento em duas colunas no celular", async ({ page }, testInfo) => {

@@ -9,7 +9,7 @@ export type DefaultCategory = { name: string; icon: string; kind: CategoryKind; 
 type Seed = [name: string, icon: string, color: string, aliases?: string[]];
 
 const EXPENSES: Seed[] = [
-  ["Moradia", "House", "#6366f1"],
+  ["Moradia", "House", "#2dd4bf"],
   ["Aluguel", "KeyRound", "#4f46e5"],
   ["Condomínio", "Building2", "#7c3aed"],
   ["Energia", "Zap", "#eab308"],
@@ -48,7 +48,7 @@ const EXPENSES: Seed[] = [
   ["Assinaturas", "Repeat", "#8b5cf6"],
   ["Eletrônicos", "Laptop", "#334155"],
   ["Casa e decoração", "Sofa", "#b45309", ["Casa"]],
-  ["Filhos", "Baby", "#f472b6"],
+  ["Filhos", "Baby", "#f59e0b"],
   ["Outros", "Package", "#64748b"],
 ];
 
