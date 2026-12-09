@@ -33,6 +33,8 @@ describe("briefing do Pierre", () => {
     expect(briefing.coveragePercent).toBe(29);
     expect(briefing.cta).toEqual({ label: "Pagar fatura", action: "pay-invoice" });
     expect(briefing.items[0].title).toContain("Fatura Nubank vence em 15/12");
+    expect(briefing.tone).toBe("danger");
+    expect(briefing.verdict).toBe(briefing.headline);
   });
 
   it("fatura 100% coberta não vira manchete de fatura", () => {
@@ -71,9 +73,13 @@ describe("briefing do Pierre", () => {
     const positive = buildBriefing({ ...base, monthIncomeCents: 820000, monthExpenseCents: 593000, monthNetCents: 227000 });
     expect(text(positive.headline)).toBe("Dezembro fecha no azul: R$ 2.270,00 de sobra");
     expect(positive.cta).toEqual({ label: "Ver relatório", action: "open-reports" });
+    expect(positive.tone).toBe("positive");
+    expect(positive.verdict).toBe("Dezembro fecha no azul.");
 
     const negative = buildBriefing({ ...base, monthIncomeCents: 100000, monthExpenseCents: 150000, monthNetCents: -50000 });
     expect(text(negative.headline)).toBe("Dezembro fecha no vermelho: faltam R$ 500,00");
+    expect(negative.tone).toBe("danger");
+    expect(negative.verdict).toBe("Dezembro fecha no vermelho.");
   });
 
   it("sem nenhum dado, a manchete é o saldo e pede a primeira conta", () => {

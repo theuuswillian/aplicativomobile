@@ -39,6 +39,10 @@ export type Briefing = {
   /** Ação principal da manchete. */
   cta: { label: string; action: "pay-invoice" | "open-budgets" | "open-reports" | "open-accounts" };
   items: BriefingItem[];
+  /** Tom do veredito (define a cor do cartão na inicial compacta). */
+  tone: BriefingTone;
+  /** Veredito de uma linha, sem valores repetidos na inicial (ex.: "Dezembro de 2026 fecha no vermelho."). */
+  verdict: string;
 };
 
 const money = (cents: number) => formatBRL(cents / 100);
@@ -95,28 +99,34 @@ export function buildBriefing(input: BriefingInput): Briefing {
   if (nextInvoice && nextInvoice.coverage < 1) {
     const coveredCents = Math.max(0, Math.round(nextInvoice.remainingCents * nextInvoice.coverage));
     const missingCents = nextInvoice.remainingCents - coveredCents;
+    const headline = `Fatura ${nextInvoice.brand} vence em ${shortDate(nextInvoice.dueDate)} e só ${Math.round(nextInvoice.coverage * 100)}% está coberto`;
     return {
-      headline: `Fatura ${nextInvoice.brand} vence em ${shortDate(nextInvoice.dueDate)} e só ${Math.round(nextInvoice.coverage * 100)}% está coberto`,
+      headline,
       proof: `Saldo livre de ${money(input.balanceCents)} cobre ${money(coveredCents)} da fatura de ${money(nextInvoice.remainingCents)}; faltam ${money(missingCents)} até ${formatDateBR(nextInvoice.dueDate)}.`,
       coveragePercent: Math.round(nextInvoice.coverage * 100),
       cta: { label: "Pagar fatura", action: "pay-invoice" },
       items,
+      tone: "danger",
+      verdict: headline,
     };
   }
 
   // (2) Orçamento perto de estourar (>= 80% do limite).
   if (worstBudget && worstBudget.ratio >= 0.8) {
     const over = worstBudget.ratio > 1;
+    const headline = over
+      ? `Orçamento de ${worstBudget.category} estourou em ${Math.round((worstBudget.ratio - 1) * 100)}%`
+      : `Orçamento de ${worstBudget.category} está em ${Math.round(worstBudget.ratio * 100)}% do limite`;
     return {
-      headline: over
-        ? `Orçamento de ${worstBudget.category} estourou em ${Math.round((worstBudget.ratio - 1) * 100)}%`
-        : `Orçamento de ${worstBudget.category} está em ${Math.round(worstBudget.ratio * 100)}% do limite`,
+      headline,
       proof: over
         ? `Você gastou ${money(worstBudget.spentCents)} de ${money(worstBudget.limitCents)} em ${input.monthLabel} — ${money(worstBudget.spentCents - worstBudget.limitCents)} acima do limite.`
         : `Você gastou ${money(worstBudget.spentCents)} de ${money(worstBudget.limitCents)} em ${input.monthLabel}; restam ${money(worstBudget.limitCents - worstBudget.spentCents)}.`,
       coveragePercent: null,
       cta: { label: "Ver orçamentos", action: "open-budgets" },
       items,
+      tone: over ? "danger" : "warning",
+      verdict: headline,
     };
   }
 
@@ -131,6 +141,8 @@ export function buildBriefing(input: BriefingInput): Briefing {
       coveragePercent: null,
       cta: { label: "Ver relatório", action: "open-reports" },
       items,
+      tone: net >= 0 ? "positive" : "danger",
+      verdict: `${input.monthLabel} fecha no ${net >= 0 ? "azul" : "vermelho"}.`,
     };
   }
 
@@ -143,5 +155,7 @@ export function buildBriefing(input: BriefingInput): Briefing {
     coveragePercent: null,
     cta: { label: "Adicionar conta", action: "open-accounts" },
     items,
+    tone: "neutral",
+    verdict: `Nenhuma movimentação em ${input.monthLabel}.`,
   };
 }

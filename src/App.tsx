@@ -2298,11 +2298,12 @@ const [quickEntryOpen, setQuickEntryOpen] = useState(false);
               categories={categories}
               goals={goals}
               budgets={budgets}
-              budgetSpend={budgetSpend}
               briefing={briefing}
               onBriefingAction={handleBriefingAction}
               onOpenBudgets={() => goTo("gastos", { view: "planejar" })}
               onOpenReceivables={() => goTo("recebiveis")}
+              overtime={overtimeSummary}
+              alertsCount={alerts.length}
               investedBrl={investedBrl}
               investedUsd={investedUsd}
               onNewTransaction={openTransactionForm}

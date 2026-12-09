@@ -261,12 +261,14 @@ test("investimentos e metas: renda fixa, alocação e metas de rendimento com al
   if (goalsShot && testInfo.project.name === "chromium-iphone") { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: goalsShot, fullPage: true }); }
 });
 
-test("gráficos da Visão Geral: só tokens, legenda liga/desliga e sem animação com movimento reduzido", async ({ page }, testInfo) => {
+test("gráficos de Relatórios: só tokens, legenda liga/desliga e sem animação com movimento reduzido", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toBeVisible();
+  // O gráfico de fluxo e a rosca vivem em Relatórios desde a inicial enxuta (variante 4).
+  await navigate(page, "relatorios");
   const legend = page.getByRole("group", { name: "Séries do gráfico" }).first();
   await legend.scrollIntoViewIfNeeded();
   const income = legend.getByRole("button", { name: "Receitas" });
@@ -289,12 +291,12 @@ test("gráficos da Visão Geral: só tokens, legenda liga/desliga e sem animaç�
   if (await donut.count()) expect(await donut.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
   const width = page.viewportSize()?.width ?? 0;
   if (testInfo.project.name === "chromium-iphone") {
-    const path = shotPath(testInfo, "home-graficos", width);
+    const path = shotPath(testInfo, "relatorios-graficos", width);
     if (path) { await chart.evaluate((element) => { const top = (element.closest("section") ?? element).getBoundingClientRect().top + window.scrollY; window.scrollTo(0, Math.max(0, top - 72)); }); await page.screenshot({ path }); }
   }
   if (testInfo.project.name === "chromium-desktop" && SHOTS) {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator(".overview-balance-value")).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/r10-1440-home.png`, fullPage: true });
+    await expect(chart).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/r10-1440-relatorios.png`, fullPage: true });
   }
 });

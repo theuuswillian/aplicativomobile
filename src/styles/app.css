@@ -496,6 +496,43 @@ body { min-width: 320px; }
   background: var(--accent-primary-soft); color: var(--accent-on-soft);
 }
 
+/* Cartão-manchete compacto da inicial (variante 4): veredito de uma linha, cor por tom. */
+.briefing-card--compact { gap: var(--space-2); padding: var(--space-4); }
+.briefing-card--compact[role="button"] { cursor: pointer; }
+.briefing-card--compact[role="button"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.briefing-head { display: flex; min-width: 0; align-items: center; gap: var(--space-2); }
+.briefing-avatar { display: grid; width: 26px; height: 26px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: rgb(9 9 11 / 18%); font-size: 13px; font-weight: 800; }
+/* O "P" é decorativo e vem por ::before: como nó de texto, o axe o contaria como texto
+ * visível do botão do briefing (o aria-hidden não é respeitado nessa checagem) e o nome
+ * acessível teria de contê-lo (label-content-name-mismatch). */
+.briefing-avatar::before { content: "P"; }
+.briefing-card--compact .briefing-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.briefing-chevron { flex: 0 0 auto; opacity: .7; }
+.briefing-card--compact h2 { font-size: 19px; }
+.briefing-card--danger { background: var(--negative-bg); color: var(--text-primary); border: 1px solid rgb(239 68 68 / 35%); box-shadow: none; }
+.briefing-card--danger h2 { color: var(--negative-on-soft); }
+.briefing-card--danger .briefing-label { color: var(--text-secondary); }
+.briefing-card--danger .briefing-avatar { background: rgb(239 68 68 / 20%); }
+.briefing-card--warning { background: var(--warning-bg); color: var(--text-primary); border: 1px solid rgb(245 158 11 / 35%); box-shadow: none; }
+.briefing-card--warning h2 { color: var(--warning); }
+.briefing-card--warning .briefing-label { color: var(--text-secondary); }
+.briefing-card--warning .briefing-avatar { background: rgb(245 158 11 / 20%); }
+.briefing-card--neutral { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); box-shadow: none; }
+.briefing-card--neutral h2 { color: var(--text-primary); }
+.briefing-card--neutral .briefing-label { color: var(--text-secondary); }
+.briefing-card--neutral .briefing-avatar { background: var(--accent-primary-soft); color: var(--accent-on-soft); }
+
+/* Cartões pequenos da grade compacta da inicial (variante 4): 2 colunas no celular, 3 no desktop. */
+.compact-card { display: grid; gap: 2px; min-width: 0; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 16px; background: var(--bg-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 20%); text-align: left; cursor: pointer; transition: border-color .15s ease; container-type: inline-size; }
+button.compact-card:hover { border-color: var(--border-focus); }
+button.compact-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.compact-card-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary); }
+.compact-card-value { display: block; min-width: 0; font-family: Sora, Manrope, ui-sans-serif, system-ui, sans-serif; font-size: clamp(15px, 11cqi, 19px); font-weight: 800; line-height: 1.25; color: var(--text-primary); }
+.compact-card-value-suffix { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+.compact-card-sub { font-size: 12.5px; line-height: 1.4; color: var(--text-secondary); }
+.compact-card-bar { display: block; height: 6px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--bg-elevated); }
+.compact-card-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent-primary); }
+
 /* Linhas de "O que importa hoje": bolinha + título + detalhe. */
 .briefing-item { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; padding: var(--space-2) 0; }
 .briefing-item + .briefing-item { border-top: 1px solid var(--border-subtle); }

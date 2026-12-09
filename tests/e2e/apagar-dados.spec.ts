@@ -161,7 +161,8 @@ test("apagar todos os dados: confirma com APAGAR e volta para a Visão geral vaz
   expect(state.resetBodies).toEqual([{ confirmation: "APAGAR" }]);
   await expect(page.getByText("Dados apagados. Você pode recomeçar do zero.")).toBeVisible();
   await expect(page.locator("#screen-title")).toHaveText("Visão Geral");
-  await expect(page.getByRole("region", { name: "Resumo financeiro" }).getByText("Nenhum lançamento ainda")).toBeVisible();
+  // Conta zerada: a inicial enxuta mostra o cartão de boas-vindas, não a linha de último lançamento.
+  await expect(page.getByRole("region", { name: "Resumo financeiro" }).getByText("Seu painel começa aqui")).toBeVisible();
   await expect(page.getByText("Padaria Pão Quente")).toHaveCount(0);
   await navigate(page, "lancamentos");
   await expect(page.locator("#gastos-lancamentos .transaction-list li")).toHaveCount(0);
