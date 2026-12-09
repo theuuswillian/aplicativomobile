@@ -1,17 +1,27 @@
-// Carteira de investimentos em cartões por classe (variante 3): cada classe mostra o
-// total em destaque, a rentabilidade (valor atual × custo) e os ativos da classe.
+// Carteira de investimentos em cartões por classe (variante 3) com a mistura
+// escolhida pelo usuário das propostas 2 (Briefing do Pierre) + 5 (Foco em
+// proventos) da galeria de FIIs: cada classe abre com uma manchete direta
+// ("Você tem R$ X em FIIs."), uma linha de briefing com os números que
+// importam e um bloco de rendimento com os proventos em destaque. O botão de
+// atualizar o preço de referência é a ação principal visível de cada ativo, e
+// a falta de cotação vira selo/alerta curto, não texto corrido. Sem repetição
+// de valores entre o cartão da classe e o do ativo: o cartão do ativo mostra
+// quantidade, custo, custo médio e os proventos/resultado do ativo; valor
+// atual e valorização por ativo só aparecem quando a classe tem mais de um
+// ativo (com um ativo só, são os totais da classe).
 // A renda fixa aparece como cartão-resumo (capital aplicado e rendimentos recebidos);
 // os títulos continuam em detalhe no painel de renda fixa, no início da tela.
 //
 // Mantém os ganchos usados pelos testes e2e: cada ativo continua sendo um
-// `.investment-asset-card` cuja primeira linha de valores é o custo investido.
-import type { FormEvent, ReactNode } from "react";
-import { Bitcoin, Building2, Globe, Landmark, Layers, Package, PieChart, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
+// `.investment-asset-card` cuja primeira linha de valores é o custo investido, e
+// o botão de atualizar o preço mantém o rótulo "Atualizar preço de referência manual".
+import { useState, type FormEvent, type ReactNode } from "react";
+import { AlertTriangle, Bitcoin, Building2, Globe, Landmark, Layers, Package, PieChart, RefreshCw, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
 import type { IncomeEventRow, InvestmentAssetRow } from "../../types/app";
 import type { calculateInvestmentSummary } from "../../domain/investments";
-import { Button, Disclosure, Money, ProgressBar } from "../../components/ui";
+import { Button, Money, ProgressBar } from "../../components/ui";
 import { KIND_BY_ID, effectiveKind, type InvestmentKind } from "../../domain/investment-types";
-import { formatGainPercent, groupAssetsByClass, summarizePortfolio, type ClassCardData } from "./portfolio-cards";
+import { formatGainPercent, groupAssetsByClass, summarizePortfolio, type AssetPosition, type ClassCardData } from "./portfolio-cards";
 
 const KIND_ICON: Record<InvestmentKind, LucideIcon> = {
   fixed_income: Landmark,
@@ -31,6 +41,11 @@ function plural(count: number, singular: string, pluralForm: string): string {
 
 function formatShare(value: number): string {
   return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+}
+
+/** Tom discreto (cinza) para valores zerados; verde/vermelho só quando há ganho ou perda. */
+function zeroTone(value: number): "muted" | "auto" {
+  return value === 0 ? "muted" : "auto";
 }
 
 type InvestmentClassCardsProps = {
@@ -64,6 +79,43 @@ function PortfolioTotals({ groups }: { groups: readonly ClassCardData[] }) {
   </div>;
 }
 
+/** Cartão de um ativo: posição, rendimento do ativo e a atualização do preço como ação principal. */
+function AssetCard({ position, multiAsset, manualPriceInputs, onManualPriceChange, onUpdateReference, renderActions, busy }: {
+  position: AssetPosition;
+  /** A classe tem mais de um ativo: mostra valor atual e valorização do ativo (com um ativo só, são os totais da classe). */
+  multiAsset: boolean;
+  manualPriceInputs: Record<string, string>;
+  onManualPriceChange: (assetId: string, value: string) => void;
+  onUpdateReference: (event: FormEvent<HTMLFormElement>, asset: InvestmentAssetRow) => void;
+  renderActions?: (asset: InvestmentAssetRow) => ReactNode;
+  busy: boolean;
+}) {
+  const asset = position.asset;
+  const summary = position.summary;
+  const [priceFormOpen, setPriceFormOpen] = useState(false);
+  return <li className="investment-asset-card grid min-w-0 gap-2 rounded-card border border-border-soft bg-elevated p-4">
+    <div className="flex min-w-0 items-start justify-between gap-2">
+      <strong className="min-w-0 text-body font-semibold text-foreground [overflow-wrap:anywhere]">{KIND_BY_ID[effectiveKind(asset)].mode === "market" ? `${asset.symbol} · ${asset.name}` : asset.name}</strong>
+      {position.estimated && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-warning-soft px-2 py-1 text-[11px] font-semibold text-warning"><span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />Sem cotação</span>}
+    </div>
+    <span className="text-caption text-muted-foreground">{KIND_BY_ID[effectiveKind(asset)].singular} · {asset.currency}</span>
+    <small className="text-caption text-muted-foreground tabular-nums">Quantidade: {summary.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 8 })} · Custo: <Money value={BigInt(summary.costBasisCents)} currency={asset.currency} variant="inline" /> · Custo médio: <Money value={BigInt(summary.averageCostCents)} currency={asset.currency} variant="inline" /></small>
+    <small className="text-caption text-muted-foreground tabular-nums">Proventos recebidos: <Money value={position.dividends} currency={asset.currency} variant="inline" tone={zeroTone(position.dividends)} /> · Resultado realizado: <Money value={BigInt(summary.realizedProfitCents)} currency={asset.currency} variant="inline" tone={zeroTone(summary.realizedProfitCents / 100)} />{summary.error ? ` · ${summary.error}` : ""}</small>
+    {multiAsset && <small className="text-caption tabular-nums"><span className="font-semibold text-foreground">Valor atual: <Money value={position.currentValue} currency={asset.currency} variant="inline" /></span><span className="text-muted-foreground"> · Valorização: </span><Money value={position.gain} currency={asset.currency} variant="inline" tone={zeroTone(position.gain)} />{position.gainPercent !== null && <span className="text-muted-foreground"> ({formatGainPercent(position.gainPercent)})</span>}</small>}
+    {asset.current_price != null && asset.price_as_of && <small className="text-caption text-muted-foreground tabular-nums">Preço de referência: {new Intl.NumberFormat("pt-BR", { style: "currency", currency: asset.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(asset.current_price))} · Fonte: {asset.price_source === "brapi.dev" ? "brapi.dev" : asset.price_source === "manual" ? "informado manualmente" : "origem não identificada"}{asset.price_source === "brapi.dev" ? " · atraso de origem aproximado de 30 min" : " · não é cotação automática"}{asset.price_source === "brapi.dev" && Date.now() - Date.parse(asset.price_as_of) > 45 * 60_000 ? " · cotação possivelmente desatualizada" : ""} · registrado em {new Date(asset.price_as_of).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small>}
+    {priceFormOpen
+      ? <form className="grid gap-3" onSubmit={(event) => onUpdateReference(event, asset)}>
+        <label>Preço informado ({asset.currency})<input className="tabular-nums" inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => onManualPriceChange(asset.id, event.target.value)} placeholder="Ex.: 32,45" disabled={busy} /></label>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" type="submit" className="min-h-11 flex-1" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Salvar referência</Button>
+          <Button variant="quiet" className="min-h-11" disabled={busy} onClick={() => setPriceFormOpen(false)}>Cancelar</Button>
+        </div>
+      </form>
+      : <Button variant="primary" size="lg" icon={RefreshCw} className="min-h-13 w-full" disabled={busy} onClick={() => setPriceFormOpen(true)}>Atualizar preço de referência manual</Button>}
+    {renderActions?.(asset)}
+  </li>;
+}
+
 function ClassCard({ group, totals, manualPriceInputs, onManualPriceChange, onUpdateReference, renderActions, busy }: {
   group: ClassCardData;
   totals: readonly { currency: "BRL" | "USD"; currentValue: number }[];
@@ -88,40 +140,43 @@ function ClassCard({ group, totals, manualPriceInputs, onManualPriceChange, onUp
     {group.totals.map((total) => {
       const portfolioTotal = totals.find((item) => item.currency === total.currency)?.currentValue ?? 0;
       const share = portfolioTotal > 0 ? total.currentValue / portfolioTotal * 100 : 0;
-      return <div key={total.currency} className="grid gap-0.5 rounded-control bg-elevated p-3">
-        <span className="text-caption text-muted-foreground">{isFixedIncome ? "Capital aplicado" : "Valor atual"} · {total.currency}</span>
-        <Money value={isFixedIncome ? total.cost : total.currentValue} currency={total.currency} variant="figure" className="text-[clamp(24px,6vw,28px)] leading-tight text-foreground" />
-        {isFixedIncome
-          ? <span className="text-[13px] text-muted-foreground tabular-nums">Rendimentos recebidos <Money value={total.dividends} currency={total.currency} variant="inline" /></span>
-          : <span className="text-[13px] text-muted-foreground tabular-nums">Custo <Money value={total.cost} currency={total.currency} variant="inline" /> · Valorização <Money value={total.gain} currency={total.currency} variant="inline" tone="auto" />{total.gainPercent !== null && ` (${formatGainPercent(total.gainPercent)})`}</span>}
-        {!isFixedIncome && <span className="text-[13px] text-muted-foreground tabular-nums">Resultado realizado <Money value={total.realized} currency={total.currency} variant="inline" tone="auto" /> · Proventos <Money value={total.dividends} currency={total.currency} variant="inline" /></span>}
-        <div className="mt-1.5 grid gap-1">
+      const estimatedPositions = group.positions.filter((item) => item.asset.currency === total.currency && item.estimated);
+      return <div key={total.currency} className="grid gap-3 rounded-control bg-elevated p-3">
+        {isFixedIncome ? <>
+          <span className="text-caption text-muted-foreground">Capital aplicado · {total.currency}</span>
+          <Money value={total.cost} currency={total.currency} variant="figure" className="text-[clamp(24px,6vw,28px)] leading-tight text-foreground" />
+          <span className="text-[13px] text-muted-foreground tabular-nums">Rendimentos recebidos <Money value={total.dividends} currency={total.currency} variant="inline" /></span>
+        </> : <>
+          <p className="text-[clamp(19px,5.5vw,23px)] font-semibold leading-snug text-foreground">Você tem <Money value={total.currentValue} currency={total.currency} variant="figure" className="text-primary" /> em {group.label}.</p>
+          <span className="text-[13px] text-muted-foreground tabular-nums">{formatShare(share)} da sua carteira{assetCount === 1 ? ` · tudo num ativo só: ${group.positions[0].asset.symbol}` : ` · ${plural(assetCount, "ativo", "ativos")}`} · Custo <Money value={total.cost} currency={total.currency} variant="inline" /></span>
+          <div className="grid gap-2 min-[480px]:grid-cols-[1.25fr_1fr]">
+            <div className="grid content-start gap-0.5 rounded-control border border-border-soft bg-primary-soft p-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-primary">Proventos recebidos</span>
+              <Money value={total.dividends} currency={total.currency} variant="figure" tone={zeroTone(total.dividends)} className="text-[clamp(20px,5vw,24px)] leading-tight" />
+              {total.dividends === 0 && <span className="text-caption text-muted-foreground">Nenhum provento registrado ainda.</span>}
+            </div>
+            <div className="grid gap-2">
+              <div className="grid gap-0.5 rounded-control border border-border-soft bg-elevated p-3">
+                <span className="text-caption text-muted-foreground">Valorização</span>
+                <span className="text-[15px] font-semibold tabular-nums"><Money value={total.gain} currency={total.currency} variant="inline" tone={zeroTone(total.gain)} />{total.gainPercent !== null && <span className="text-muted-foreground"> ({formatGainPercent(total.gainPercent)})</span>}</span>
+              </div>
+              <div className="grid gap-0.5 rounded-control border border-border-soft bg-elevated p-3">
+                <span className="text-caption text-muted-foreground">Resultado realizado</span>
+                <span className="text-[15px] font-semibold tabular-nums"><Money value={total.realized} currency={total.currency} variant="inline" tone={zeroTone(total.realized)} /></span>
+              </div>
+            </div>
+          </div>
+          {total.estimated && <p className="flex items-start gap-2 rounded-control bg-warning-soft px-3 py-2 text-[13px] leading-snug text-warning"><AlertTriangle size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />{estimatedPositions.length === 1 ? `${estimatedPositions[0].asset.symbol} sem cotação. O valor acima é o custo de compra, não o preço de mercado.` : "Alguns ativos sem cotação. O valor acima usa o custo de compra, não o preço de mercado."}</p>}
+        </>}
+        <div className="grid gap-1">
           <div className="flex justify-between gap-2 text-caption text-muted-foreground"><span>Participação na carteira</span><strong className="font-semibold tabular-nums text-foreground">{formatShare(share)}</strong></div>
           <ProgressBar value={share} label={`Participação de ${group.label} na carteira em ${total.currency}`} />
         </div>
-        {total.estimated && !isFixedIncome && <small className="text-caption text-muted-foreground">Parte do valor usa o custo investido (sem preço de referência).</small>}
       </div>;
     })}
     {isFixedIncome
       ? <p className="text-[13px] text-muted-foreground">Os títulos aparecem em detalhe no painel de renda fixa, no início desta tela — lá cada título mostra o rendimento acumulado.</p>
-      : <ul className="m-0 grid list-none gap-3 p-0">{group.positions.map((position) => {
-        const asset = position.asset;
-        const summary = position.summary;
-        return <li className="investment-asset-card grid min-w-0 gap-1 rounded-card border border-border-soft bg-elevated p-4" key={asset.id}>
-          <strong className="text-body font-semibold text-foreground [overflow-wrap:anywhere]">{KIND_BY_ID[effectiveKind(asset)].mode === "market" ? `${asset.symbol} · ${asset.name}` : asset.name}</strong>
-          <span className="text-caption text-muted-foreground">{KIND_BY_ID[effectiveKind(asset)].singular} · {asset.currency}</span>
-          <small className="text-caption text-muted-foreground tabular-nums">Quantidade: {summary.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 8 })} · Custo: <Money value={BigInt(summary.costBasisCents)} currency={asset.currency} variant="inline" /> · Custo médio: <Money value={BigInt(summary.averageCostCents)} currency={asset.currency} variant="inline" /></small>
-          <small className="text-caption tabular-nums"><span className="font-semibold text-foreground">Valor atual: <Money value={position.currentValue} currency={asset.currency} variant="inline" /></span><span className="text-muted-foreground"> · Valorização: </span><Money value={position.gain} currency={asset.currency} variant="inline" tone="auto" />{position.gainPercent !== null && <span className="text-muted-foreground"> ({formatGainPercent(position.gainPercent)})</span>}{position.estimated && <span className="text-muted-foreground"> · sem cotação — usa o custo</span>}</small>
-          <small className="text-caption text-muted-foreground tabular-nums">Resultado realizado: <Money value={BigInt(summary.realizedProfitCents)} currency={asset.currency} variant="inline" tone="auto" />{summary.error ? ` · ${summary.error}` : ""}</small>
-          <small className="text-caption text-muted-foreground tabular-nums">Proventos recebidos: <Money value={position.dividends} currency={asset.currency} variant="inline" /></small>
-          {asset.current_price != null && asset.price_as_of ? <small className="text-caption text-muted-foreground tabular-nums">Preço de referência: {new Intl.NumberFormat("pt-BR", { style: "currency", currency: asset.currency, minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(Number(asset.current_price))} · Fonte: {asset.price_source === "brapi.dev" ? "brapi.dev" : asset.price_source === "manual" ? "informado manualmente" : "origem não identificada"}{asset.price_source === "brapi.dev" ? " · atraso de origem aproximado de 30 min" : " · não é cotação automática"}{asset.price_source === "brapi.dev" && Date.now() - Date.parse(asset.price_as_of) > 45 * 60_000 ? " · cotação possivelmente desatualizada" : ""} · registrado em {new Date(asset.price_as_of).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small> : <small className="text-caption text-muted-foreground tabular-nums">Sem preço de referência cadastrado.</small>}
-          <Disclosure variant="inline" className="mt-1" summary="Atualizar preço de referência manual"><form className="grid gap-3 min-[560px]:grid-cols-[minmax(0,1fr)_auto] min-[560px]:items-end" onSubmit={(event) => onUpdateReference(event, asset)}>
-            <label>Preço informado ({asset.currency})<input className="tabular-nums" inputMode="decimal" value={manualPriceInputs[asset.id] ?? ""} onChange={(event) => onManualPriceChange(asset.id, event.target.value)} placeholder="Ex.: 32,45" disabled={busy} /></label>
-            <Button variant="quiet" type="submit" className="min-h-11 lg:min-h-10" disabled={busy || !(manualPriceInputs[asset.id] ?? "").trim()}>Salvar referência</Button>
-          </form></Disclosure>
-          {renderActions?.(asset)}
-        </li>;
-      })}</ul>}
+      : <ul className="m-0 grid list-none gap-3 p-0">{group.positions.map((position) => <AssetCard key={position.asset.id} position={position} multiAsset={assetCount > 1} manualPriceInputs={manualPriceInputs} onManualPriceChange={onManualPriceChange} onUpdateReference={onUpdateReference} renderActions={renderActions} busy={busy} />)}</ul>}
   </article>;
 }
 
