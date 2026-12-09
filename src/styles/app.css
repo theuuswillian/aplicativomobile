@@ -429,7 +429,10 @@ body { min-width: 320px; }
 
 /* ---------- Contas e cartões: cartão visual 16:9 — UM só visual preto para todas as bandeiras ---------- */
 .finance-visual-card { color: #fff; background: var(--finance-card-bg); box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 12px 28px rgb(0 0 0 / 28%); }
-.finance-visual-chip { display: block; width: 44px; height: 32px; border-radius: 6px; background: linear-gradient(135deg, #fde68a, #d4af37 60%, #f59e0b); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); }
+/* Chip do cartão visual: plano, metálico escuro, sem gradiente dourado e sem brilho — só uma cruz fina de contato. */
+.finance-visual-chip { position: relative; display: block; width: 44px; height: 32px; border-radius: 6px; background: #26262b; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%); }
+.finance-visual-chip::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgb(255 255 255 / 14%); }
+.finance-visual-chip::after { content: ""; position: absolute; right: 0; left: 0; top: 50%; height: 1px; background: rgb(255 255 255 / 14%); }
 .finance-visual-card .finance-card-brand-mark, .finance-visual-card .finance-card-brand-mark span { color: #fff; }
 
 /* ===================== Repaginação all black + verde ===================== */
@@ -443,6 +446,12 @@ body { min-width: 320px; }
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-nav);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  transition: transform .28s ease;
+}
+/* Some ao rolar para baixo, volta ao rolar para cima (ver BottomNav.tsx). */
+.bottom-nav--hidden { transform: translateY(110%); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav { transition: none; }
 }
 .bottom-nav button {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;

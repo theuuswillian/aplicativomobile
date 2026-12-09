@@ -28,7 +28,8 @@ export function AccountCard({ account, bank, balance, balancesHidden, busy, onEd
   return <article className={cn(SURFACE, "finance-account-card content-start gap-3.5 p-4 [background:var(--finance-account-bg)] sm:p-5")} data-account-type={account.account_type}>
     <div className="flex items-center justify-between gap-3">
       <span className={cn(ICON_TILE, "size-12 rounded-card sm:size-[54px]")} aria-hidden="true">
-        {bank?.logoPath ? <img className="block size-full object-contain p-2" src={bank.logoPath} alt="" /> : <TypeIcon size={22} strokeWidth={1.8} className="text-primary" />}
+        {/* Logo do banco em monocromático: a identidade é all black com verde, sem cores de marca. */}
+        {bank?.logoPath ? <img className="block size-full object-contain p-2 grayscale" src={bank.logoPath} alt="" /> : <TypeIcon size={22} strokeWidth={1.8} className="text-primary" />}
       </span>
       <span className="flex min-w-0 items-center gap-1">
         <span className={cn("inline-flex min-h-7 items-center rounded-pill border px-2.5 py-1 text-[11px] font-semibold tracking-[.015em]",
@@ -58,10 +59,10 @@ function brandWord(brand: string | null): string {
   return brand || "CRÉDITO";
 }
 
-/** Marca da bandeira desenhada em texto (sem baixar imagens de terceiros). */
+/** Marca da bandeira desenhada em texto (sem baixar imagens de terceiros). Os círculos da Mastercard são só contorno — nunca preenchidos em branco — para não pesar contra o cartão preto. */
 export function CardBrandMark({ brand }: { brand: string | null }) {
   return <span className="finance-card-brand-mark inline-flex min-h-[34px] min-w-0 items-center justify-end gap-[7px] text-[15px] leading-none font-extrabold tracking-[-.02em] whitespace-nowrap" aria-label={`Bandeira ${brand || "Crédito"}`}>
-    {brand === "Mastercard" && <span className="inline-flex h-[19px] w-[29px] items-center" aria-hidden="true"><i className="block size-[17px] rounded-full bg-current opacity-90" /><i className="-ml-1.5 block size-[17px] rounded-full bg-current opacity-50 mix-blend-screen" /></span>}
+    {brand === "Mastercard" && <span className="inline-flex h-[19px] w-[29px] items-center" aria-hidden="true"><i className="block size-[17px] rounded-full border-[1.5px] border-current opacity-60" /><i className="-ml-1.5 block size-[17px] rounded-full border-[1.5px] border-current opacity-40" /></span>}
     <span className="inline-block">{brandWord(brand)}</span>
   </span>;
 }
@@ -110,21 +111,23 @@ export function CreditCardTile({ card, issuerLogo, used, balancesHidden, busy, i
   const available = Math.max(0, total - used);
   const ratio = total > 0 ? used / total : 0;
   return <article className={cn(SURFACE, "finance-credit-card content-start gap-1 p-4 [background:var(--finance-card-bg)] sm:p-5")}>
-    <div className={cn("finance-visual-card", "relative aspect-[16/9] w-full overflow-hidden rounded-[22px] border border-(--finance-card-border) p-4 shadow-lg")}>
+    {/* Cartão visual em coluna flex (topo → número → rodapé): nada é absoluto, então o número nunca sobrepõe o rótulo da fatura, em nenhuma largura. */}
+    <div className={cn("finance-visual-card", "relative flex aspect-[16/9] min-h-[176px] w-full flex-col justify-between overflow-hidden rounded-[22px] border border-(--finance-card-border) p-4 shadow-lg sm:p-5")}>
       <div className="flex items-start justify-between gap-3">
         <span className="finance-visual-chip" aria-hidden="true" />
         <CardBrandMark brand={card.brand} />
       </div>
-      <p className="mt-4 font-mono text-lg tracking-[0.18em]">•••• •••• •••• {card.last_four}</p>
-      <div className="absolute right-4 bottom-4 left-4 flex items-end justify-between gap-2">
+      <p className="font-mono text-[17px] whitespace-nowrap tracking-[0.12em] sm:text-lg sm:tracking-[0.18em]">•••• •••• •••• {card.last_four}</p>
+      <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] tracking-wide uppercase opacity-80">Fatura em aberto</p>
           <p className="text-xl leading-tight font-bold tabular-nums"><Money value={invoiceRemaining} tone="inherit" masked={balancesHidden} /></p>
-          <p className="text-[11px] opacity-80">vence {invoiceDueLabel} · fecha dia {card.closing_day}</p>
+          <p className="text-[11px] leading-snug opacity-80">Vence {invoiceDueLabel}</p>
+          <p className="text-[11px] leading-snug opacity-80">Fecha dia {card.closing_day}</p>
         </div>
         <div className="shrink-0 text-right">
           <p className="text-[10px] tracking-wide uppercase opacity-80">Limite</p>
-          <p className="text-sm font-semibold tabular-nums"><Money value={used} variant="inline" tone="inherit" masked={balancesHidden} /> / <Money value={total} variant="inline" tone="inherit" masked={balancesHidden} /></p>
+          <p className="text-sm font-semibold whitespace-nowrap tabular-nums"><Money value={used} variant="inline" tone="inherit" masked={balancesHidden} /> / <Money value={total} variant="inline" tone="inherit" masked={balancesHidden} /></p>
         </div>
       </div>
     </div>
@@ -135,7 +138,8 @@ export function CreditCardTile({ card, issuerLogo, used, balancesHidden, busy, i
       </span>
       <span className="flex min-w-0 items-center justify-end gap-1">
         <span className={cn(ICON_TILE, "size-10 rounded-control")} aria-label={`Emissor: ${card.institution_name}`}>
-          {issuerLogo ? <img className="block size-full object-contain p-[3px]" src={issuerLogo.src} alt={issuerLogo.alt} />
+          {/* Logo do emissor em monocromático (grayscale): sem roxo nem cores de marca no cartão. */}
+          {issuerLogo ? <img className="block size-full object-contain p-[3px] grayscale" src={issuerLogo.src} alt={issuerLogo.alt} />
             : <span className="text-[13px] font-bold text-foreground">{card.institution_name.slice(0, 2).toUpperCase()}</span>}
         </span>
         <ActionsMenu label={`Ações do cartão ${card.name}`} disabled={busy} className="my-0 mr-[-10px]"
