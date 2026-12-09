@@ -272,6 +272,9 @@ test("excluir lançamento é desfazível e só apaga no servidor quando o aviso 
 });
 
 test("contas e cartões: Editar/Excluir ficam no menu ⋯ e a data aceita dd/mm/aaaa digitada", async ({ page }) => {
+  // No WebKit com workers em paralelo o teste passa dos 30 s padrão sem falha
+  // funcional (sozinho leva ~15 s).
+  test.setTimeout(60_000);
   await signIn(page, []);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");

@@ -174,7 +174,12 @@ test.describe("autenticado", () => {
   });
 });
 
-test("Geist fica no cache do Service Worker e carrega offline", async ({ page, context }) => {
+// Este teste precisa do Service Worker de verdade (a config global bloqueia
+// o SW para os mocks do Supabase não caírem no WebKit — ver playwright.config).
+test.describe("offline com Service Worker", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("Geist fica no cache do Service Worker e carrega offline", async ({ page, context }) => {
   await page.goto("/");
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
@@ -199,6 +204,7 @@ test("Geist fica no cache do Service Worker e carrega offline", async ({ page, c
   });
   expect(loaded).toBe(true);
   await context.setOffline(false);
+  });
 });
 
 test("telas públicas continuam acessíveis com a nova fonte", async ({ page }) => {

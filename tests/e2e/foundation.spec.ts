@@ -58,7 +58,12 @@ test("passes automated WCAG 2.2 AA checks in dark and light themes", async ({ pa
   }
 });
 
-test("serves the cached public app shell after going offline", async ({ page, context }) => {
+// Este teste precisa do Service Worker de verdade (a config global bloqueia
+// o SW para os mocks do Supabase não caírem no WebKit — ver playwright.config).
+test.describe("offline com Service Worker", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("serves the cached public app shell after going offline", async ({ page, context }) => {
   await page.goto("/");
   await page.evaluate(async () => {
     if (!("serviceWorker" in navigator)) throw new Error("Service Worker indisponível");
@@ -85,6 +90,7 @@ test("serves the cached public app shell after going offline", async ({ page, co
   await expect(page.locator("#welcome-title")).toBeVisible();
   expect(pageErrors).toEqual([]);
   await context.setOffline(false);
+  });
 });
 
 test("keeps a visible keyboard focus indicator on the brand link", async ({ page }) => {
@@ -370,7 +376,9 @@ test("renders authenticated sections with accessible navigation in dark and ligh
         if (!drawerBox) throw new Error("Não foi possível medir a gaveta.");
         expect(drawerBox.x + drawerBox.width).toBeLessThanOrEqual(viewport.width + 1);
         await page.keyboard.press("Escape");
-        await expect(sidebar).toBeHidden();
+        // Fechar a gaveta envolve transição CSS; no WebKit com workers em
+        // paralelo o fechamento pode passar dos 5 s padrão do expect.
+        await expect(sidebar).toBeHidden({ timeout: 15_000 });
         await expect(menu).toBeFocused();
       } else {
         const sidebar = page.locator(".sidebar");

@@ -18,6 +18,16 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4173",
     trace: "retain-on-failure",
+    // O Service Worker do app assume o controle da página ~2-3s após o load
+    // (clients.claim) e, no WebKit, as requisições passam a ser emitidas pelo
+    // worker — fora do alcance do page.route. Os mocks do Supabase deixam de
+    // ser interceptados e toda chamada REST falha com "Load failed" /
+    // "Connection terminated unexpectedly", derrubando os testes autenticados
+    // que navegam para outra aba (ex.: regressions "não quebra com valores
+    // numéricos do PostgREST"). No Chromium a interceptação sobrevive ao SW,
+    // por isso a falha era só no webkit-iphone. Os dois testes que dependem
+    // do SW (offline) reabilitam com test.use({ serviceWorkers: "allow" }).
+    serviceWorkers: "block",
   },
   projects: [
     { name: "chromium-desktop", use: { ...devices["Desktop Chrome"] } },
