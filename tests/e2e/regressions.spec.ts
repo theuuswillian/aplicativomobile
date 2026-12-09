@@ -59,7 +59,8 @@ test("não quebra com valores numéricos do PostgREST e formata saldo, emprésti
   await signIn(page, []);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
-  await page.getByRole("button", { name: "Ver metas" }).click();
+  // A inicial enxuta não tem mais o botão "Ver metas": a aba Metas vive na navegação.
+  await openNav(page, "metas");
   await openNav(page, "recebiveis");
   await expect(page.locator(".receivables-summary")).toContainText("250,00");
   await openNav(page, "lancamentos");
@@ -80,7 +81,8 @@ test("cria meta com mês desejado e registra pagamento de fatura", async ({ page
   const posts: Array<{ table: string; body: Record<string, unknown> }> = [];
   await signIn(page, posts);
   await page.goto("/");
-  await page.getByRole("button", { name: "Ver metas" }).click();
+  // A inicial enxuta não tem mais o botão "Ver metas": a aba Metas vive na navegação.
+  await openNav(page, "metas");
   await page.locator("#planejamento-metas .management-drawer").first().click();
   const goalDrawer = page.getByRole("dialog", { name: "Criar nova meta" });
   await goalDrawer.getByLabel("Nome da meta").fill("Viagem");
@@ -207,42 +209,48 @@ test("novo lançamento no modal: reconhece o estabelecimento e cria categoria pe
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("Visão Geral: cartão de saldo compacto no celular, 4 KPIs no desktop, sem ruído com pouca história", async ({ page }) => {
+test("Visão Geral: grade compacta 2 colunas, sem gráfico de fluxo, uma só entrada de lançamento", async ({ page }) => {
   await signIn(page, []);
   await page.goto("/");
   await expect(page.locator(".overview-balance-value")).toContainText("2.500,75");
-  // Só um mês com movimento: nada de minilinhas nem de "Sem base no mês anterior".
-  await expect(page.getByText("Sem base no mês anterior")).toHaveCount(0);
-  await expect(page.locator(".sparkline")).toHaveCount(0);
+  const grid = page.locator(".overview-grid");
+  // A inicial enxuta (variante 4) não tem herói, KPIs, atalhos, gráfico de fluxo nem "Registrar rapidamente".
+  await expect(grid.locator(".overview-hero")).toHaveCount(0);
+  await expect(grid.locator(".kpi-card")).toHaveCount(0);
+  await expect(grid.locator(".briefing-shortcut")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Registrar rapidamente" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Receitas e despesas realizadas nos últimos meses" })).toHaveCount(0);
+  // Grade compacta: 6 cartões, um número por cartão.
+  await expect(grid.locator(".overview-compact-grid .compact-card")).toHaveCount(6);
+  // Manchete do mês: despesas de R$ 1.534,50 sem receita — fecha no vermelho.
+  await expect(page.locator(".briefing-card")).toContainText(/fecha no vermelho/);
+  // Último lançamento e linha Orçamentos · Radar.
+  await expect(page.locator(".overview-last-tx")).toContainText("Compra grande");
+  await expect(page.locator(".overview-budgets-radar")).toContainText("sem limites · 0 alertas");
   const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
 
   if (viewport.width < 1024) {
-    const hero = page.locator(".overview-hero");
-    await expect(hero).toBeVisible();
-    // A Visão Geral usa o herói compacto no celular; os cartões de KPI são do desktop.
-    // O escopo é a Visão Geral: outras telas (ex.: Relatórios, oculta) também usam KpiCard.
-    await expect(page.locator(".overview-grid .kpi-card")).toHaveCount(0);
-    await expect(hero.getByText("Receitas", { exact: false })).toBeVisible();
-    await expect(hero.getByText("Despesas", { exact: false })).toBeVisible();
-    await expect(hero.getByRole("button", { name: /Patrimônio investido/ })).toBeVisible();
-    // Primeira tela: o briefing do Pierre, os atalhos e o cartão de saldo; o Fluxo mensal começa abaixo.
-    await expect(page.locator(".briefing-card")).toBeVisible();
-    await expect(page.locator(".briefing-shortcut")).toHaveCount(4);
+    // Primeira tela: o briefing compacto e a grade; o Fluxo mensal não existe mais na inicial.
     const bottomPadding = await page.locator(".dashboard").evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom));
     expect(bottomPadding).toBeGreaterThanOrEqual(48);
 
     await page.getByRole("button", { name: "Ocultar saldos" }).click();
-    await expect(page.locator(".overview-top")).not.toContainText("2.500,75");
-    await expect(page.locator(".overview-top")).not.toContainText(/\d,\d\d/);
+    await expect(grid).not.toContainText("2.500,75");
+    await expect(grid).not.toContainText(/\d,\d\d/);
     await page.getByRole("button", { name: "Mostrar saldos" }).click();
 
-    await page.getByRole("group", { name: "Registrar rapidamente" }).getByRole("button", { name: "Receita" }).click();
+    // Uma só entrada de lançamento: o "+" do cabeçalho abre a escolha do tipo.
+    await expect(page.getByRole("button", { name: "Novo lançamento" })).toHaveCount(1);
+    await page.getByRole("button", { name: "Novo lançamento" }).click();
+    const chooser = page.getByRole("dialog", { name: "Novo lançamento" });
+    await expect(chooser).toBeVisible();
+    await chooser.getByRole("button", { name: "Receita" }).click();
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Nova receita" })).toBeVisible();
   } else {
-    await expect(page.locator(".kpi-grid .kpi-card")).toHaveCount(4);
-    await expect(page.locator(".overview-hero")).toHaveCount(0);
+    await expect(grid.locator(".overview-compact-grid .compact-card")).toHaveCount(6);
     await page.getByRole("button", { name: "Ocultar saldos" }).click();
-    await expect(page.locator(".kpi-grid")).not.toContainText(/\d,\d\d/);
+    await expect(grid).not.toContainText("2.500,75");
+    await expect(grid).not.toContainText(/\d,\d\d/);
   }
 });
 
