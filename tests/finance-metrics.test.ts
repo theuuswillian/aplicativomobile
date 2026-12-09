@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryComparison, expensesByCategory, incomeByCategory, monthLabel, monthlyFlow, monthTotals, nextMonthKey, percentChange, plannedMonthTotals, previousMonthKey, trendSeries } from "../src/lib/finance-metrics";
+import { averageExpensesByCategory, averageMonthlyExpense, categoryComparison, expensesByCategory, incomeByCategory, monthLabel, monthlyFlow, monthTotals, nextMonthKey, percentChange, plannedMonthTotals, previousMonthKey, trendSeries } from "../src/lib/finance-metrics";
 import type { CategoryRow, TransactionRow } from "../src/types/app";
 
 const tx = (kind: TransactionRow["kind"], amount: string | number, date: string, status: TransactionRow["status"] = "paid", category_id: string | null = null) =>
@@ -134,5 +134,37 @@ describe("trendSeries", () => {
   it("usa a atividade informada para séries acumuladas", () => {
     expect(trendSeries([100, 100, 100, 100, 100, 100], [0, 0, 0, 0, 1, 1])).toBeNull();
     expect(trendSeries([0, 0, 100, 150, 120, 200], [0, 0, 1, 1, 1, 1])).toEqual([100, 150, 120, 200]);
+  });
+});
+
+describe("média mensal de despesas", () => {
+  const history = [
+    tx("expense", "900.00", "2026-09-10", "paid", "c1"),
+    tx("expense", "300.00", "2026-10-08", "paid", "c1"),
+    tx("expense", "100.00", "2026-10-20", "paid", "c2"),
+    tx("expense", "600.00", "2026-11-10", "paid", "c1"),
+    tx("expense", "300.00", "2026-11-12", "planned", "c1"),
+  ];
+  it("usa só os meses completos anteriores e ignora o mês atual e previstos", () => {
+    // Setembro R$ 900,00 + outubro R$ 400,00 + novembro R$ 600,00 → média R$ 633,33.
+    const result = averageMonthlyExpense(history, "2026-12");
+    expect(result.averageCents).toBe(63333);
+    expect(result.monthsUsed).toBe(3);
+    expect(result.currentMonthCents).toBe(0);
+  });
+  it("devolve o mês atual separado e zero sem histórico", () => {
+    const result = averageMonthlyExpense(history, "2026-11");
+    // Meses completos antes de novembro: outubro R$ 400,00 + setembro R$ 900,00 + agosto R$ 0,00.
+    expect(result.averageCents).toBe(43333);
+    expect(result.currentMonthCents).toBe(60000);
+    expect(averageMonthlyExpense([], "2026-12")).toEqual({ averageCents: 0, monthsUsed: 3, currentMonthCents: 0 });
+  });
+  it("calcula a média por categoria nos meses completos anteriores", () => {
+    // Mercado: (900 + 300 + 600) / 3 = R$ 600,00; Lazer: (0 + 100 + 0) / 3 = R$ 33,33.
+    const result = averageExpensesByCategory(history, categories, "2026-12");
+    expect(result.map((item) => ({ name: item.name, amount: item.amount }))).toEqual([
+      { name: "Mercado", amount: 600 },
+      { name: "Lazer", amount: 33.33 },
+    ]);
   });
 });

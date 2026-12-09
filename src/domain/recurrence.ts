@@ -63,3 +63,32 @@ export function generateOccurrences(rule: RecurrenceRule, from: string, through:
   for (let d = addMonthsFrom(anchor, offset, day); d <= until; offset += step, d = addMonthsFrom(anchor, offset, day)) push(d);
   return out;
 }
+
+/**
+ * Equivalente mensal (centavos) de uma recorrência de despesa, para comparar
+ * com a renda passiva do mês. Devolve null para frequência "interval" sem
+ * unidade conhecida — esses casos ficam fora da comparação, sem chutar valor.
+ */
+export function monthlyEquivalentCents(rule: {
+  frequency: RecurrenceFrequency;
+  intervalCount?: number | null;
+  intervalUnit?: "day" | "week" | "month";
+  amountCents: number;
+}): number | null {
+  const amount = Math.round(rule.amountCents);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const interval = rule.intervalCount ?? 1;
+  if (!Number.isInteger(interval) || interval < 1) return null;
+  switch (rule.frequency) {
+    case "daily": return Math.round((amount * 30) / interval);
+    case "weekly": return Math.round((amount * 52) / 12 / interval);
+    case "biweekly": return Math.round((amount * 26) / 12 / interval);
+    case "monthly": return Math.round(amount / interval);
+    case "yearly": return Math.round(amount / 12 / interval);
+    case "interval":
+      if (rule.intervalUnit === "day") return Math.round((amount * 30) / interval);
+      if (rule.intervalUnit === "week") return Math.round((amount * 52) / 12 / interval);
+      if (rule.intervalUnit === "month") return Math.round(amount / interval);
+      return null;
+  }
+}
